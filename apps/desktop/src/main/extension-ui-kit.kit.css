@@ -790,7 +790,7 @@ input[type="checkbox"] {
 
 .k-empty {
 	display: grid;
-	place-content: center;
+	place-content: safe center;
 	justify-items: center;
 	gap: 6px;
 	height: 100%;
