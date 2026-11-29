@@ -134,6 +134,27 @@ verir.
   - Paketten tekrar `.md`'ye dönmek için **Farklı Kaydet** ve
     "Markdown belgeleri" yeterli: görseller yeni belgenin `.assets`
     klasörüne çıkarılır.
+- **Çalışma alanları** — birden çok projede çalışanlar için. Her çalışma
+  alanı kendi **klasörlerini**, **Jira projesini**, **Confluence
+  space'ini**, **asistana anlatılanları** ("asistanın burada bilmesi
+  gerekenler") ve orada açık **MCP sunucularını** tutar; diğer tüm ayarlar
+  ortaktır. Durum çubuğundaki renkli seçiciden ya da `Ctrl+Alt+W` ile
+  geçilir; geçince Dosyalar bölmesi, Jira ve Confluence bölmeleri ve
+  asistan yeni alana göre çalışır.
+  - **Yan yana:** Dosyalar bölmesi tüm çalışma alanlarının klasörlerini
+    renkli başlıklar altında gruplar (Ayarlar → Paneller'den kapatılabilir);
+    başlıktaki **… alanına geç** ile o alana geçilir. Asistan yalnızca aktif
+    alanın klasörlerinde ve bağlamında çalışır. Başka bir alanın belgesi
+    açıkken durum çubuğunda **… alanına geç** önerisi çıkar.
+  - **Ortak mı, alana özel mi:** Ayarlar'da bir alanın kendi değerini
+    tutabileceği satırlarda (asistanın onaysız yaptıkları, değişiklikleri
+    gözden geçirme, spec düzeni…) **Ortak / Yalnızca …** düğmesi vardır;
+    tıklanınca o ayar yalnızca aktif alan için ayrılır ya da yeniden ortak
+    olur.
+  - **Çalışma Alanlarını Yönet…** (seçicinin menüsünde): ad, renk,
+    klasörler, Jira projesi (ör. `QR`), Confluence space'i (ör.
+    `QUICKRES`), asistan notları ve MCP sunucuları. İlk alan, açık
+    klasörler ve o anki ayarlarla başlayabilir.
 - **Dosyalar bölmesi** (gezinti bölmesinde **Başlıklar / Dosyalar**):
   **Dosya → Klasör Aç…** ile seçilen klasörlerin, klasör açılmamışsa etkin
   belgenin klasörünün **tüm dosyaları** ağaç olarak listelenir. Birden çok

@@ -31,6 +31,8 @@ import {
 	stripExtension,
 	TEXT_EXTENSIONS,
 } from "../shared/paths.js";
+import type { ProfileInput, ProfilesState } from "../shared/profiles.js";
+import { isSettingKey } from "../shared/settings-schema.js";
 import { systemAccent } from "./accent.js";
 import type { ChatStore } from "./assistant-chats.js";
 import type { AssistantService } from "./assistant-ipc.js";
@@ -102,6 +104,14 @@ export interface IpcContext {
 	closeFolder(path: string | null): void;
 	/** Turns the hidden debug mode on or off, in every window. */
 	setDebugMode(on: boolean): void;
+	readonly profiles: {
+		pickFolders(win: AppWindow): Promise<string[]>;
+		state(): ProfilesState;
+		switch(id: string | null): void;
+		save(input: ProfileInput): string;
+		remove(id: string): void;
+		setOwn(key: keyof Settings, own: boolean): void;
+	};
 }
 
 const TYPE_BY_EXTENSION: Readonly<Record<string, string>> = {
@@ -659,9 +669,17 @@ export function registerIpc(ctx: IpcContext): AssistantService {
 	/** Without an open folder, the folder each window last showed. */
 	const followedRoots = new WeakMap<AppWindow, string>();
 
-	const workspaceRoots = (win: AppWindow): { roots: string[]; opened: boolean } => {
-		const opened = ctx.store.state.workspaces;
-		if (opened.length > 0) return { roots: [...opened], opened: true };
+	const workspaceRoots = (
+		win: AppWindow,
+	): { roots: string[]; opened: boolean; profiles?: (string | null)[] } => {
+		const shown = ctx.store.shownFolders;
+		if (shown.length > 0) {
+			return {
+				roots: shown.map((folder) => folder.path),
+				opened: true,
+				profiles: shown.map((folder) => folder.profile),
+			};
+		}
 		const path = windows.activeTab(win)?.path ?? null;
 		const followed = followedRoots.get(win);
 		if (path === null) return { roots: followed === undefined ? [] : [followed], opened: false };
@@ -685,9 +703,13 @@ export function registerIpc(ctx: IpcContext): AssistantService {
 	);
 
 	ipcMain.handle(CHANNEL.getWorkspace, async (event): Promise<Workspace> => {
-		const { roots, opened } = workspaceRoots(senderOf(event));
+		const { roots, opened, profiles } = workspaceRoots(senderOf(event));
+		const listed = await listRoots(roots);
 		return {
-			roots: await listRoots(roots),
+			roots:
+				profiles === undefined
+					? listed
+					: listed.map((root, index) => ({ ...root, profile: profiles[index] ?? null })),
 			opened,
 		};
 	});
@@ -830,6 +852,34 @@ export function registerIpc(ctx: IpcContext): AssistantService {
 		) {
 			ctx.changeLanguage(language);
 		}
+	});
+
+	ipcMain.handle(CHANNEL.getProfiles, () => ctx.profiles.state());
+	on(CHANNEL.switchProfile, (_win, id) => {
+		if (id === null || typeof id === "string") ctx.profiles.switch(id);
+	});
+	ipcMain.handle(CHANNEL.saveProfile, (_event, input: unknown) => {
+		const value = (typeof input === "object" && input !== null ? input : {}) as Record<
+			string,
+			unknown
+		>;
+		return ctx.profiles.save({
+			...(typeof value.id === "string" ? { id: value.id } : {}),
+			name: typeof value.name === "string" ? value.name : "",
+			color: typeof value.color === "string" ? value.color : "",
+			fromCurrent: value.fromCurrent === true,
+			...(Array.isArray(value.folders) ? { folders: value.folders as string[] } : {}),
+			...(typeof value.overrides === "object" && value.overrides !== null
+				? { overrides: value.overrides as Partial<Settings> }
+				: {}),
+		});
+	});
+	ipcMain.handle(CHANNEL.pickProfileFolders, (event) => ctx.profiles.pickFolders(senderOf(event)));
+	on(CHANNEL.deleteProfile, (_win, id) => {
+		if (typeof id === "string") ctx.profiles.remove(id);
+	});
+	on(CHANNEL.setSettingOwn, (_win, key, own) => {
+		if (isSettingKey(key) && typeof own === "boolean") ctx.profiles.setOwn(key, own);
 	});
 
 	on(CHANNEL.clipboard, (win, action) => {

@@ -33,6 +33,8 @@ export interface JiraPaneOptions {
 	/** The starred issues, of every Jira site. */
 	favorites(): readonly JiraFavorite[];
 	setFavorites(favorites: readonly JiraFavorite[]): void;
+	/** The work profile's Jira project; empty for every project. */
+	project(): string;
 }
 
 /** A day as `YYYY-MM-DD`, in local time. */
@@ -999,6 +1001,15 @@ export function createJiraPane(options: JiraPaneOptions): {
 				}),
 			];
 			const typed = search.value.trim();
+			const project = options.project();
+			if (
+				project !== "" &&
+				favorites === null &&
+				chosenOf("project").size === 0 &&
+				!/\bproject\b/i.test(typed)
+			) {
+				filters.unshift(`project = ${project}`);
+			}
 			const query = composeJql(filters, typed);
 			lastJql = query;
 			// The starred issues alone, as they were starred: kept when Jira cannot give one.

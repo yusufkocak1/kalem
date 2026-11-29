@@ -115,6 +115,7 @@ import "@kalem-editor/themes/plugin-outline.css";
 import "@kalem-editor/themes/plugin-word-count.css";
 import "@kalem-editor/themes/plugin-source.css";
 import "./style.css";
+import { createProfiles } from "./profiles.js";
 
 declare global {
 	interface Window {
@@ -258,7 +259,23 @@ const filesPane = createFilesPane({
 	notify: (text) => session.notices.show({ id: "files", kind: "error", text }),
 	inform: (text) => session.notices.show({ id: "files", kind: "info", text }),
 	// The open folders are the assistant's workspace.
-	listed: () => assistant.workspaceChanged(),
+	listed: () => {
+		assistant.workspaceChanged();
+		profiles.documentChanged(session?.path ?? null);
+	},
+	profiles: () => profiles.state(),
+	switchProfile: (id) => bridge.switchProfile(id),
+});
+const profiles = createProfiles({
+	t,
+	bridge,
+	servers: () => settings.assistantMcpServers,
+	folderProfile: (path) =>
+		filesPane
+			.workspace()
+			?.roots.find((root) =>
+				path.startsWith(`${root.path}${root.path.includes("\\") ? "\\" : "/"}`),
+			)?.profile,
 });
 const versionHistory = createVersionHistory({ t, lang: startup.language });
 const attachmentsDialog = createAttachmentsDialog({
@@ -565,7 +582,12 @@ const assistant = createAssistantPane({
 	selection: () => lastSelection,
 	workspaceFolders: () => {
 		const workspace = filesPane.workspace();
-		return workspace?.opened === true ? workspace.roots.map((root) => root.path) : [];
+		const active = profiles.state().active;
+		return workspace?.opened === true
+			? workspace.roots
+					.filter((root) => root.profile === undefined || root.profile === active)
+					.map((root) => root.path)
+			: [];
 	},
 	insert: (text) => insertReply(text),
 	applyActions: (actions, review) => applyAssistantActions(actions, review === true),
@@ -672,6 +694,7 @@ const jiraPane = createJiraPane({
 	logWork: (key) => void jiraDialog.logWork(key),
 	favorites: () => settings.jiraFavorites,
 	setFavorites: (favorites) => updateSettings({ jiraFavorites: favorites }),
+	project: () => settings.jiraProject,
 });
 const docks = createDocks({
 	t,
@@ -856,6 +879,7 @@ const settingsDialog = createSettingsDialog({
 	bridge,
 	settings: () => settings,
 	update: (patch) => updateSettings(patch),
+	profiles: () => profiles.state(),
 	paneLabel: (pane) =>
 		isExtensionPane(pane) ? (extensionPaneLabels.get(pane) ?? pane) : PANE_LABELS[pane],
 	connectConfluence: () => void confluenceDialog.show(),
@@ -1224,6 +1248,8 @@ const statusBar = el("footer", {
 	class: "statusbar",
 	children: [
 		docks.stripes.bottom,
+		profiles.chip,
+		profiles.hint,
 		confluenceChip,
 		jiraChip,
 		extensionStatus,
@@ -1505,6 +1531,7 @@ const STATUS_TEXT = {
 
 /** Without an open folder the pane follows the active document's folder. */
 function refreshFiles(): void {
+	profiles.documentChanged(session?.path ?? null);
 	if (filesPane.workspace()?.opened === true) filesPane.highlightActive();
 	else void filesPane.refresh();
 	confluencePane.highlightActive();
@@ -1895,6 +1922,7 @@ function openDocument({ tabId, payload, view }: TabDocument): void {
 	if (view !== undefined && view.scroll > 0) tab.pendingScroll = view.scroll;
 	tab.showStart();
 	activateTab(tabId);
+	profiles.documentChanged(session.path);
 	// Into the active tab too (an empty one a document replaces): the headings
 	// pane is as the new document wants it at once, not after typing's pause,
 	// so the page does not move a moment after it is shown.
@@ -2566,12 +2594,22 @@ window.addEventListener("focus", () => {
 	if (docks.shown().has("files")) void filesPane.refresh();
 });
 
+profiles.onChange(() => {
+	if (docks.shown().has("files")) void filesPane.refresh();
+	void settingsDialog.refresh();
+});
+if (docks.shown().has("files")) void filesPane.refresh();
+
 bridge.onSettings((next) => {
 	const before = docks.shown();
 	const favoritesChanged =
 		JSON.stringify(next.confluenceFavorites) !== JSON.stringify(settings.confluenceFavorites);
+	const jiraProjectChanged = next.jiraProject !== settings.jiraProject;
+	const spaceChanged = next.confluenceSpace !== settings.confluenceSpace;
 	settings = next;
 	if (favoritesChanged) confluencePane.render();
+	if (jiraProjectChanged && docks.shown().has("jira")) void jiraPane.refresh();
+	if (spaceChanged && docks.shown().has("confluence")) void confluencePane.refresh();
 	applySettings();
 	refreshShown(before);
 	scheduleRibbonUpdate();

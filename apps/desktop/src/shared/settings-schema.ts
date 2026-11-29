@@ -64,6 +64,11 @@ interface BaseDef {
 	/** More words it is found by, in both languages: "koyu" and "dark" find the theme. */
 	readonly keywords: readonly string[];
 	readonly assistant: AssistantAccess;
+	/**
+	 * A work profile may keep a value of its own (its Confluence space, its
+	 * Jira project, how the assistant works there); the others are shared.
+	 */
+	readonly profile?: true;
 }
 
 export interface BooleanDef extends BaseDef {
@@ -167,6 +172,26 @@ export function parseJiraFavorites(value: unknown): JiraFavorite[] {
 			];
 		})
 		.slice(0, MAX_FAVORITES);
+}
+
+/** A Jira project's key (QR, BWS), upper case; empty for none. */
+export function parseJiraProject(value: unknown): string {
+	if (typeof value !== "string") return "";
+	// kalem-locale-ok: Jira keys are ASCII
+	const key = value.trim().toUpperCase();
+	return /^[A-Z][A-Z0-9_]{0,49}$/.test(key) ? key : "";
+}
+
+/** Names of the assistant's MCP servers, each once. */
+export function parseServerNames(value: unknown): string[] {
+	if (!Array.isArray(value)) return [];
+	return [
+		...new Set(
+			value.filter(
+				(item): item is string => typeof item === "string" && item !== "" && item.length <= 64,
+			),
+		),
+	].slice(0, 100);
 }
 
 /** The kinds of change allowed always: short names, no repeats. */
@@ -589,6 +614,7 @@ export const SETTINGS_SCHEMA: Schema = {
 	},
 	assistantEditReview: {
 		key: "assistantEditReview",
+		profile: true,
 		category: "assistant",
 		label: "settingsEditReview",
 		type: "boolean",
@@ -681,6 +707,7 @@ export const SETTINGS_SCHEMA: Schema = {
 	},
 	assistantToolPolicies: {
 		key: "assistantToolPolicies",
+		profile: true,
 		category: "assistant",
 		label: null,
 		type: "custom",
@@ -702,6 +729,7 @@ export const SETTINGS_SCHEMA: Schema = {
 	},
 	assistantApprovals: {
 		key: "assistantApprovals",
+		profile: true,
 		category: "assistant",
 		label: "settingsAssistantApprovals",
 		type: "enum",
@@ -736,6 +764,7 @@ export const SETTINGS_SCHEMA: Schema = {
 	},
 	assistantModes: {
 		key: "assistantModes",
+		profile: true,
 		category: "modes",
 		label: null,
 		type: "custom",
@@ -759,6 +788,7 @@ export const SETTINGS_SCHEMA: Schema = {
 	},
 	assistantCustomModes: {
 		key: "assistantCustomModes",
+		profile: true,
 		category: "modes",
 		label: null,
 		type: "custom",
@@ -798,6 +828,7 @@ export const SETTINGS_SCHEMA: Schema = {
 	},
 	specProfile: {
 		key: "specProfile",
+		profile: true,
 		category: "templates",
 		label: "settingsSpecProfile",
 		type: "enum",
@@ -808,6 +839,7 @@ export const SETTINGS_SCHEMA: Schema = {
 	},
 	defaultTemplate: {
 		key: "defaultTemplate",
+		profile: true,
 		category: "templates",
 		label: null,
 		type: "string",
@@ -817,6 +849,7 @@ export const SETTINGS_SCHEMA: Schema = {
 	},
 	confluenceSpace: {
 		key: "confluenceSpace",
+		profile: true,
 		category: "connections",
 		label: null,
 		type: "string",
@@ -897,6 +930,7 @@ export const SETTINGS_SCHEMA: Schema = {
 	},
 	confluenceFavorites: {
 		key: "confluenceFavorites",
+		profile: true,
 		category: "connections",
 		label: null,
 		type: "custom",
@@ -906,6 +940,7 @@ export const SETTINGS_SCHEMA: Schema = {
 	},
 	jiraFavorites: {
 		key: "jiraFavorites",
+		profile: true,
 		category: "connections",
 		label: null,
 		type: "custom",
@@ -924,6 +959,7 @@ export const SETTINGS_SCHEMA: Schema = {
 	},
 	pinnedFiles: {
 		key: "pinnedFiles",
+		profile: true,
 		category: "system",
 		label: null,
 		type: "custom",
@@ -1013,6 +1049,62 @@ export const SETTINGS_SCHEMA: Schema = {
 		keywords: ["proxy", "vekil", "adres", "address", "port"],
 		// Where every request goes: changed only by the user.
 		assistant: "read",
+	},
+	jiraProject: {
+		key: "jiraProject",
+		profile: true,
+		category: "connections",
+		label: null,
+		type: "custom",
+		parse: parseJiraProject,
+		keywords: ["jira", "proje", "project", "anahtar", "key"],
+		assistant: "read",
+	},
+	assistantContext: {
+		key: "assistantContext",
+		profile: true,
+		category: "assistant",
+		label: null,
+		type: "string",
+		maxLength: 8000,
+		keywords: [
+			"bağlam",
+			"context",
+			"talimat",
+			"instructions",
+			"ekip",
+			"team",
+			"çalışma alanı",
+			"workspace",
+		],
+		assistant: "read",
+	},
+	assistantMcpOff: {
+		key: "assistantMcpOff",
+		profile: true,
+		category: "assistant",
+		label: null,
+		type: "custom",
+		parse: parseServerNames,
+		keywords: ["mcp", "sunucu", "server", "kapalı", "off"],
+		assistant: "read",
+	},
+	profilesSideBySide: {
+		key: "profilesSideBySide",
+		category: "panels",
+		label: "profilesSideBySide",
+		type: "boolean",
+		keywords: [
+			"çalışma alanı",
+			"workspace",
+			"profil",
+			"profile",
+			"yan yana",
+			"side by side",
+			"dosyalar",
+			"files",
+		],
+		assistant: "write",
 	},
 	proxyBypass: {
 		key: "proxyBypass",

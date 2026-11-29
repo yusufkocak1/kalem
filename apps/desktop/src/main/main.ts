@@ -21,6 +21,8 @@ import { format, pickLanguage, stringsFor } from "../shared/i18n.js";
 import { quickNoteName } from "../shared/notes.js";
 import { isPaneShown, oneOnEachSide, revealPane } from "../shared/panes.js";
 import { isEditablePath, isPackagePath, isProgramPath, uncShare } from "../shared/paths.js";
+import type { ProfilesState } from "../shared/profiles.js";
+import { summarize } from "../shared/profiles.js";
 import { watchSystemAccent } from "./accent.js";
 import { ChatStore } from "./assistant-chats.js";
 import type { AssistantService } from "./assistant-ipc.js";
@@ -302,6 +304,14 @@ function start(): void {
 	function changeSettings(patch: Partial<Settings>): void {
 		// One panel on each side: the assistant's opening closes the dock there, and the other way round.
 		store.updateSettings(oneOnEachSide(store.settings, patch));
+		applySettings();
+		if (Object.hasOwn(patch, "profilesSideBySide")) {
+			watcher.watch(store.shownFolders.map((folder) => folder.path));
+			workspaceChanged();
+		}
+	}
+
+	function applySettings(): void {
 		tray.apply(store.settings.tray);
 		nativeTheme.themeSource = store.settings.theme;
 		applySpellCheck();
@@ -399,9 +409,29 @@ function start(): void {
 	/** Files appearing, going or renamed in the open folders refresh the Files pane. */
 	const watcher = new WorkspaceWatcher(workspaceChanged);
 
+	function profilesState(): ProfilesState {
+		return {
+			active: store.state.activeProfile,
+			profiles: store.state.profiles.map((profile) => summarize(profile, store.state.settings)),
+		};
+	}
+
+	function profilesChanged(): void {
+		const state = profilesState();
+		for (const win of windows.all()) win.window.webContents.send(CHANNEL.profiles, state);
+	}
+
+	function switchProfile(id: string | null): void {
+		store.switchProfile(id);
+		watcher.watch(store.shownFolders.map((folder) => folder.path));
+		workspaceChanged();
+		applySettings();
+		profilesChanged();
+	}
+
 	function setWorkspaces(folders: readonly string[]): void {
 		store.update({ workspaces: folders.slice(0, MAX_WORKSPACES) });
-		watcher.watch(store.state.workspaces);
+		watcher.watch(store.shownFolders.map((folder) => folder.path));
 		workspaceChanged();
 		refreshMenu();
 	}
@@ -638,7 +668,7 @@ function start(): void {
 		registerProxyIpc(proxy);
 		await copilotLogin.start().catch((error: unknown) => console.warn("Copilot login:", error));
 		registerCopilotLoginIpc(copilotLogin);
-		watcher.watch(store.state.workspaces);
+		watcher.watch(store.shownFolders.map((folder) => folder.path));
 		handleDocumentScheme({
 			loadAttachment: async (pageId, name) => {
 				const credentials = await confluence.get();
@@ -702,6 +732,44 @@ function start(): void {
 			addFolder: (folder) => addFolders([folder]),
 			closeFolder: (folder) => closeFolder(folder),
 			setDebugMode,
+			profiles: {
+				pickFolders: async (win) => {
+					const result = await dialog.showOpenDialog(win.window, {
+						properties: ["openDirectory", "multiSelections", "dontAddToRecent"],
+					});
+					return result.canceled ? [] : result.filePaths;
+				},
+				state: profilesState,
+				switch: switchProfile,
+				save: (input) => {
+					const id = store.saveProfile(input);
+					if (store.state.activeProfile === id) {
+						applySettings();
+						watcher.watch(store.shownFolders.map((folder) => folder.path));
+						workspaceChanged();
+					} else if (store.settings.profilesSideBySide) {
+						watcher.watch(store.shownFolders.map((folder) => folder.path));
+						workspaceChanged();
+					}
+					profilesChanged();
+					return id;
+				},
+				remove: (id) => {
+					const wasActive = store.state.activeProfile === id;
+					store.deleteProfile(id);
+					if (wasActive) {
+						watcher.watch(store.shownFolders.map((folder) => folder.path));
+						workspaceChanged();
+						applySettings();
+					}
+					profilesChanged();
+				},
+				setOwn: (key, own) => {
+					store.setOwn(key, own);
+					applySettings();
+					profilesChanged();
+				},
+			},
 		});
 		const checkCatalogs = registerExtensionIpc({
 			store: extensionStore,

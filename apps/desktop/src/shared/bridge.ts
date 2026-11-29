@@ -37,6 +37,7 @@ import type { PaletteChoice, PaletteTheme } from "./palette.js";
 import { PALETTES } from "./palette.js";
 import type { PanePlaces, ToolPane } from "./panes.js";
 import { DEFAULT_PANE_PLACES } from "./panes.js";
+import type { ProfileInput, ProfilesState } from "./profiles.js";
 import type { AssistantConfig, AssistantUpdate, ChatMessage, ProviderId } from "./providers.js";
 import type { ProxyMode } from "./proxy.js";
 import type { SpecProfileChoice, SpecSummary } from "./spec-export.js";
@@ -212,6 +213,14 @@ export interface Settings extends Typography {
 	readonly assistantPlace: AssistantPlace;
 	/** The assistant panel's height under the document, in pixels. */
 	readonly assistantHeight: number;
+	/** The Jira project the Jira pane and the assistant start from; empty for every project. */
+	readonly jiraProject: string;
+	/** What the assistant is told about the work at hand: the team, the product, how its documents are written. */
+	readonly assistantContext: string;
+	/** The assistant's MCP servers turned off here, by name; the others are used as each mode chooses. */
+	readonly assistantMcpOff: readonly string[];
+	/** The Files pane shows every work profile's folders, grouped; the assistant still works in the active one's. */
+	readonly profilesSideBySide: boolean;
 }
 
 export interface CopilotAccount {
@@ -340,6 +349,10 @@ export const DEFAULT_SETTINGS: Settings = {
 	kalemCatalog: true,
 	assistantPlace: "right",
 	assistantHeight: 320,
+	jiraProject: "",
+	assistantContext: "",
+	assistantMcpOff: [],
+	profilesSideBySide: true,
 };
 
 export const MIN_ASSISTANT_WIDTH = 280;
@@ -679,6 +692,8 @@ export interface WorkspaceEntry {
 /** One folder of the workspace with what is in it. */
 export interface WorkspaceRoot {
 	readonly path: string;
+	/** The work profile it is of, when profiles are shown side by side. */
+	readonly profile?: string | null;
 	readonly entries: readonly WorkspaceEntry[];
 	readonly truncated: boolean;
 }
@@ -1198,6 +1213,16 @@ export interface KalemBridge {
 	/** The main process wants a tab saved (while closing the window). */
 	onSaveRequest(handler: (tabId: string) => void): () => void;
 	onSettings(handler: (settings: Settings) => void): () => void;
+	getProfiles(): Promise<ProfilesState>;
+	/** Makes a work profile active (`null`: none): its folders and its own settings come in force. */
+	switchProfile(id: string | null): void;
+	/** Makes a profile or renames it; resolves with its id. */
+	saveProfile(input: ProfileInput): Promise<string>;
+	deleteProfile(id: string): void;
+	pickProfileFolders(): Promise<readonly string[]>;
+	/** Whether the active profile keeps the setting of its own, or uses the shared value. */
+	setSettingOwn(key: keyof Settings, own: boolean): void;
+	onProfiles(handler: (state: ProfilesState) => void): () => void;
 	onExternalChange(handler: (tabId: string, modified: number) => void): () => void;
 
 	/** The open folder, or the active document's folder. */
@@ -1508,6 +1533,13 @@ export const CHANNEL = {
 	saveRequest: "kalem:save-request",
 	sessionRequest: "kalem:session-request",
 	settings: "kalem:settings",
+	profiles: "kalem:profiles",
+	getProfiles: "kalem:get-profiles",
+	switchProfile: "kalem:switch-profile",
+	saveProfile: "kalem:save-profile",
+	deleteProfile: "kalem:delete-profile",
+	pickProfileFolders: "kalem:pick-profile-folders",
+	setSettingOwn: "kalem:set-setting-own",
 	externalChange: "kalem:external-change",
 	getWorkspace: "kalem:get-workspace",
 	openFolder: "kalem:open-folder",

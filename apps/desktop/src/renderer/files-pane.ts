@@ -8,6 +8,7 @@ import type {
 import type { Strings } from "../shared/i18n.js";
 import { format } from "../shared/i18n.js";
 import { fileName } from "../shared/paths.js";
+import type { ProfilesState } from "../shared/profiles.js";
 import { el } from "./dom.js";
 import { fileType } from "./file-types.js";
 import { icon } from "./icons.js";
@@ -27,6 +28,9 @@ export interface FilesPaneOptions {
 	inform(text: string): void;
 	/** The folders were listed again (they may have been opened or closed). */
 	listed?(workspace: Workspace): void;
+	/** The work profiles, to group the folders by when several profiles' are shown. */
+	profiles?(): ProfilesState;
+	switchProfile?(id: string | null): void;
 }
 
 export interface FilesPane {
@@ -302,7 +306,13 @@ export function createFilesPane(options: FilesPaneOptions): FilesPane {
 		if (selected !== null && !rows.some((row) => row.path === selected)) selected = null;
 		const active = options.activePath();
 		const focusable = selected ?? rows.find((row) => row.path === active)?.path ?? rows[0]?.path;
+		const grouped = several && new Set(roots.map((root) => root.profile ?? null)).size > 1;
+		let group: string | null | undefined;
 		for (const row of rows) {
+			if (grouped && row.isRoot && (row.root.profile ?? null) !== group) {
+				group = row.root.profile ?? null;
+				list.append(profileHeader(group));
+			}
 			const item = rowElement(row, row.path === active, row.path === focusable);
 			list.append(item);
 			// A new file or folder is named in a box right under its folder.
@@ -315,6 +325,33 @@ export function createFilesPane(options: FilesPaneOptions): FilesPane {
 			list.prepend(newRow(0, creating.folder));
 		}
 		list.querySelector<HTMLInputElement>(".files-rename")?.focus();
+	}
+
+	function profileHeader(id: string | null): HTMLElement {
+		const state = options.profiles?.() ?? { active: null, profiles: [] };
+		const profile = state.profiles.find((each) => each.id === id);
+		const name = profile?.name ?? t.profileShared;
+		const isActive = id === state.active;
+		const mark = el("span", { class: "profile-dot", attrs: { "aria-hidden": "true" } });
+		mark.style.background = profile?.color ?? "transparent";
+		const header = el("div", {
+			class: `files-profile${isActive ? " is-active" : ""}`,
+			attrs: { role: "presentation" },
+			children: [mark, el("span", { class: "files-profile-name", text: name })],
+		});
+		if (isActive) {
+			header.title = t.profileGroupActive;
+			header.append(el("span", { class: "files-profile-badge", text: t.profileActive }));
+		} else {
+			const go = el("button", {
+				class: "files-profile-switch",
+				text: format(t.profileGroupSwitch, name),
+				attrs: { type: "button" },
+			});
+			go.addEventListener("click", () => options.switchProfile?.(id));
+			header.append(go);
+		}
+		return header;
 	}
 
 	function rowElement(row: Row, active: boolean, focusable: boolean): HTMLElement {
@@ -353,7 +390,9 @@ export function createFilesPane(options: FilesPaneOptions): FilesPane {
 		item.append(twisty, glyph);
 		if (renaming) item.append(nameBox(row.name, (name) => commitRename(row, name)));
 		else item.append(el("span", { class: "files-name", text: row.name }));
-		if (row.isRoot && current?.opened === true) {
+		const ofActiveProfile =
+			row.root.profile === undefined || row.root.profile === (options.profiles?.().active ?? null);
+		if (row.isRoot && current?.opened === true && ofActiveProfile) {
 			const close = iconButton("close", format(t.closeThisFolder, row.name));
 			close.classList.add("files-root-close");
 			close.tabIndex = -1;

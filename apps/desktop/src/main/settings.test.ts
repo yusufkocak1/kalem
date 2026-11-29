@@ -16,6 +16,9 @@ describe("parseStoredState", () => {
 				workspaces: [],
 				lastUpdateCheck: null,
 				debugMode: false,
+				profiles: [],
+				activeProfile: null,
+				looseFolders: [],
 			});
 		}
 	});

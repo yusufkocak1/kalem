@@ -13,6 +13,7 @@ import type {
 import { PALETTE_IDS, PALETTE_TOKENS, PALETTES, paletteColors } from "../shared/palette.js";
 import type { PanePlace, ToolPane } from "../shared/panes.js";
 import { movePane, placesFor, TOOL_PANES } from "../shared/panes.js";
+import type { ProfilesState } from "../shared/profiles.js";
 import { PROVIDERS, providerLabel } from "../shared/providers.js";
 import { bypassList, normalizeProxyServer } from "../shared/proxy.js";
 import type { SettingPage } from "../shared/settings-pages.js";
@@ -71,6 +72,8 @@ export interface SettingsDialogOptions {
 	errorText(error: unknown): string;
 	/** The active document's name and text, to keep as a template. */
 	activeDocument(): Promise<{ readonly name: string; readonly text: string }>;
+	/** The work profiles: a setting a profile may keep shows whether the active one keeps it. */
+	profiles?(): ProfilesState;
 	/** The app's version, shown small at the bottom. */
 	readonly version: string;
 	/** The version was clicked seven times in a row: the hidden debug mode. */
@@ -311,6 +314,7 @@ export function createSettingsDialog(options: SettingsDialogOptions): SettingsDi
 		});
 		const name = control.matches("label") ? control : control.querySelector("label");
 		if (name !== null) name.id = named;
+		const scope = def.profile === true ? scopeButton(def.key, named) : null;
 		back.addEventListener("click", () => {
 			update({ [def.key]: DEFAULT_SETTINGS[def.key] } as Partial<Settings>);
 			renderValues();
@@ -327,11 +331,39 @@ export function createSettingsDialog(options: SettingsDialogOptions): SettingsDi
 						attrs: { title: t.settingsModified, "aria-hidden": "true" },
 					}),
 					control,
+					...(scope === null ? [] : [scope]),
 					back,
 				],
 			}),
 			[def.key],
 		);
+	}
+
+	function scopeButton(key: keyof Settings, named: string): HTMLElement {
+		const button = el("button", {
+			class: "settings-row-scope",
+			attrs: { type: "button", "aria-describedby": named },
+		});
+		const draw = (): void => {
+			const state = options.profiles?.();
+			const active = state?.profiles.find((profile) => profile.id === state.active);
+			button.hidden = active === undefined;
+			if (active === undefined) return;
+			const own = active.own.includes(key);
+			button.toggleAttribute("data-own", own);
+			button.setAttribute("aria-pressed", String(own));
+			button.textContent = own ? format(t.profileOwn, active.name) : t.profileShare;
+			button.title = format(own ? t.profileOwnHint : t.profileShareHint, active.name);
+			button.style.setProperty("--profile-color", active.color);
+		};
+		button.addEventListener("click", () => {
+			const state = options.profiles?.();
+			const active = state?.profiles.find((profile) => profile.id === state.active);
+			if (active !== undefined) bridge.setSettingOwn(key, !active.own.includes(key));
+		});
+		refreshers.push(draw);
+		draw();
+		return button;
 	}
 
 	function row(def: SettingDef): HTMLElement | null {

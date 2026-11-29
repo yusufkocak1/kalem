@@ -53,6 +53,7 @@ import {
 	modeToolsExcluded,
 	requestedModes,
 } from "../shared/modes.js";
+import { workContextPrompt } from "../shared/profiles.js";
 import type { ChatMessage, ProviderId } from "../shared/providers.js";
 import {
 	checkBaseUrl,
@@ -787,9 +788,19 @@ export function registerAssistantIpc(ctx: AssistantIpcContext): AssistantService
 		const activeTab = typeof request.tabId === "string" ? win.tabs.get(request.tabId) : undefined;
 		// Those kept running are started once, and the CLI is given a stand-in that reaches them.
 		ctx.kept.retain(ctx.store.settings.assistantMcpServers);
+		const offHere = new Set(ctx.store.settings.assistantMcpOff);
+		const workContext = workContextPrompt(
+			ctx.store.activeProfile?.name ?? null,
+			ctx.store.settings,
+		);
 		const servers = await ctx.kept.bridge(
 			withProject(
-				modeServers(reach, modeSettings, customModes, ctx.store.settings.assistantMcpServers),
+				modeServers(
+					reach,
+					modeSettings,
+					customModes,
+					ctx.store.settings.assistantMcpServers.filter((server) => !offHere.has(server.name)),
+				),
 				projectFolder(
 					// The Files pane's folders go with every question: one added besides them was picked for it.
 					collected.roots.find(
@@ -894,6 +905,7 @@ export function registerAssistantIpc(ctx: AssistantIpcContext): AssistantService
 				custom: answerCustom,
 				autoModes: choices,
 				document: tools.document,
+				workContext,
 				template: templateGiven,
 				// The servers are told of only when the CLI is connected to them.
 				servers: mcpRun === null ? [] : servers,
@@ -1086,6 +1098,7 @@ export function registerAssistantIpc(ctx: AssistantIpcContext): AssistantService
 							tools: reviewerTools,
 							mode: "review",
 							modes,
+							workContext,
 							custom: customModes,
 							document: tools.document,
 							template: templateGiven,
@@ -1161,6 +1174,7 @@ export function registerAssistantIpc(ctx: AssistantIpcContext): AssistantService
 							mode: askedModes,
 							modes: cut.modes,
 							custom: cut.custom,
+							workContext,
 							document: tools.document,
 							template: templateGiven,
 							servers: ownServers ? servers : [],
@@ -1512,6 +1526,7 @@ export function registerAssistantIpc(ctx: AssistantIpcContext): AssistantService
 						mode: askedModes,
 						modes: ctx.store.settings.assistantModes,
 						custom: ctx.store.settings.assistantCustomModes,
+						workContext,
 						template: templateGiven,
 					}),
 				);
