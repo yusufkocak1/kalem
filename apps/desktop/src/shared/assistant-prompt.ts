@@ -46,6 +46,8 @@ export interface PromptOptions {
 	readonly servers?: readonly McpServer[];
 	/** The mode was chosen automatically: the modes the model may change to with use_mode. */
 	readonly autoModes?: readonly AutoMode[];
+	/** The active work profile, its Jira project, Confluence space and the user's notes on it. */
+	readonly workContext?: string;
 }
 
 /** The longest template text that goes in the instructions; the rest is read with analysis_template. */
@@ -122,6 +124,7 @@ export function assistantInstructions(t: Strings, options: PromptOptions): strin
 		options.way !== "none" && tools.some((tool) => tool.name === USE_MODE)
 			? autoInstructions(options.mode, options.autoModes ?? [])
 			: "",
+		options.workContext ?? "",
 		mcpInstructions(options.servers ?? []),
 		templateInstructions(options.template),
 	]

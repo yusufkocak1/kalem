@@ -9,6 +9,7 @@ import type {
 import { CHANNEL } from "../shared/bridge.js";
 import type { ClaudeEvent } from "../shared/claude.js";
 import type { NetworkEvent } from "../shared/network.js";
+import type { ProfilesState } from "../shared/profiles.js";
 import type { ApprovalRequest } from "../shared/tool-protocol.js";
 
 function listen<Args extends unknown[]>(
@@ -161,6 +162,13 @@ const bridge: KalemBridge = {
 			ipcRenderer.send(CHANNEL.answerSession, snapshot);
 		}),
 	onSettings: (handler) => listen<[Settings]>(CHANNEL.settings, handler),
+	getProfiles: () => ipcRenderer.invoke(CHANNEL.getProfiles),
+	switchProfile: (id) => ipcRenderer.send(CHANNEL.switchProfile, id),
+	saveProfile: (input) => ipcRenderer.invoke(CHANNEL.saveProfile, input),
+	deleteProfile: (id) => ipcRenderer.send(CHANNEL.deleteProfile, id),
+	pickProfileFolders: () => ipcRenderer.invoke(CHANNEL.pickProfileFolders),
+	setSettingOwn: (key, own) => ipcRenderer.send(CHANNEL.setSettingOwn, key, own),
+	onProfiles: (handler) => listen<[ProfilesState]>(CHANNEL.profiles, handler),
 	onExternalChange: (handler) => listen<[string, number]>(CHANNEL.externalChange, handler),
 	getWorkspace: () => ipcRenderer.invoke(CHANNEL.getWorkspace),
 	openFolder: () => ipcRenderer.invoke(CHANNEL.openFolder),
