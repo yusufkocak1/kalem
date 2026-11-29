@@ -1996,7 +1996,10 @@ export function createAssistantPane(host: AssistantHost): AssistantPane {
 				const suggestion = el("button", {
 					class: "assistant-suggestion",
 					attrs: { type: "button" },
-					children: [icon(name), el("span", { text })],
+					children: [
+						el("span", { class: "assistant-suggestion-icon", children: [icon(name)] }),
+						el("span", { text }),
+					],
 				});
 				suggestion.addEventListener("click", () => {
 					// Offered for this document: it goes with the question.

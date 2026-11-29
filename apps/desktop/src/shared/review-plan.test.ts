@@ -150,6 +150,8 @@ describe("what is asked", () => {
 		expect(text).toContain('F-01 [high, ambiguity] §Scope: A problem — "fast"');
 		expect(text).toContain("could not be made, say so: Security");
 		expect(text).toContain("one short line");
+		// The score the review card shows, for the summary to say as it is.
+		expect(text).toContain("Readiness for development: 88/100 (1 high, 0 medium, 0 low");
 		expect(
 			summaryQuestion("Review it", { findings: [], checks: [], failed: [], hasSummary: true }),
 		).toContain("No problems were found.");

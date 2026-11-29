@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { findingsText, headingAnchor, lintAnalysis } from "./analysis-lint.js";
-import { noteBlock, parseFindings, questionLine, readiness } from "./findings.js";
+import { noteBlock, parseFindings, questionLine, readiness, readinessNote } from "./findings.js";
 import {
 	asTemplate,
 	builtinTemplate,
@@ -144,6 +144,9 @@ describe("findings", () => {
 			"> 📝 **İnceleme F-07:** Kargodaki sipariş belirsiz\n>\n> ? Kargodaki sipariş iptal edilebilir mi?",
 		);
 		expect(readiness([finding, { ...finding, severity: "high" }])).toBe(83);
+		expect(readinessNote([finding, { ...finding, severity: "high" }])).toMatch(
+			/^Readiness for development: 83\/100 \(1 high, 1 medium, 0 low findings so far\)\..*use exactly this number/,
+		);
 	});
 });
 

@@ -865,6 +865,7 @@ export function registerAssistantIpc(ctx: AssistantIpcContext): AssistantService
 			approve: (asked) => approve(asked),
 			renderer: (name, input) => rendererCalls.call(sender, chatId, name, input),
 			readExternal: false,
+			findings: [],
 		};
 		const approve = approver(gate, sender, chatId, () => tools.readExternal);
 		const offered = toolsFor(tools);

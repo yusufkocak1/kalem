@@ -10,12 +10,13 @@
 :root {
 	--ai-radius-xs: 6px;
 	--ai-radius-sm: 8px;
-	--ai-radius: 12px;
-	--ai-radius-lg: 16px;
+	--ai-radius: 14px;
+	--ai-radius-lg: 20px;
 	--ai-pill: 999px;
 
 	--ai-line: var(--app-border);
 	--ai-line-strong: color-mix(in srgb, var(--app-text) 24%, var(--app-border));
+	--ai-line-soft: color-mix(in srgb, var(--app-text) 10%, transparent);
 	--ai-card: var(--app-raised);
 	--ai-inset: color-mix(in srgb, var(--app-text) 4%, var(--app-raised));
 	--ai-field: var(--app-surface);
@@ -30,7 +31,12 @@
 	--ai-remove: #cf222e;
 	--ai-user-bubble: color-mix(in srgb, var(--app-accent) 11%, var(--app-raised));
 
-	--ai-shadow-card: 0 1px 2px color-mix(in srgb, var(--app-text) 5%, transparent);
+	--ai-shadow-card:
+		0 1px 2px color-mix(in srgb, var(--app-text) 4%, transparent),
+		0 6px 16px -10px color-mix(in srgb, var(--app-text) 18%, transparent);
+	--ai-shadow-float:
+		0 2px 6px -2px color-mix(in srgb, var(--app-text) 8%, transparent),
+		0 12px 32px -12px color-mix(in srgb, var(--app-text) 22%, transparent);
 	--ai-shadow-pop: var(--app-shadow);
 	--ai-ring: 0 0 0 3px color-mix(in srgb, var(--app-accent) 20%, transparent);
 
@@ -49,7 +55,9 @@
 		--ai-add: #3fb950;
 		--ai-remove: #f85149;
 		--ai-inset: color-mix(in srgb, var(--app-text) 5%, var(--app-raised));
-		--ai-shadow-card: 0 1px 2px rgb(0 0 0 / 22%);
+		--ai-line-soft: color-mix(in srgb, var(--app-text) 11%, transparent);
+		--ai-shadow-card: 0 1px 2px rgb(0 0 0 / 25%), 0 8px 18px -10px rgb(0 0 0 / 55%);
+		--ai-shadow-float: 0 2px 6px -2px rgb(0 0 0 / 35%), 0 14px 34px -12px rgb(0 0 0 / 60%);
 	}
 }
 
@@ -183,10 +191,33 @@
 ) {
 	min-width: 0;
 	max-width: 100%;
-	border: 1px solid var(--ai-line);
+	border: 1px solid var(--ai-line-soft);
 	border-radius: var(--ai-radius);
 	background: var(--ai-card);
 	box-shadow: var(--ai-shadow-card);
+}
+
+/* A card's head: a band over its content, tinted while the card waits for the user. */
+:is(
+	.assistant-approval:not(.assistant-wait) > .assistant-approval-title:first-child,
+	.assistant-review-head,
+	.assistant-changes-head
+) {
+	margin: -12px -12px 0;
+	padding: 10px 12px;
+	border-bottom: 1px solid var(--ai-line-soft);
+	border-radius: calc(var(--ai-radius) - 1px) calc(var(--ai-radius) - 1px) 0 0;
+	background: var(--ai-inset);
+}
+
+.assistant-approval:has(.assistant-approval-actions) > .assistant-approval-title:first-child,
+.assistant-changes-block:not(.applied) .assistant-changes-head {
+	background: color-mix(in srgb, var(--app-accent) 7%, var(--ai-card));
+}
+
+.assistant-approval.approval-risk-external:has(.assistant-approval-actions)
+	> .assistant-approval-title:first-child {
+	background: color-mix(in srgb, var(--app-warning) 9%, var(--ai-card));
 }
 
 /* A card that waits for the user: the accent's edge and a soft ring. */
@@ -628,6 +659,19 @@
 	color: var(--app-accent);
 }
 
+.assistant-title > .icon {
+	box-sizing: content-box;
+	width: 16px;
+	height: 16px;
+	padding: 5px;
+	border-radius: var(--ai-radius-sm);
+	background: linear-gradient(
+		135deg,
+		color-mix(in srgb, var(--app-accent) 22%, transparent),
+		color-mix(in srgb, var(--app-accent) 8%, transparent)
+	);
+}
+
 .assistant-title h2 {
 	margin: 0;
 	overflow: hidden;
@@ -729,10 +773,19 @@
 		transform var(--ai-speed);
 }
 
-.assistant-suggestion .icon {
-	width: 16px;
-	height: 16px;
+.assistant-suggestion-icon {
+	display: inline-grid;
+	place-items: center;
+	width: 28px;
+	height: 28px;
+	border-radius: var(--ai-radius-sm);
+	background: var(--ai-tint);
 	color: var(--app-accent);
+}
+
+.assistant-suggestion .icon {
+	width: 15px;
+	height: 15px;
 }
 
 .assistant-suggestion:hover,
@@ -1541,7 +1594,6 @@
 	flex-direction: column;
 	gap: 10px;
 	padding: 12px;
-	border-color: var(--ai-accent-line);
 }
 
 .assistant-changes-block.applied {
@@ -2073,6 +2125,34 @@
 	display: grid;
 	grid-template-columns: minmax(0, 1fr);
 	gap: 8px;
+	padding-bottom: 12px;
+}
+
+/* How ready the document is: a bar in the colour of its score. */
+.assistant-readiness {
+	--readiness: var(--app-error);
+	display: block;
+	height: 6px;
+	overflow: hidden;
+	border-radius: var(--ai-pill);
+	background: var(--ai-neutral);
+}
+
+[data-readiness="mid"] > .assistant-readiness {
+	--readiness: var(--app-warning);
+}
+
+[data-readiness="high"] > .assistant-readiness {
+	--readiness: var(--app-ok);
+}
+
+.assistant-readiness-fill {
+	display: block;
+	min-width: 6px;
+	height: 100%;
+	border-radius: inherit;
+	background: var(--readiness);
+	transition: width 0.4s var(--app-ease);
 }
 
 .assistant-review-head > strong {
@@ -2343,8 +2423,19 @@
 	flex: none;
 	flex-direction: column;
 	gap: 8px;
-	padding: 10px 12px 12px;
-	border-top: 1px solid var(--app-border);
+	padding: 4px 12px 12px;
+}
+
+/* The conversation fades out under the question box instead of stopping at a line. */
+.assistant-composer::before {
+	content: "";
+	position: absolute;
+	right: 0;
+	bottom: 100%;
+	left: 0;
+	height: 20px;
+	background: linear-gradient(to bottom, transparent, var(--app-surface));
+	pointer-events: none;
 }
 
 .assistant-context {
@@ -2459,10 +2550,10 @@
 .assistant-box {
 	display: flex;
 	flex-direction: column;
-	border: 1px solid var(--ai-line);
+	border: 1px solid var(--ai-line-soft);
 	border-radius: var(--ai-radius-lg);
 	background: var(--app-raised);
-	box-shadow: var(--ai-shadow-card);
+	box-shadow: var(--ai-shadow-float);
 	container-type: inline-size;
 	transition:
 		border-color var(--ai-speed),
@@ -2574,8 +2665,9 @@
 }
 
 .assistant-send:disabled {
+	background: var(--ai-neutral);
+	color: var(--app-muted);
 	box-shadow: none;
-	opacity: 0.4;
 }
 
 .assistant-send.busy {
@@ -3920,6 +4012,7 @@
 
 	.assistant-fold-chevron,
 	.assistant-checks-bar > span,
+	.assistant-readiness-fill,
 	.assistant-finding-chevron::before,
 	.assistant-suggestion,
 	.assistant-send,
