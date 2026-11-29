@@ -8,7 +8,7 @@ import { mkdir, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { findingsText, lintAnalysis } from "../shared/analysis-lint.js";
 import type { PlanStep } from "../shared/claude.js";
-import { parseFindings } from "../shared/findings.js";
+import { parseFindings, readinessNote } from "../shared/findings.js";
 import { format } from "../shared/i18n.js";
 import { BUILTIN_ID, templateFileName } from "../shared/templates.js";
 import type { KalemTool, ToolContext } from "./assistant-tools.js";
@@ -105,7 +105,8 @@ const TOOLS: readonly KalemTool[] = [
 			});
 			ctx.step({ tool: "analysis_lint", detail: template?.name ?? "" });
 			if (findings.length > 0) ctx.emit({ kind: "findings", findings });
-			return `Checked against the template "${template?.name ?? "none"}". The user already sees these findings; do not report them again.\n${findingsText(findings)}`;
+			ctx.findings?.push(...findings);
+			return `Checked against the template "${template?.name ?? "none"}". The user already sees these findings; do not report them again.\n${findingsText(findings)}${ctx.findings === undefined ? "" : `\n${readinessNote(ctx.findings)}`}`;
 		},
 	},
 	{
@@ -134,8 +135,9 @@ const TOOLS: readonly KalemTool[] = [
 							(finding) => finding.quote !== "" && !ctx.document?.text.includes(finding.quote),
 						);
 			ctx.emit({ kind: "findings", findings });
+			ctx.findings?.push(...findings);
 			ctx.step({ tool: "report_findings", detail: String(findings.length) });
-			return `Reported ${findings.length} findings.${missing.length > 0 ? ` These quotes are not in the document as written, so the user cannot find or fix them in place: ${missing.map((finding) => finding.id).join(", ")}.` : ""}`;
+			return `Reported ${findings.length} findings.${missing.length > 0 ? ` These quotes are not in the document as written, so the user cannot find or fix them in place: ${missing.map((finding) => finding.id).join(", ")}.` : ""}${ctx.findings === undefined ? "" : ` ${readinessNote(ctx.findings)}`}`;
 		},
 	},
 	{

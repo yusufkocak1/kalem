@@ -11,6 +11,7 @@ import type { Settings } from "../shared/bridge.js";
 import { CHANNEL } from "../shared/bridge.js";
 import type { ClaudeEvent, PromptImage } from "../shared/claude.js";
 import { clipStepOutput } from "../shared/claude.js";
+import type { Finding } from "../shared/findings.js";
 import type { Lang, Strings } from "../shared/i18n.js";
 import { format } from "../shared/i18n.js";
 import { effectiveToolPolicy, toolGroupOf } from "../shared/tool-groups.js";
@@ -115,6 +116,8 @@ export interface ToolContext {
 	renderer(name: string, input: unknown): Promise<RendererAnswer>;
 	/** Whether text from Jira or Confluence was read in this answer. */
 	readExternal: boolean;
+	/** The findings sent to the review card in this answer, for the score the model is told. */
+	readonly findings?: Finding[];
 }
 
 export interface KalemTool {

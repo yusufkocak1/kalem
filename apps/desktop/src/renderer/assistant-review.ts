@@ -104,10 +104,19 @@ export function findingsCard(
 		),
 	];
 	const filtered = view.severities.size + view.kinds.size > 0;
+	const score = readiness(open);
+	const meter = el("span", { class: "assistant-readiness-fill" });
+	meter.style.width = `${score}%`;
 	const head = el("div", {
 		class: "assistant-review-head",
+		attrs: { "data-readiness": score >= 80 ? "high" : score >= 50 ? "mid" : "low" },
 		children: [
-			el("strong", { text: format(t.reviewReadiness, readiness(open)) }),
+			el("strong", { text: format(t.reviewReadiness, score) }),
+			el("span", {
+				class: "assistant-readiness",
+				attrs: { "aria-hidden": "true" },
+				children: [meter],
+			}),
 			el("div", {
 				class: "assistant-review-chips",
 				attrs: { role: "group", "aria-label": t.reviewFilter },

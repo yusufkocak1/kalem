@@ -1,0 +1,4032 @@
+/*
+ * The assistant: its panel, the cards its modes put in the chat (tools,
+ * approvals, plans, review findings, proposed changes) and the views that
+ * review its changes outside the panel (in the document, in a code tab, at
+ * the selection). One set of tokens and one recipe per kind of control:
+ * buttons, cards, chips, badges, menus, fields and disclosures. A new
+ * panel joins a recipe's selector list instead of drawing its own.
+ */
+
+:root {
+	--ai-radius-xs: 6px;
+	--ai-radius-sm: 8px;
+	--ai-radius: 14px;
+	--ai-radius-lg: 20px;
+	--ai-pill: 999px;
+
+	--ai-line: var(--app-border);
+	--ai-line-strong: color-mix(in srgb, var(--app-text) 24%, var(--app-border));
+	--ai-line-soft: color-mix(in srgb, var(--app-text) 10%, transparent);
+	--ai-card: var(--app-raised);
+	--ai-inset: color-mix(in srgb, var(--app-text) 4%, var(--app-raised));
+	--ai-field: var(--app-surface);
+	--ai-neutral: color-mix(in srgb, var(--app-text) 7%, transparent);
+	--ai-tint: color-mix(in srgb, var(--app-accent) 11%, transparent);
+	--ai-tint-strong: color-mix(in srgb, var(--app-accent) 18%, transparent);
+	--ai-accent-line: color-mix(in srgb, var(--app-accent) 55%, var(--app-border));
+	--ai-ok-tint: color-mix(in srgb, var(--app-ok) 14%, transparent);
+	--ai-warn-tint: color-mix(in srgb, var(--app-warning) 15%, transparent);
+	--ai-error-tint: color-mix(in srgb, var(--app-error) 13%, transparent);
+	--ai-add: #1f883d;
+	--ai-remove: #cf222e;
+	--ai-user-bubble: color-mix(in srgb, var(--app-accent) 11%, var(--app-raised));
+
+	--ai-shadow-card:
+		0 1px 2px color-mix(in srgb, var(--app-text) 4%, transparent),
+		0 6px 16px -10px color-mix(in srgb, var(--app-text) 18%, transparent);
+	--ai-shadow-float:
+		0 2px 6px -2px color-mix(in srgb, var(--app-text) 8%, transparent),
+		0 12px 32px -12px color-mix(in srgb, var(--app-text) 22%, transparent);
+	--ai-shadow-pop: var(--app-shadow);
+	--ai-ring: 0 0 0 3px color-mix(in srgb, var(--app-accent) 20%, transparent);
+
+	--ai-text-xs: 11px;
+	--ai-text-sm: 12px;
+	--ai-text: 13px;
+	--ai-control: 28px;
+	--ai-control-sm: 24px;
+	--ai-field-height: 32px;
+	--ai-mono: ui-monospace, "Cascadia Mono", "SF Mono", Consolas, monospace;
+	--ai-speed: 140ms;
+}
+
+@media (prefers-color-scheme: dark) {
+	:root {
+		--ai-add: #3fb950;
+		--ai-remove: #f85149;
+		--ai-inset: color-mix(in srgb, var(--app-text) 5%, var(--app-raised));
+		--ai-line-soft: color-mix(in srgb, var(--app-text) 11%, transparent);
+		--ai-shadow-card: 0 1px 2px rgb(0 0 0 / 25%), 0 8px 18px -10px rgb(0 0 0 / 55%);
+		--ai-shadow-float: 0 2px 6px -2px rgb(0 0 0 / 35%), 0 14px 34px -12px rgb(0 0 0 / 60%);
+	}
+}
+
+:root[data-density="compact"] {
+	--ai-control: 26px;
+	--ai-control-sm: 22px;
+	--ai-field-height: 28px;
+}
+
+:root[data-density="comfortable"] {
+	--ai-control: 30px;
+	--ai-control-sm: 26px;
+	--ai-field-height: 34px;
+}
+
+/* --- Recipes ---------------------------------------------------------------------- */
+
+/* Buttons: primary (the way on), secondary (another choice), quiet (a link-like action). */
+:is(
+	.assistant-primary,
+	.assistant-action,
+	.assistant-link,
+	.edit-summary-accept,
+	.edit-summary-reject
+) {
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	gap: 6px;
+	min-height: var(--ai-control);
+	padding: 0 12px;
+	border: 1px solid transparent;
+	border-radius: var(--ai-radius-sm);
+	background: none;
+	color: var(--app-text);
+	font: inherit;
+	font-size: var(--ai-text-sm);
+	font-weight: 500;
+	line-height: 1.25;
+	text-align: center;
+	cursor: pointer;
+	transition:
+		background-color var(--ai-speed),
+		border-color var(--ai-speed),
+		color var(--ai-speed),
+		box-shadow var(--ai-speed);
+}
+
+:is(
+		.assistant-primary,
+		.assistant-action,
+		.assistant-link,
+		.edit-summary-accept,
+		.edit-summary-reject
+	)
+	.icon {
+	width: 14px;
+	height: 14px;
+}
+
+:is(.assistant-primary, .edit-summary-accept) {
+	border-color: var(--app-accent);
+	background: var(--app-accent);
+	color: var(--app-accent-text);
+	font-weight: 600;
+	box-shadow: 0 1px 2px color-mix(in srgb, var(--app-accent) 30%, transparent);
+}
+
+:is(.assistant-primary, .edit-summary-accept):hover:not(:disabled) {
+	border-color: color-mix(in srgb, var(--app-accent) 86%, var(--app-text));
+	background: color-mix(in srgb, var(--app-accent) 86%, var(--app-text));
+}
+
+:is(.assistant-action, .edit-summary-reject) {
+	border-color: var(--ai-line);
+	background: var(--ai-card);
+}
+
+:is(.assistant-action, .edit-summary-reject):hover:not(:disabled) {
+	border-color: var(--ai-line-strong);
+	background: var(--ai-inset);
+}
+
+.assistant-link {
+	color: var(--app-accent);
+}
+
+.assistant-link:hover:not(:disabled) {
+	background: var(--ai-tint);
+}
+
+:is(
+	.assistant-primary,
+	.assistant-action,
+	.assistant-link,
+	.edit-summary-accept,
+	.edit-summary-reject
+):disabled {
+	box-shadow: none;
+	opacity: 0.5;
+	cursor: default;
+}
+
+:is(
+	.assistant-primary,
+	.assistant-action,
+	.assistant-link,
+	.edit-summary-accept,
+	.edit-summary-reject
+):focus-visible {
+	outline: var(--app-focus-ring);
+	outline-offset: 2px;
+}
+
+:is(.assistant-primary, .assistant-action, .assistant-link):active:not(:disabled) {
+	transform: translateY(0.5px);
+}
+
+/* Cards: everything the chat shows that is more than text. */
+:is(
+	.assistant-card,
+	.assistant-approval,
+	.assistant-review,
+	.assistant-plan,
+	.assistant-checks,
+	.assistant-fold,
+	.assistant-changes-block,
+	.assistant-diagram,
+	.assistant-command-row,
+	.edit-summary
+) {
+	min-width: 0;
+	max-width: 100%;
+	border: 1px solid var(--ai-line-soft);
+	border-radius: var(--ai-radius);
+	background: var(--ai-card);
+	box-shadow: var(--ai-shadow-card);
+}
+
+/* A card's head: a band over its content, tinted while the card waits for the user. */
+:is(
+	.assistant-approval:not(.assistant-wait) > .assistant-approval-title:first-child,
+	.assistant-review-head,
+	.assistant-changes-head
+) {
+	margin: -12px -12px 0;
+	padding: 10px 12px;
+	border-bottom: 1px solid var(--ai-line-soft);
+	border-radius: calc(var(--ai-radius) - 1px) calc(var(--ai-radius) - 1px) 0 0;
+	background: var(--ai-inset);
+}
+
+.assistant-approval:has(.assistant-approval-actions) > .assistant-approval-title:first-child,
+.assistant-changes-block:not(.applied) .assistant-changes-head {
+	background: color-mix(in srgb, var(--app-accent) 7%, var(--ai-card));
+}
+
+.assistant-approval.approval-risk-external:has(.assistant-approval-actions)
+	> .assistant-approval-title:first-child {
+	background: color-mix(in srgb, var(--app-warning) 9%, var(--ai-card));
+}
+
+/* A card that waits for the user: the accent's edge and a soft ring. */
+:is(.assistant-approval:has(.assistant-approval-actions), .assistant-wait[data-wait="waiting"]) {
+	border-color: var(--ai-accent-line);
+	box-shadow:
+		var(--ai-shadow-card),
+		0 0 0 3px color-mix(in srgb, var(--app-accent) 9%, transparent);
+}
+
+/* A card's small heading over its content. */
+:is(
+	.assistant-plan-title,
+	.assistant-wait > .assistant-wait-label,
+	.assistant-menu-heading,
+	.assistant-recent-title,
+	.assistant-queue-title,
+	.assistant-add-heading,
+	.assistant-card .assistant-field label,
+	.assistant-card .assistant-field .assistant-field-label
+) {
+	color: var(--app-muted);
+	font-size: var(--ai-text-xs);
+	font-weight: 600;
+	letter-spacing: 0.05em;
+	text-transform: uppercase;
+}
+
+/* Badges: a word or a count that says what something is. */
+:is(
+	.assistant-fold-badge,
+	.assistant-edit-new,
+	.assistant-change-badge,
+	.assistant-finding-kind,
+	.assistant-mode-item-steps,
+	.assistant-command-badge,
+	.assistant-check-parallel,
+	.usage-plan,
+	.assistant-settings .assistant-in-use
+) {
+	display: inline-flex;
+	flex: none;
+	align-items: center;
+	align-self: center;
+	gap: 4px;
+	height: 20px;
+	padding: 0 8px;
+	border-radius: var(--ai-pill);
+	background: var(--ai-neutral);
+	color: var(--app-muted);
+	font-size: var(--ai-text-xs);
+	font-weight: 500;
+	line-height: 1;
+	white-space: nowrap;
+}
+
+:is(.assistant-edit-new, .assistant-check-parallel, .usage-plan, .assistant-fold-badge.running) {
+	background: var(--ai-tint);
+	color: var(--app-accent);
+}
+
+:is(.assistant-fold-badge.ok, .assistant-settings .assistant-in-use) {
+	background: var(--ai-ok-tint);
+	color: var(--app-ok);
+}
+
+.assistant-fold-badge.failed {
+	background: var(--ai-error-tint);
+	color: var(--app-error);
+}
+
+/* Chips: pills that can be pressed, taken away or added. */
+:is(.assistant-chip, .assistant-review-chip, .assistant-quick-button, .assistant-mode) {
+	display: inline-flex;
+	align-items: center;
+	gap: 5px;
+	min-width: 0;
+	max-width: 100%;
+	height: var(--ai-control-sm);
+	padding: 0 10px;
+	border: 1px solid var(--ai-line);
+	border-radius: var(--ai-pill);
+	background: var(--ai-card);
+	color: var(--app-text);
+	font: inherit;
+	font-size: var(--ai-text-sm);
+	line-height: 1;
+	white-space: nowrap;
+	transition:
+		background-color var(--ai-speed),
+		border-color var(--ai-speed),
+		color var(--ai-speed);
+}
+
+:is(button.assistant-chip, .assistant-review-chip, .assistant-quick-button, .assistant-mode) {
+	cursor: pointer;
+}
+
+:is(
+	.assistant-review-chip,
+	.assistant-quick-button,
+	.assistant-mode,
+	.assistant-chip-offered
+):hover:not(:disabled) {
+	border-color: var(--ai-accent-line);
+}
+
+:is(.assistant-review-chip, .assistant-quick-button):disabled {
+	opacity: 0.45;
+	cursor: default;
+}
+
+:is(.assistant-review-chip, .assistant-quick-button, .assistant-mode):focus-visible {
+	outline: var(--app-focus-ring);
+	outline-offset: 2px;
+}
+
+/* Menus that open from the panel's controls and from the selection. */
+:is(
+	.assistant-add-menu,
+	.assistant-commands,
+	.assistant-mention-menu,
+	.assistant-mode-menu,
+	.selection-ai-menu
+) {
+	padding: 6px;
+	border: 1px solid var(--ai-line);
+	border-radius: var(--ai-radius);
+	background: var(--app-raised);
+	box-shadow: var(--ai-shadow-pop);
+}
+
+:is(
+	.assistant-add-item,
+	.assistant-commands .assistant-command,
+	.assistant-mention-menu .assistant-command,
+	.assistant-mode-item,
+	.assistant-mode-customize,
+	.selection-ai-item
+) {
+	border-radius: var(--ai-radius-sm);
+	transition: background-color var(--ai-speed);
+}
+
+:is(.assistant-add-item, .assistant-mode-item, .assistant-mode-customize, .selection-ai-item):is(
+	:hover,
+	:focus-visible
+) {
+	outline: none;
+	background: var(--app-hover);
+}
+
+:is(
+	.assistant-add-item[aria-checked="true"],
+	.assistant-commands .assistant-command[aria-selected="true"],
+	.assistant-mention-menu .assistant-command[aria-selected="true"],
+	.assistant-mode-item[aria-checked="true"]
+) {
+	background: var(--ai-tint);
+}
+
+/* Fields: the same height, corner, ground and focus ring wherever the assistant asks for something. */
+:is(
+	.assistant-field input,
+	.assistant-field select,
+	.assistant-path,
+	.assistant-history-search,
+	.assistant-approval-scope,
+	.assistant-form-field input:not([type="checkbox"]),
+	.assistant-form-field select,
+	.assistant-wait .assistant-wait-own,
+	.assistant-menu-model .assistant-model
+) {
+	box-sizing: border-box;
+	min-width: 0;
+	min-height: var(--ai-field-height);
+	padding: 0 10px;
+	border: 1px solid var(--ai-line);
+	border-radius: var(--ai-radius-sm);
+	background: var(--ai-field);
+	color: var(--app-text);
+	font: inherit;
+	font-size: var(--ai-text);
+	transition:
+		border-color var(--ai-speed),
+		box-shadow var(--ai-speed);
+}
+
+:is(
+	.assistant-field input,
+	.assistant-field select,
+	.assistant-path,
+	.assistant-history-search,
+	.assistant-approval-scope,
+	.assistant-form-field input:not([type="checkbox"]),
+	.assistant-form-field select,
+	.assistant-wait .assistant-wait-own,
+	.assistant-menu-model .assistant-model
+):hover {
+	border-color: var(--ai-line-strong);
+}
+
+:is(
+	.assistant-field input,
+	.assistant-field select,
+	.assistant-path,
+	.assistant-history-search,
+	.assistant-approval-scope,
+	.assistant-form-field input:not([type="checkbox"]),
+	.assistant-form-field select,
+	.assistant-wait .assistant-wait-own,
+	.assistant-menu-model .assistant-model
+):focus-visible {
+	outline: none;
+	border-color: var(--app-accent);
+	box-shadow: var(--ai-ring);
+}
+
+/* Disclosures: a chevron that points right when closed and down when open. */
+:is(
+	.assistant-steps > summary,
+	.assistant-checks-done > summary,
+	.assistant-review-done > summary
+) {
+	display: inline-flex;
+	align-items: center;
+	gap: 8px;
+	padding: 2px 6px 2px 2px;
+	border-radius: var(--ai-radius-xs);
+	color: var(--app-muted);
+	font-size: var(--ai-text-sm);
+	list-style: none;
+	cursor: pointer;
+	user-select: none;
+}
+
+:is(
+	.assistant-steps > summary,
+	.assistant-checks-done > summary,
+	.assistant-review-done > summary
+)::-webkit-details-marker {
+	display: none;
+}
+
+:is(
+	.assistant-steps > summary,
+	.assistant-checks-done > summary,
+	.assistant-review-done > summary,
+	.edit-summary-toggle
+)::before,
+.assistant-finding-chevron::before {
+	content: "";
+	display: inline-block;
+	flex: none;
+	width: 5px;
+	height: 5px;
+	margin: 0 3px;
+	border-right: 1.5px solid currentcolor;
+	border-bottom: 1.5px solid currentcolor;
+	transform: rotate(-45deg);
+	transition: transform var(--ai-speed) var(--app-ease);
+}
+
+:is(.assistant-steps, .assistant-checks-done, .assistant-review-done)[open] > summary::before,
+.edit-summary-toggle[aria-expanded="true"]::before,
+.finding-expanded > .assistant-finding-row .assistant-finding-chevron::before {
+	transform: rotate(45deg);
+}
+
+:is(
+	.assistant-steps > summary,
+	.assistant-checks-done > summary,
+	.assistant-review-done > summary
+):hover {
+	color: var(--app-text);
+}
+
+/* --- The panel ---------------------------------------------------------------------- */
+
+.assistant-rail:not(:has(> .dock-stripe:not([hidden]))) {
+	display: none;
+}
+
+.assistant-rail {
+	display: flex;
+	flex: none;
+	flex-direction: column;
+	align-items: center;
+	width: 34px;
+	padding-top: 8px;
+	border-left: 1px solid var(--app-border);
+	background: var(--app-surface);
+}
+
+.assistant-rail-button {
+	display: flex;
+	flex-direction: column;
+	align-items: center;
+	gap: 6px;
+	padding: 8px 4px;
+	border: 0;
+	border-radius: var(--ai-radius-sm);
+	background: none;
+	color: var(--app-muted);
+	font: inherit;
+	font-size: var(--ai-text-sm);
+	font-weight: 600;
+	cursor: pointer;
+}
+
+.assistant-rail-button:hover {
+	background: var(--app-hover);
+	color: var(--app-accent);
+}
+
+.assistant-rail-button[aria-expanded="true"] {
+	background: var(--app-pressed);
+	color: var(--app-accent);
+}
+
+.assistant-rail-button:focus-visible {
+	outline: var(--app-focus-ring);
+	outline-offset: -2px;
+}
+
+.assistant-rail-button .icon {
+	color: var(--app-accent);
+}
+
+.assistant-rail-label {
+	writing-mode: vertical-rl;
+	letter-spacing: 0.02em;
+}
+
+.assistant {
+	position: relative;
+	display: flex;
+	flex: none;
+	flex-direction: column;
+	width: 380px;
+	min-height: 0;
+	border-left: 1px solid var(--app-border);
+	background: var(--app-surface);
+	font-size: var(--ai-text);
+}
+
+.assistant[data-place="left"] {
+	border-right: 1px solid var(--app-border);
+	border-left: 0;
+}
+
+.assistant[data-place="bottom"] {
+	width: auto;
+	border-top: 1px solid var(--app-border);
+	border-left: 0;
+}
+
+.assistant[hidden],
+.assistant-history[hidden],
+.assistant-log[hidden],
+.assistant-empty[hidden],
+.assistant-missing[hidden],
+.assistant-context[hidden],
+.assistant-jump[hidden],
+.assistant-changes-state[hidden],
+.assistant-action[hidden],
+.assistant-chip[hidden],
+.assistant-settings[hidden],
+.assistant-composer[hidden],
+.assistant-field[hidden],
+.assistant-settings [hidden],
+.assistant-add-menu[hidden],
+.assistant-sources[hidden],
+.assistant-mention-menu[hidden],
+.assistant-commands[hidden],
+.assistant-mode-menu[hidden],
+.assistant-model[hidden],
+.assistant-recent[hidden],
+.assistant-menu-model-row[hidden],
+.usage-updated[hidden] {
+	display: none;
+}
+
+.assistant-resizer {
+	position: absolute;
+	top: 0;
+	bottom: 0;
+	left: -3px;
+	z-index: 2;
+	width: 6px;
+	cursor: col-resize;
+	touch-action: none;
+}
+
+.assistant[data-place="left"] .assistant-resizer {
+	right: -3px;
+	left: auto;
+}
+
+.assistant[data-place="bottom"] .assistant-resizer {
+	top: -3px;
+	right: 0;
+	bottom: auto;
+	left: 0;
+	width: auto;
+	height: 6px;
+	cursor: row-resize;
+}
+
+.assistant-resizer:hover,
+.assistant-resizer:focus-visible,
+.assistant.resizing .assistant-resizer {
+	background: var(--app-accent);
+	opacity: 0.5;
+	outline: none;
+}
+
+.assistant.resizing {
+	user-select: none;
+}
+
+.assistant-header {
+	display: flex;
+	flex: none;
+	align-items: center;
+	justify-content: space-between;
+	gap: 8px;
+	min-height: 44px;
+	padding: 6px 8px 6px 14px;
+}
+
+.assistant-title {
+	display: flex;
+	flex: 1 1 auto;
+	align-items: center;
+	gap: 8px;
+	min-width: 0;
+	overflow: hidden;
+	color: var(--app-accent);
+}
+
+.assistant-title > .icon {
+	box-sizing: content-box;
+	width: 16px;
+	height: 16px;
+	padding: 5px;
+	border-radius: var(--ai-radius-sm);
+	background: linear-gradient(
+		135deg,
+		color-mix(in srgb, var(--app-accent) 22%, transparent),
+		color-mix(in srgb, var(--app-accent) 8%, transparent)
+	);
+}
+
+.assistant-title h2 {
+	margin: 0;
+	overflow: hidden;
+	color: var(--app-text);
+	font-size: var(--ai-text);
+	font-weight: 600;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+
+.assistant-subtitle {
+	overflow: hidden;
+	color: var(--app-muted);
+	font-size: var(--ai-text-xs);
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+
+.assistant-header-actions {
+	display: flex;
+	flex: none;
+	gap: 2px;
+}
+
+.assistant-header-actions .icon-button {
+	width: var(--ai-control);
+	height: var(--ai-control);
+	border-radius: var(--ai-radius-sm);
+}
+
+.assistant .icon-button[aria-pressed="true"] {
+	background: var(--ai-tint);
+	color: var(--app-accent);
+}
+
+/* --- Empty chat, setup and Claude Code not found ------------------------------------ */
+
+.assistant-empty,
+.assistant-missing {
+	flex: 1;
+	padding: 20px 16px;
+	overflow-y: auto;
+}
+
+.assistant-empty-icon {
+	display: inline-grid;
+	place-items: center;
+	width: 40px;
+	height: 40px;
+	margin-bottom: 12px;
+	border-radius: var(--ai-radius);
+	background: var(--ai-tint);
+	color: var(--app-accent);
+}
+
+.assistant-empty-icon .icon {
+	width: 22px;
+	height: 22px;
+}
+
+.assistant-empty-title {
+	margin: 0 0 6px;
+	font-size: 15px;
+	font-weight: 600;
+	letter-spacing: -0.005em;
+}
+
+.assistant-empty-hint {
+	margin: 0 0 16px;
+	color: var(--app-muted);
+	line-height: 1.5;
+}
+
+.assistant-suggestions {
+	display: grid;
+	grid-template-columns: repeat(auto-fill, minmax(min(150px, 100%), 1fr));
+	gap: 8px;
+}
+
+.assistant-suggestion {
+	display: flex;
+	flex-direction: column;
+	align-items: flex-start;
+	gap: 8px;
+	padding: 12px;
+	border: 1px solid var(--ai-line);
+	border-radius: var(--ai-radius);
+	background: var(--ai-card);
+	box-shadow: var(--ai-shadow-card);
+	color: var(--app-text);
+	font: inherit;
+	font-size: var(--ai-text-sm);
+	line-height: 1.4;
+	text-align: start;
+	cursor: pointer;
+	transition:
+		border-color var(--ai-speed),
+		background-color var(--ai-speed),
+		transform var(--ai-speed);
+}
+
+.assistant-suggestion-icon {
+	display: inline-grid;
+	place-items: center;
+	width: 28px;
+	height: 28px;
+	border-radius: var(--ai-radius-sm);
+	background: var(--ai-tint);
+	color: var(--app-accent);
+}
+
+.assistant-suggestion .icon {
+	width: 15px;
+	height: 15px;
+}
+
+.assistant-suggestion:hover,
+.assistant-suggestion:focus-visible {
+	border-color: var(--ai-accent-line);
+	background: color-mix(in srgb, var(--app-accent) 4%, var(--ai-card));
+	transform: translateY(-1px);
+}
+
+.assistant-missing .assistant-command {
+	display: block;
+	margin: 0 0 12px;
+	padding: 8px 10px;
+	border: 1px solid var(--ai-line);
+	border-radius: var(--ai-radius-sm);
+	background: var(--ai-inset);
+	font-family: var(--ai-mono);
+	font-size: var(--ai-text-sm);
+	user-select: all;
+	overflow-wrap: anywhere;
+}
+
+.assistant-missing-actions {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 6px;
+	margin: 0 0 12px;
+}
+
+.assistant-path-row {
+	display: flex;
+	gap: 6px;
+	margin: 0 0 8px;
+}
+
+.assistant-path {
+	flex: 1;
+	font-size: var(--ai-text-sm);
+}
+
+.assistant-offered-list {
+	display: flex;
+	flex-direction: column;
+	gap: 6px;
+	margin: 0 0 12px;
+}
+
+.assistant-offered {
+	display: flex;
+	align-items: center;
+	gap: 6px;
+}
+
+.assistant-offered-path {
+	flex: 1;
+	min-width: 0;
+	padding: 6px 10px;
+	border: 1px solid var(--ai-line);
+	border-radius: var(--ai-radius-sm);
+	background: var(--ai-card);
+	font-family: var(--ai-mono);
+	font-size: var(--ai-text-sm);
+	overflow-wrap: anywhere;
+}
+
+/* --- The conversation -------------------------------------------------------------- */
+
+.assistant-log {
+	display: flex;
+	flex: 1;
+	flex-direction: column;
+	gap: 18px;
+	padding: 8px 14px 16px;
+	overflow-y: auto;
+}
+
+.assistant-message {
+	display: flex;
+	flex-direction: column;
+	gap: 6px;
+	min-width: 0;
+	animation: assistant-in 0.18s ease-out;
+}
+
+@keyframes assistant-in {
+	from {
+		opacity: 0;
+		transform: translateY(4px);
+	}
+}
+
+.assistant-user {
+	position: relative;
+	align-self: flex-end;
+	max-width: 88%;
+}
+
+.assistant-user .assistant-body {
+	padding: 8px 12px;
+	border-radius: var(--ai-radius-lg) var(--ai-radius-lg) var(--ai-radius-xs) var(--ai-radius-lg);
+	background: var(--ai-user-bubble);
+	line-height: 1.5;
+	white-space: pre-wrap;
+	overflow-wrap: anywhere;
+}
+
+.assistant-notes {
+	align-self: flex-end;
+	color: var(--app-muted);
+	font-size: var(--ai-text-xs);
+}
+
+/* Beside the question, not under it: shown when it is pointed at, it takes no room. */
+.assistant-message-tools {
+	position: absolute;
+	right: calc(100% + 4px);
+	bottom: 4px;
+	display: flex;
+	gap: 2px;
+	opacity: 0;
+	transition: opacity var(--ai-speed);
+}
+
+.assistant-user:hover .assistant-message-tools,
+.assistant-message-tools:focus-within {
+	opacity: 1;
+}
+
+.assistant-tool {
+	width: var(--ai-control-sm);
+	height: var(--ai-control-sm);
+	padding: 4px;
+	border-radius: var(--ai-radius-xs);
+	color: var(--app-muted);
+}
+
+.assistant-tool .icon {
+	width: 14px;
+	height: 14px;
+}
+
+.assistant-tool:hover {
+	color: var(--app-accent);
+}
+
+.assistant-tool.done {
+	color: var(--app-ok);
+}
+
+.assistant-assistant .assistant-body {
+	display: flex;
+	flex-direction: column;
+	gap: 10px;
+	min-width: 0;
+}
+
+.assistant-markdown {
+	min-width: 0;
+	line-height: 1.55;
+	overflow-wrap: anywhere;
+	user-select: text;
+}
+
+.assistant-markdown > :first-child {
+	margin-top: 0;
+}
+
+.assistant-markdown > :last-child {
+	margin-bottom: 0;
+}
+
+.assistant-markdown h1,
+.assistant-markdown h2,
+.assistant-markdown h3 {
+	margin: 14px 0 6px;
+	font-size: 14px;
+	font-weight: 650;
+	letter-spacing: -0.005em;
+}
+
+.assistant-markdown h1 {
+	font-size: 15px;
+}
+
+.assistant-markdown p,
+.assistant-markdown ul,
+.assistant-markdown ol,
+.assistant-markdown blockquote,
+.assistant-markdown pre,
+.assistant-markdown table {
+	margin: 0 0 10px;
+}
+
+.assistant-markdown ul,
+.assistant-markdown ol {
+	padding-inline-start: 22px;
+}
+
+.assistant-markdown li + li {
+	margin-top: 2px;
+}
+
+.assistant-markdown blockquote {
+	padding: 2px 0 2px 12px;
+	border-inline-start: 3px solid var(--ai-accent-line);
+	color: var(--app-muted);
+}
+
+.assistant-markdown :not(pre) > code {
+	padding: 1px 5px;
+	border-radius: 5px;
+	background: var(--ai-neutral);
+	font-family: var(--ai-mono);
+	font-size: 0.9em;
+}
+
+.assistant-markdown pre {
+	position: relative;
+	padding: 10px 12px;
+	border: 1px solid var(--ai-line);
+	border-radius: var(--ai-radius-sm);
+	background: var(--ai-inset);
+	font-family: var(--ai-mono);
+	font-size: var(--ai-text-sm);
+	line-height: 1.5;
+	overflow-x: auto;
+}
+
+.assistant-markdown pre code {
+	font-family: inherit;
+}
+
+.assistant-markdown table {
+	display: block;
+	max-width: 100%;
+	border-collapse: separate;
+	border-spacing: 0;
+	overflow-x: auto;
+	font-size: var(--ai-text-sm);
+}
+
+.assistant-markdown th,
+.assistant-markdown td {
+	padding: 6px 10px;
+	border-bottom: 1px solid var(--ai-line);
+	text-align: start;
+}
+
+.assistant-markdown th {
+	border-top: 1px solid var(--ai-line);
+	background: var(--ai-inset);
+	font-weight: 600;
+}
+
+.assistant-markdown tr > :first-child {
+	border-inline-start: 1px solid var(--ai-line);
+}
+
+.assistant-markdown tr > :last-child {
+	border-inline-end: 1px solid var(--ai-line);
+}
+
+.assistant-markdown thead tr:first-child > :first-child {
+	border-start-start-radius: var(--ai-radius-sm);
+}
+
+.assistant-markdown thead tr:first-child > :last-child {
+	border-start-end-radius: var(--ai-radius-sm);
+}
+
+.assistant-markdown tbody tr:last-child > :first-child {
+	border-end-start-radius: var(--ai-radius-sm);
+}
+
+.assistant-markdown tbody tr:last-child > :last-child {
+	border-end-end-radius: var(--ai-radius-sm);
+}
+
+.assistant-markdown img,
+.assistant-preview {
+	max-width: 100%;
+}
+
+.assistant-preview {
+	display: block;
+	margin: -2px 0 10px;
+	padding: 8px;
+	border-radius: var(--ai-radius-sm);
+	background: #fff;
+}
+
+.assistant-code-copy {
+	position: absolute;
+	top: 6px;
+	right: 6px;
+	border: 1px solid var(--ai-line);
+	border-radius: var(--ai-radius-xs);
+	background: var(--ai-card);
+	opacity: 0;
+	transition: opacity var(--ai-speed);
+}
+
+.assistant-markdown pre:hover .assistant-code-copy,
+.assistant-code-copy:focus-visible {
+	opacity: 1;
+}
+
+.assistant-diagram {
+	display: flex;
+	flex-direction: column;
+	gap: 8px;
+	margin: 0;
+	padding: 10px;
+}
+
+.assistant-diagram img {
+	display: block;
+	max-width: 100%;
+	max-height: 420px;
+	align-self: center;
+	border-radius: var(--ai-radius-xs);
+	background: #fff;
+	object-fit: contain;
+}
+
+.assistant-diagram figcaption {
+	color: var(--app-muted);
+	font-size: var(--ai-text-sm);
+}
+
+.assistant-actions {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: 6px;
+}
+
+.assistant-reply-footer {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	justify-content: space-between;
+	gap: 6px;
+	margin-top: -2px;
+}
+
+/* Under a reply the actions stay quiet until they are pointed at. */
+.assistant-reply-footer .assistant-actions {
+	gap: 2px;
+	margin-inline-start: -8px;
+}
+
+.assistant-reply-footer :is(.assistant-action, .assistant-link) {
+	min-height: var(--ai-control-sm);
+	padding: 0 8px;
+	border-color: transparent;
+	background: none;
+	color: var(--app-muted);
+	box-shadow: none;
+}
+
+.assistant-reply-footer :is(.assistant-action, .assistant-link):hover:not(:disabled) {
+	border-color: transparent;
+	background: var(--app-hover);
+	color: var(--app-text);
+}
+
+.assistant-reply-footer .icon-button {
+	width: var(--ai-control-sm);
+	height: var(--ai-control-sm);
+	border-radius: var(--ai-radius-xs);
+}
+
+.assistant-message:has(~ .assistant-message) .assistant-regenerate,
+.assistant-log.busy .assistant-regenerate {
+	display: none;
+}
+
+.assistant-reply-model,
+.assistant-reply-usage {
+	color: var(--app-muted);
+	font-size: var(--ai-text-xs);
+	font-variant-numeric: tabular-nums;
+}
+
+.assistant-error {
+	padding: 8px 12px;
+	border: 1px solid color-mix(in srgb, var(--app-error) 28%, transparent);
+	border-radius: var(--ai-radius-sm);
+	background: var(--app-error-bg);
+	color: var(--app-error);
+	white-space: pre-wrap;
+	overflow-wrap: anywhere;
+}
+
+.assistant-typing {
+	display: inline-block;
+	width: 7px;
+	height: 14px;
+	border-radius: 2px;
+	background: var(--app-accent);
+	animation: assistant-blink 1s steps(2) infinite;
+}
+
+@keyframes assistant-blink {
+	50% {
+		opacity: 0;
+	}
+}
+
+/* What the user added while the reply ran. */
+.assistant-steered {
+	align-self: flex-end;
+	max-width: 88%;
+	padding: 6px 12px;
+	border-radius: var(--ai-radius) var(--ai-radius) var(--ai-radius-xs) var(--ai-radius);
+	background: var(--ai-user-bubble);
+	font-size: var(--ai-text-sm);
+}
+
+.assistant-steered-label {
+	color: var(--app-muted);
+	font-size: var(--ai-text-xs);
+}
+
+.assistant-steered-text {
+	white-space: pre-wrap;
+	overflow-wrap: anywhere;
+}
+
+/* What the reply looked up on its way. */
+.assistant-steps {
+	margin: 0;
+	color: var(--app-muted);
+	font-size: var(--ai-text-sm);
+}
+
+.assistant-steps ol {
+	max-height: 180px;
+	margin: 6px 0 0 9px;
+	padding: 0 0 0 16px;
+	border-inline-start: 1px solid var(--ai-line);
+	overflow-y: auto;
+}
+
+.assistant-steps li {
+	padding: 1px 0;
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+
+/* Working: three dots, a light across the step in hand, and the time it has taken. */
+.assistant-waiting {
+	display: inline-flex;
+	align-items: center;
+	gap: 8px;
+	color: var(--app-muted);
+	font-size: var(--ai-text-sm);
+}
+
+.assistant-dots {
+	display: inline-flex;
+	gap: 3px;
+}
+
+.assistant-dots span {
+	width: 6px;
+	height: 6px;
+	border-radius: 50%;
+	background: var(--app-accent);
+	animation: assistant-dot 1.2s ease-in-out infinite;
+	animation-delay: var(--wait-phase, 0s);
+}
+
+.assistant-dots span:nth-child(2) {
+	animation-delay: calc(var(--wait-phase, 0s) + 0.15s);
+}
+
+.assistant-dots span:nth-child(3) {
+	animation-delay: calc(var(--wait-phase, 0s) + 0.3s);
+}
+
+@keyframes assistant-dot {
+	0%,
+	80%,
+	100% {
+		opacity: 0.25;
+		transform: translateY(0) scale(0.8);
+	}
+	40% {
+		opacity: 1;
+		transform: translateY(-3px) scale(1);
+	}
+}
+
+@keyframes assistant-dot-fade {
+	0%,
+	80%,
+	100% {
+		opacity: 0.25;
+	}
+	40% {
+		opacity: 1;
+	}
+}
+
+.assistant-waiting .assistant-wait-label {
+	background: linear-gradient(
+		90deg,
+		var(--app-muted) 0%,
+		var(--app-muted) 40%,
+		var(--app-text) 50%,
+		var(--app-muted) 60%,
+		var(--app-muted) 100%
+	);
+	background-size: 200% 100%;
+	-webkit-background-clip: text;
+	background-clip: text;
+	color: transparent;
+	font-weight: 500;
+	animation: assistant-shimmer 2.4s linear infinite;
+	animation-delay: var(--wait-phase, 0s);
+}
+
+@keyframes assistant-shimmer {
+	from {
+		background-position: 100% 0;
+	}
+	to {
+		background-position: -100% 0;
+	}
+}
+
+.assistant-wait-time {
+	font-variant-numeric: tabular-nums;
+	opacity: 0.75;
+}
+
+/* --- Tool cards: a command the assistant ran, a file it proposes to change ---------- */
+
+.assistant-fold {
+	--fold-accent: var(--app-muted);
+	margin: 0;
+	overflow: hidden;
+}
+
+.assistant-fold-edit,
+.assistant-fold-command.running {
+	--fold-accent: var(--app-accent);
+}
+
+.assistant-fold.applied,
+.assistant-fold-command.ok {
+	--fold-accent: var(--app-ok);
+}
+
+.assistant-fold-command.failed {
+	--fold-accent: var(--app-error);
+}
+
+.assistant-fold.discarded {
+	--fold-accent: var(--app-muted);
+	box-shadow: none;
+	opacity: 0.6;
+}
+
+.assistant-fold-head {
+	display: flex;
+	align-items: center;
+	gap: 6px;
+	width: 100%;
+	min-width: 0;
+	min-height: 36px;
+	padding: 6px 10px 6px 8px;
+	border: 0;
+	background: none;
+	color: inherit;
+	font: inherit;
+	font-size: var(--ai-text-sm);
+	font-weight: 600;
+	text-align: start;
+	cursor: pointer;
+}
+
+.assistant-fold-head:hover {
+	background: var(--app-hover);
+}
+
+.assistant-fold-head:focus-visible {
+	outline: var(--app-focus-ring);
+	outline-offset: -2px;
+}
+
+.assistant-fold-chevron,
+.assistant-fold-icon {
+	display: inline-flex;
+	flex: none;
+}
+
+.assistant-fold-chevron {
+	transition: transform var(--ai-speed) ease;
+}
+
+.assistant-fold-chevron .icon {
+	width: 12px;
+	height: 12px;
+	color: var(--app-muted);
+}
+
+.open > * > .assistant-fold-chevron {
+	transform: rotate(90deg);
+}
+
+.assistant-fold-icon {
+	align-items: center;
+	justify-content: center;
+	width: 22px;
+	height: 22px;
+	border-radius: var(--ai-radius-xs);
+	background: color-mix(in srgb, var(--fold-accent) 12%, transparent);
+}
+
+.assistant-fold-icon .icon {
+	width: 13px;
+	height: 13px;
+	color: var(--fold-accent);
+}
+
+.assistant-fold-title {
+	display: flex;
+	flex: 1;
+	align-items: center;
+	gap: 6px;
+	min-width: 0;
+}
+
+.assistant-fold-meta {
+	display: inline-flex;
+	flex: none;
+	align-items: center;
+	gap: 6px;
+	font-weight: 500;
+}
+
+.assistant-fold-prompt {
+	flex: none;
+	color: var(--app-muted);
+	font-family: var(--ai-mono);
+}
+
+.assistant-fold-cmdline {
+	min-width: 0;
+	overflow: hidden;
+	font-family: var(--ai-mono);
+	font-size: 11.5px;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+
+.assistant-fold-count {
+	color: var(--app-muted);
+	font-size: var(--ai-text-xs);
+}
+
+.assistant-fold-badge .icon {
+	width: 11px;
+	height: 11px;
+}
+
+.assistant-fold-spinner {
+	width: 9px;
+	height: 9px;
+	border: 1.5px solid currentColor;
+	border-right-color: transparent;
+	border-radius: 50%;
+	animation: assistant-spin 0.8s linear infinite;
+}
+
+@keyframes assistant-spin {
+	to {
+		transform: rotate(360deg);
+	}
+}
+
+.assistant-fold-lead {
+	margin: -4px 12px 8px 54px;
+	color: var(--app-muted);
+	font-size: var(--ai-text-sm);
+}
+
+.assistant-fold-body {
+	border-top: 1px solid var(--ai-line);
+}
+
+.assistant-fold-full {
+	margin: 0;
+	padding: 8px 12px;
+	border-bottom: 1px dashed var(--ai-line);
+	overflow-x: auto;
+	font-family: var(--ai-mono);
+	font-size: 11.5px;
+	white-space: pre-wrap;
+	word-break: break-all;
+}
+
+.assistant-terminal-output {
+	max-height: 280px;
+	margin: 0;
+	padding: 8px 12px;
+	overflow: auto;
+	background: var(--ai-inset);
+	font-family: var(--ai-mono);
+	font-size: 11.5px;
+	line-height: 1.45;
+	white-space: pre-wrap;
+	word-break: break-word;
+}
+
+.assistant-terminal-output.empty {
+	color: var(--app-muted);
+	font-style: italic;
+}
+
+.assistant-edit-path {
+	min-width: 0;
+	overflow: hidden;
+	font-family: var(--ai-mono);
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+
+.assistant-edit-folder {
+	color: var(--app-muted);
+	font-weight: 400;
+}
+
+.assistant-diff-count {
+	font-family: var(--ai-mono);
+	font-size: var(--ai-text-xs);
+	font-variant-numeric: tabular-nums;
+}
+
+.assistant-diff-count.add {
+	color: var(--ai-add);
+}
+
+.assistant-diff-count.remove {
+	color: var(--ai-remove);
+}
+
+.assistant-edit-diff {
+	max-height: 280px;
+	margin: 0;
+	padding: 4px 0;
+	overflow: auto;
+	font-family: var(--ai-mono);
+	font-size: 11.5px;
+	line-height: 1.5;
+}
+
+.assistant-diff-line {
+	display: block;
+	padding: 0 12px;
+	white-space: pre;
+}
+
+.assistant-diff-line.diff-add {
+	background: color-mix(in srgb, var(--ai-add) 14%, transparent);
+	box-shadow: inset 2px 0 0 var(--ai-add);
+}
+
+.assistant-diff-line.diff-remove {
+	background: color-mix(in srgb, var(--ai-remove) 12%, transparent);
+	box-shadow: inset 2px 0 0 var(--ai-remove);
+}
+
+.assistant-diff-line.diff-keep {
+	color: var(--app-muted);
+}
+
+.assistant-edit-state {
+	margin: 0 12px 10px;
+	color: var(--app-muted);
+	font-size: var(--ai-text-sm);
+}
+
+.assistant-edit-state:empty {
+	display: none;
+}
+
+.assistant-edit-state.failed {
+	color: var(--app-error);
+}
+
+/* --- Proposed changes and commands, and what was changed ---------------------------- */
+
+.assistant-changes {
+	display: flex;
+	flex-direction: column;
+	gap: 8px;
+}
+
+.assistant-changes-block {
+	display: flex;
+	flex-direction: column;
+	gap: 10px;
+	padding: 12px;
+}
+
+.assistant-changes-block.applied {
+	border-color: color-mix(in srgb, var(--app-ok) 45%, var(--ai-line));
+}
+
+.assistant-changes-head {
+	display: flex;
+	align-items: center;
+	gap: 8px;
+	color: var(--app-accent);
+	font-size: var(--ai-text-sm);
+	font-weight: 600;
+}
+
+.assistant-changes-block.applied .assistant-changes-head {
+	color: var(--app-ok);
+}
+
+.assistant-changes-head .icon {
+	width: 14px;
+	height: 14px;
+}
+
+.assistant-change-list {
+	display: flex;
+	flex-direction: column;
+	gap: 8px;
+	max-height: 320px;
+	margin: 0;
+	padding: 0;
+	overflow-y: auto;
+	list-style: none;
+}
+
+.assistant-change-item {
+	display: flex;
+	flex-direction: column;
+	gap: 3px;
+	font-size: var(--ai-text-sm);
+	line-height: 1.45;
+}
+
+.assistant-change-item del,
+.assistant-change-item ins {
+	display: block;
+	padding: 4px 8px;
+	border-radius: var(--ai-radius-xs);
+	text-decoration: none;
+	white-space: pre-wrap;
+	overflow-wrap: anywhere;
+}
+
+.assistant-change-item del {
+	background: color-mix(in srgb, var(--ai-remove) 11%, transparent);
+	box-shadow: inset 2px 0 0 var(--ai-remove);
+	color: color-mix(in srgb, var(--app-text) 70%, transparent);
+	text-decoration: line-through;
+	text-decoration-color: color-mix(in srgb, var(--ai-remove) 55%, transparent);
+}
+
+.assistant-change-item ins {
+	background: color-mix(in srgb, var(--ai-add) 12%, transparent);
+	box-shadow: inset 2px 0 0 var(--ai-add);
+	color: var(--app-text);
+}
+
+.assistant-change-label {
+	color: var(--app-muted);
+	font-size: var(--ai-text-xs);
+}
+
+.assistant-change-badge {
+	align-self: flex-start;
+}
+
+.assistant-changes-state {
+	margin: 0;
+	color: var(--app-muted);
+	font-size: var(--ai-text-xs);
+}
+
+.assistant-apply .icon {
+	width: 14px;
+	height: 14px;
+}
+
+.assistant-command-row {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	gap: 8px;
+	padding: 6px 6px 6px 12px;
+	font-size: var(--ai-text-sm);
+}
+
+.assistant-command-text {
+	min-width: 0;
+	font-family: var(--ai-mono);
+	overflow-wrap: anywhere;
+}
+
+/* A change the assistant made: what it was, and the way back. */
+.assistant-change-line {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: 4px 8px;
+	min-height: 34px;
+	padding: 4px 4px 4px 12px;
+	border: 1px solid var(--ai-line);
+	border-radius: var(--ai-radius-sm);
+	background: var(--ai-inset);
+	color: var(--app-muted);
+	font-size: var(--ai-text-sm);
+}
+
+.assistant-change-line::before {
+	content: "";
+	flex: none;
+	width: 6px;
+	height: 6px;
+	border-radius: 50%;
+	background: var(--app-ok);
+}
+
+.assistant-change-line:has(.assistant-link:disabled)::before {
+	background: var(--app-muted);
+}
+
+.assistant-change-text {
+	flex: 1 1 12em;
+	min-width: 0;
+	overflow-wrap: anywhere;
+}
+
+.assistant-change-line .assistant-link {
+	flex: none;
+	min-height: var(--ai-control-sm);
+	margin-inline-start: auto;
+	padding: 0 10px;
+}
+
+.assistant-undo-all {
+	justify-content: flex-end;
+	padding-inline-start: 4px;
+	border-style: dashed;
+	background: none;
+}
+
+.assistant-undo-all::before {
+	display: none;
+}
+
+/* --- Agent cards: approvals, questions to the user, plans and checks ---------------- */
+
+.assistant-approval {
+	display: grid;
+	gap: 10px;
+	margin: 0;
+	padding: 12px;
+	font-size: var(--ai-text);
+}
+
+.assistant-approval.approval-risk-external:has(.assistant-approval-actions) {
+	border-color: color-mix(in srgb, var(--app-warning) 60%, var(--ai-line));
+	box-shadow:
+		var(--ai-shadow-card),
+		0 0 0 3px color-mix(in srgb, var(--app-warning) 10%, transparent);
+}
+
+.assistant-approval-title {
+	font-weight: 600;
+}
+
+.assistant-approval-lines {
+	display: grid;
+	gap: 2px;
+	margin: 0;
+	padding-inline-start: 18px;
+	font-size: var(--ai-text-sm);
+}
+
+.assistant-approval-reason,
+.assistant-approval-note {
+	margin: 0;
+	color: var(--app-muted);
+	font-size: var(--ai-text-sm);
+}
+
+.assistant-approval-warning {
+	margin: 0;
+	padding: 8px 10px;
+	border-radius: var(--ai-radius-sm);
+	background: var(--ai-warn-tint);
+	color: var(--app-warning);
+	font-size: var(--ai-text-sm);
+}
+
+.assistant-approval-preview {
+	max-height: 220px;
+	margin: 0;
+	overflow: auto;
+}
+
+.assistant-approval-items {
+	display: grid;
+	gap: 4px;
+	max-height: 220px;
+	overflow: auto;
+}
+
+.assistant-approval-actions {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: 6px;
+	min-width: 0;
+}
+
+.assistant-approval-scope {
+	flex: 1 1 140px;
+	max-width: 100%;
+	min-height: var(--ai-control);
+	margin-inline-start: auto;
+	padding: 0 8px;
+	font-size: var(--ai-text-sm);
+	text-overflow: ellipsis;
+}
+
+.assistant-approval-state {
+	display: inline-flex;
+	align-items: center;
+	gap: 6px;
+	margin: 0;
+	color: var(--app-muted);
+	font-size: var(--ai-text-sm);
+	font-weight: 500;
+}
+
+.assistant-approval-state::before {
+	content: "";
+	flex: none;
+	width: 6px;
+	height: 6px;
+	border-radius: 50%;
+	background: currentcolor;
+}
+
+.assistant-approval-state.approval-allowed {
+	color: var(--app-ok);
+}
+
+.assistant-wait {
+	background: color-mix(in srgb, var(--app-accent) 4%, var(--ai-card));
+}
+
+.assistant-wait > .assistant-wait-label {
+	color: var(--app-accent);
+}
+
+.assistant-wait-steps {
+	margin: 0;
+	padding-inline-start: 20px;
+	line-height: 1.5;
+}
+
+.assistant-wait-form {
+	display: flex;
+	gap: 6px;
+}
+
+.assistant-wait .assistant-wait-own {
+	flex: 1;
+	width: auto;
+	min-height: var(--ai-control);
+}
+
+.assistant-form {
+	display: grid;
+	gap: 10px;
+}
+
+.assistant-form-field {
+	display: grid;
+	gap: 4px;
+	color: var(--app-muted);
+	font-size: var(--ai-text-sm);
+}
+
+.assistant-form-field input:not([type="checkbox"]),
+.assistant-form-field select {
+	width: 100%;
+}
+
+.assistant-form-field input[aria-invalid="true"],
+.assistant-form-field select[aria-invalid="true"] {
+	border-color: var(--app-error);
+}
+
+.assistant-form-check .settings-check {
+	color: var(--app-text);
+	font-size: var(--ai-text);
+}
+
+.assistant-form-hint {
+	line-height: 1.45;
+}
+
+.assistant-form-error {
+	color: var(--app-error);
+}
+
+.assistant-form-error:empty {
+	display: none;
+}
+
+.assistant-plan {
+	margin: 0;
+	padding: 10px 12px;
+	font-size: var(--ai-text);
+}
+
+.assistant-plan-title {
+	margin-bottom: 6px;
+}
+
+.assistant-plan ol {
+	display: grid;
+	gap: 3px;
+	margin: 0;
+	padding: 0;
+	list-style: none;
+}
+
+.assistant-plan .plan-done {
+	color: var(--app-muted);
+	text-decoration: line-through;
+}
+
+.assistant-plan .plan-active {
+	font-weight: 600;
+}
+
+.assistant-checks {
+	display: grid;
+	grid-template-columns: minmax(0, 1fr);
+	gap: 8px;
+	margin: 0;
+	padding: 10px 12px;
+	font-size: var(--ai-text);
+}
+
+.assistant-checks-head {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: baseline;
+	justify-content: space-between;
+	gap: 6px;
+}
+
+.assistant-checks-head .assistant-plan-title {
+	margin: 0;
+}
+
+.assistant-checks-stages {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 4px;
+	color: var(--app-muted);
+	font-size: var(--ai-text-xs);
+}
+
+.assistant-checks-stage + .assistant-checks-stage::before {
+	content: "›";
+	margin-inline-end: 4px;
+	color: var(--app-muted);
+	font-weight: 400;
+}
+
+.assistant-checks-stage.stage-done::after {
+	content: " ✓";
+	color: var(--app-ok);
+}
+
+.assistant-checks-stage.stage-active {
+	color: var(--app-text);
+	font-weight: 600;
+}
+
+.assistant-checks-bar {
+	height: 4px;
+	overflow: hidden;
+	border-radius: var(--ai-pill);
+	background: var(--ai-neutral);
+}
+
+.assistant-checks-bar > span {
+	display: block;
+	height: 100%;
+	border-radius: inherit;
+	background: var(--app-accent);
+	transition: width 0.3s var(--app-ease);
+}
+
+.assistant-checks-list {
+	display: grid;
+	gap: 6px;
+	margin: 0;
+	padding: 0;
+	list-style: none;
+}
+
+.assistant-check {
+	display: grid;
+	grid-template-columns: 14px minmax(0, 1fr) auto;
+	column-gap: 8px;
+	align-items: baseline;
+}
+
+.assistant-check-icon {
+	align-self: center;
+	width: 10px;
+	height: 10px;
+}
+
+.check-running .assistant-check-icon {
+	border: 2px solid var(--ai-line);
+	border-top-color: var(--app-accent);
+	border-radius: 50%;
+	animation: assistant-spin 0.8s linear infinite;
+}
+
+.check-done .assistant-check-icon::before {
+	content: "✓";
+	color: var(--app-ok);
+	font-size: 12px;
+	line-height: 10px;
+}
+
+.check-failed .assistant-check-icon::before {
+	content: "!";
+	color: var(--app-error);
+	font-size: 12px;
+	font-weight: 700;
+	line-height: 10px;
+}
+
+.check-running .assistant-check-title {
+	font-weight: 600;
+}
+
+.check-waiting .assistant-check-icon {
+	border: 2px dotted var(--ai-line-strong);
+	border-radius: 50%;
+}
+
+.check-waiting .assistant-check-title {
+	color: var(--app-muted);
+}
+
+.assistant-check-parallel {
+	height: 16px;
+	margin-left: 6px;
+	padding: 0 6px;
+	font-size: 10px;
+	font-weight: 700;
+}
+
+.assistant-check-meta {
+	color: var(--app-muted);
+	font-size: var(--ai-text-xs);
+	font-variant-numeric: tabular-nums;
+	white-space: nowrap;
+}
+
+.assistant-check-below {
+	display: flex;
+	flex-wrap: wrap;
+	grid-column: 2 / -1;
+	align-items: center;
+	gap: 8px;
+	min-width: 0;
+}
+
+.assistant-check-last {
+	overflow: hidden;
+	color: var(--app-muted);
+	font-size: var(--ai-text-sm);
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+
+.assistant-check-error {
+	color: var(--app-error);
+	font-size: var(--ai-text-sm);
+}
+
+.assistant-checks-done {
+	gap: 0;
+	padding: 6px 10px;
+}
+
+.assistant-checks-done[open] > summary {
+	margin-bottom: 8px;
+}
+
+/* --- Review findings ----------------------------------------------------------------- */
+
+::highlight(kalem-findings) {
+	background-color: color-mix(in srgb, var(--app-warning-bg) 80%, transparent);
+	text-decoration: underline wavy var(--app-warning);
+}
+
+::highlight(kalem-finding-current) {
+	background-color: color-mix(in srgb, var(--app-accent) 30%, transparent);
+}
+
+.assistant-review {
+	display: grid;
+	grid-template-columns: minmax(0, 1fr);
+	gap: 10px;
+	margin: 0;
+	padding: 12px;
+	font-size: var(--ai-text);
+}
+
+.assistant-review-head {
+	display: grid;
+	grid-template-columns: minmax(0, 1fr);
+	gap: 8px;
+	padding-bottom: 12px;
+}
+
+/* How ready the document is: a bar in the colour of its score. */
+.assistant-readiness {
+	--readiness: var(--app-error);
+	display: block;
+	height: 6px;
+	overflow: hidden;
+	border-radius: var(--ai-pill);
+	background: var(--ai-neutral);
+}
+
+[data-readiness="mid"] > .assistant-readiness {
+	--readiness: var(--app-warning);
+}
+
+[data-readiness="high"] > .assistant-readiness {
+	--readiness: var(--app-ok);
+}
+
+.assistant-readiness-fill {
+	display: block;
+	min-width: 6px;
+	height: 100%;
+	border-radius: inherit;
+	background: var(--readiness);
+	transition: width 0.4s var(--app-ease);
+}
+
+.assistant-review-head > strong {
+	font-size: var(--ai-text);
+	font-weight: 600;
+}
+
+.assistant-review-chips,
+.assistant-review-tools,
+.assistant-finding-actions {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 6px;
+}
+
+.assistant-review-tools {
+	gap: 4px;
+	margin-inline-start: -8px;
+}
+
+.assistant-review-tools .assistant-link,
+.assistant-finding-actions .assistant-link {
+	min-height: var(--ai-control-sm);
+	padding: 0 8px;
+}
+
+.assistant-finding-actions {
+	gap: 2px;
+	margin-inline-start: -8px;
+}
+
+.assistant-review-chip[aria-pressed="true"] {
+	border-color: var(--ai-accent-line);
+	background: var(--ai-tint-strong);
+	color: var(--app-accent);
+	font-weight: 600;
+}
+
+.assistant-review-chip.chip-severity-high::before,
+.assistant-review-chip.chip-severity-medium::before,
+.assistant-review-chip.chip-severity-low::before {
+	content: "";
+	flex: none;
+	width: 6px;
+	height: 6px;
+	border-radius: 50%;
+	background: var(--app-muted);
+}
+
+.assistant-review-chip.chip-severity-high::before {
+	background: var(--app-error);
+}
+
+.assistant-review-chip.chip-severity-medium::before {
+	background: var(--app-warning);
+}
+
+.assistant-review-hidden {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: 8px;
+	color: var(--app-muted);
+	font-size: var(--ai-text-sm);
+}
+
+.assistant-review-empty {
+	margin: 0;
+	color: var(--app-muted);
+}
+
+.assistant-finding-section,
+.assistant-finding-rule,
+.assistant-finding-state,
+.assistant-finding-id {
+	color: var(--app-muted);
+	font-size: var(--ai-text-xs);
+}
+
+.assistant-finding-id {
+	flex: none;
+	font-family: var(--ai-mono);
+}
+
+.assistant-finding-severity,
+.assistant-finding-row .assistant-finding-id {
+	margin-inline-end: auto;
+}
+
+.assistant-finding-severity:has(+ .assistant-finding-id) {
+	margin-inline-end: 0;
+}
+
+.assistant-findings {
+	display: grid;
+	grid-template-columns: minmax(0, 1fr);
+	gap: 4px;
+	margin: 0;
+	padding: 0;
+	list-style: none;
+}
+
+.assistant-finding {
+	--severity: var(--app-muted);
+	min-width: 0;
+	border-radius: var(--ai-radius-sm);
+	background: var(--ai-inset);
+}
+
+.assistant-finding.severity-high {
+	--severity: var(--app-error);
+}
+
+.assistant-finding.severity-medium {
+	--severity: var(--app-warning);
+}
+
+/* The finding's marks on a line, its words under them across the whole row. */
+.assistant-finding-row {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: 4px 8px;
+	width: 100%;
+	padding: 8px 10px;
+	border: 0;
+	border-radius: var(--ai-radius-sm);
+	background: none;
+	color: var(--app-text);
+	font: inherit;
+	text-align: start;
+	cursor: pointer;
+}
+
+.assistant-finding-row:hover {
+	background: var(--app-hover);
+}
+
+.assistant-finding-row:focus-visible {
+	outline: var(--app-focus-ring);
+	outline-offset: -2px;
+}
+
+.assistant-finding-severity {
+	display: inline-flex;
+	flex: none;
+	align-items: center;
+	gap: 5px;
+	color: var(--severity);
+	font-size: var(--ai-text-xs);
+	font-weight: 600;
+}
+
+.assistant-finding-severity::before {
+	content: "";
+	width: 6px;
+	height: 6px;
+	border-radius: 50%;
+	background: var(--severity);
+}
+
+.assistant-finding-title {
+	display: -webkit-box;
+	flex: 1 0 100%;
+	order: 1;
+	min-width: 0;
+	overflow: hidden;
+	-webkit-box-orient: vertical;
+	-webkit-line-clamp: 2;
+	line-clamp: 2;
+	overflow-wrap: anywhere;
+}
+
+.finding-expanded > .assistant-finding-row .assistant-finding-title {
+	display: block;
+}
+
+.finding-expanded .assistant-finding-title {
+	font-weight: 600;
+}
+
+.assistant-finding-kind,
+.assistant-finding-row .assistant-finding-rule,
+.assistant-finding-row .assistant-finding-state {
+	flex: none;
+}
+
+.assistant-finding-kind {
+	height: 18px;
+	padding: 0 7px;
+}
+
+.assistant-finding-chevron {
+	flex: none;
+	color: var(--app-muted);
+}
+
+.assistant-finding:not(.finding-open) .assistant-finding-title,
+.assistant-finding:not(.finding-open) .assistant-finding-body > :not(.assistant-finding-actions) {
+	opacity: 0.6;
+}
+
+.assistant-finding:not(.finding-open) .assistant-finding-state {
+	font-style: italic;
+}
+
+.assistant-finding-body {
+	display: grid;
+	grid-template-columns: minmax(0, 1fr);
+	gap: 6px;
+	padding: 0 10px 10px;
+}
+
+.assistant-finding p,
+.assistant-finding blockquote {
+	margin: 0;
+}
+
+.assistant-finding blockquote {
+	padding-inline-start: 10px;
+	border-inline-start: 2px solid var(--ai-line-strong);
+	color: var(--app-muted);
+}
+
+.assistant-finding-suggestion {
+	padding: 6px 8px;
+	border-radius: var(--ai-radius-xs);
+	background: color-mix(in srgb, var(--ai-add) 10%, transparent);
+}
+
+.assistant-sections {
+	display: grid;
+	gap: 2px;
+	margin: 0;
+	padding: 0;
+	list-style: none;
+}
+
+.assistant-section {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	justify-content: space-between;
+	gap: 6px;
+	min-width: 0;
+	padding: 2px 0;
+}
+
+.assistant-section-name {
+	min-width: 0;
+	overflow-wrap: anywhere;
+}
+
+.assistant-section:not(.finding-open) .assistant-section-name {
+	color: var(--app-muted);
+	text-decoration: line-through;
+}
+
+.assistant-review-done > .assistant-findings {
+	margin-top: 8px;
+}
+
+/* --- The question box ---------------------------------------------------------------- */
+
+.assistant-composer {
+	position: relative;
+	display: flex;
+	flex: none;
+	flex-direction: column;
+	gap: 8px;
+	padding: 4px 12px 12px;
+}
+
+/* The conversation fades out under the question box instead of stopping at a line. */
+.assistant-composer::before {
+	content: "";
+	position: absolute;
+	right: 0;
+	bottom: 100%;
+	left: 0;
+	height: 20px;
+	background: linear-gradient(to bottom, transparent, var(--app-surface));
+	pointer-events: none;
+}
+
+.assistant-context {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: 6px 10px;
+	color: var(--app-muted);
+	font-size: var(--ai-text-sm);
+}
+
+.assistant-sources {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 6px;
+	font-size: var(--ai-text-sm);
+}
+
+.assistant-chip {
+	gap: 4px;
+	padding: 0 3px 0 8px;
+}
+
+.assistant-source {
+	max-width: min(190px, 100%);
+}
+
+.assistant-chip-text {
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+
+.assistant-chip-file,
+.assistant-source-workspace > .icon,
+.assistant-template-chip .icon {
+	flex: none;
+	width: 13px;
+	height: 13px;
+	color: var(--app-muted);
+}
+
+.assistant-chip-close {
+	display: inline-grid;
+	flex: none;
+	place-items: center;
+	width: 18px;
+	height: 18px;
+	padding: 0;
+	border: 0;
+	border-radius: 50%;
+	background: none;
+	color: var(--app-muted);
+	cursor: pointer;
+}
+
+.assistant-chip-close:hover {
+	background: var(--app-hover);
+	color: var(--app-text);
+}
+
+.assistant-chip-close .icon {
+	width: 12px;
+	height: 12px;
+}
+
+.assistant-picture {
+	gap: 5px;
+	padding-left: 3px;
+}
+
+.assistant-picture-thumb {
+	width: 18px;
+	height: 18px;
+	border-radius: 50%;
+	object-fit: cover;
+}
+
+/* The open document offered, not yet in the chat: dashed and faded, a + to add it. */
+.assistant-chip-offered {
+	gap: 4px;
+	padding: 0 8px;
+	border-style: dashed;
+	border-color: var(--ai-line-strong);
+	background: none;
+	color: var(--app-muted);
+	cursor: pointer;
+}
+
+.assistant-chip-offered:hover,
+.assistant-chip-offered:focus-visible {
+	color: var(--app-text);
+}
+
+.assistant-chip-plus {
+	flex: none;
+	width: 12px;
+	height: 12px;
+	color: var(--app-accent);
+}
+
+/* An open folder of the Files pane, the chat's workspace on its own. */
+.assistant-source-workspace {
+	border-color: var(--ai-accent-line);
+	background: var(--ai-tint);
+}
+
+.assistant-source-workspace > .icon {
+	color: var(--app-accent);
+}
+
+.assistant-box {
+	display: flex;
+	flex-direction: column;
+	border: 1px solid var(--ai-line-soft);
+	border-radius: var(--ai-radius-lg);
+	background: var(--app-raised);
+	box-shadow: var(--ai-shadow-float);
+	container-type: inline-size;
+	transition:
+		border-color var(--ai-speed),
+		box-shadow var(--ai-speed);
+}
+
+.assistant-box:focus-within {
+	border-color: var(--ai-accent-line);
+	box-shadow: var(--ai-ring);
+}
+
+.assistant-input {
+	min-height: 44px;
+	max-height: min(200px, 22vh);
+	padding: 11px 14px 4px;
+	border: 0;
+	border-radius: var(--ai-radius-lg) var(--ai-radius-lg) 0 0;
+	background: transparent;
+	color: var(--app-text);
+	font: inherit;
+	line-height: 1.5;
+	resize: none;
+	field-sizing: content;
+}
+
+.assistant-input::placeholder {
+	color: color-mix(in srgb, var(--app-muted) 85%, transparent);
+}
+
+.assistant-input:focus-visible {
+	outline: none;
+}
+
+.assistant-toolbar {
+	display: flex;
+	align-items: center;
+	gap: 6px;
+	min-width: 0;
+	padding: 4px 8px 8px;
+	color: var(--app-muted);
+	font-size: var(--ai-text-sm);
+}
+
+.assistant-toolbar-space {
+	flex: 1;
+}
+
+@container (max-width: 300px) {
+	.assistant-mode-text {
+		display: none;
+	}
+}
+
+.assistant-add {
+	display: inline-grid;
+	flex: none;
+	place-items: center;
+	width: var(--ai-control);
+	height: var(--ai-control);
+	padding: 0;
+	border: 1px solid var(--ai-line);
+	border-radius: 50%;
+	background: var(--ai-card);
+	color: var(--app-muted);
+	cursor: pointer;
+	transition:
+		border-color var(--ai-speed),
+		color var(--ai-speed);
+}
+
+.assistant-add:hover:not(:disabled) {
+	border-color: var(--ai-accent-line);
+	color: var(--app-accent);
+}
+
+.assistant-add .icon {
+	width: 14px;
+	height: 14px;
+}
+
+.assistant-send {
+	display: inline-grid;
+	flex: none;
+	place-items: center;
+	width: 30px;
+	height: 30px;
+	border: 0;
+	border-radius: 50%;
+	background: var(--app-accent);
+	color: var(--app-accent-text);
+	box-shadow: 0 1px 3px color-mix(in srgb, var(--app-accent) 35%, transparent);
+	transition:
+		transform 0.1s,
+		background-color var(--ai-speed),
+		opacity var(--ai-speed);
+}
+
+.assistant-send:hover:not(:disabled) {
+	background: color-mix(in srgb, var(--app-accent) 86%, var(--app-text));
+}
+
+.assistant-send:not(:disabled):active {
+	transform: scale(0.92);
+}
+
+.assistant-send .icon {
+	width: 16px;
+	height: 16px;
+}
+
+.assistant-send:disabled {
+	background: var(--ai-neutral);
+	color: var(--app-muted);
+	box-shadow: none;
+}
+
+.assistant-send.busy {
+	background: var(--app-error);
+	box-shadow: 0 1px 3px color-mix(in srgb, var(--app-error) 35%, transparent);
+}
+
+.assistant-model {
+	max-width: 50%;
+	padding: 2px 6px;
+	border: 1px solid var(--ai-line);
+	border-radius: var(--ai-radius-xs);
+	background: var(--ai-card);
+	color: var(--app-text);
+	font: inherit;
+	font-size: var(--ai-text-sm);
+}
+
+.assistant-toolbar .assistant-model {
+	min-width: 0;
+	max-width: 40%;
+	border-color: transparent;
+	background: transparent;
+	color: var(--app-muted);
+	text-overflow: ellipsis;
+	field-sizing: content;
+}
+
+.assistant-toolbar .assistant-model:hover {
+	border-color: var(--ai-line);
+	color: var(--app-text);
+}
+
+/* The menus over the box: what to add, the slash commands, '@' mentions. */
+.assistant-add-menu {
+	position: absolute;
+	bottom: calc(100% - 4px);
+	left: 12px;
+	z-index: 3;
+	display: flex;
+	flex-direction: column;
+	gap: 1px;
+	min-width: 200px;
+	max-width: calc(100% - 24px);
+}
+
+.assistant-add-menu:has(.assistant-add-heading) {
+	max-height: 50vh;
+	overflow-y: auto;
+}
+
+.assistant-add-item {
+	display: flex;
+	align-items: center;
+	gap: 8px;
+	min-height: 30px;
+	padding: 0 8px;
+	border: 0;
+	background: none;
+	color: var(--app-text);
+	font: inherit;
+	font-size: var(--ai-text-sm);
+	text-align: left;
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+	cursor: pointer;
+}
+
+.assistant-add-item .icon {
+	flex: none;
+	width: 14px;
+	height: 14px;
+	color: var(--app-muted);
+}
+
+.assistant-add-item[aria-checked="true"] {
+	font-weight: 600;
+}
+
+.assistant-add-heading,
+.assistant-add-empty {
+	padding: 6px 8px 2px;
+}
+
+.assistant-add-empty {
+	color: var(--app-muted);
+	font-size: var(--ai-text-xs);
+}
+
+.assistant-mention-menu,
+.assistant-commands {
+	position: absolute;
+	right: 12px;
+	bottom: calc(100% - 4px);
+	left: 12px;
+	z-index: 3;
+	max-height: 320px;
+	margin: 0;
+	overflow-y: auto;
+	list-style: none;
+}
+
+.assistant-commands .assistant-command,
+.assistant-mention-menu .assistant-command {
+	display: flex;
+	align-items: baseline;
+	gap: 8px;
+	padding: 6px 8px;
+	cursor: pointer;
+}
+
+.assistant-command-name {
+	flex: none;
+	color: var(--app-accent);
+	font-family: var(--ai-mono);
+	font-size: var(--ai-text-sm);
+	font-weight: 600;
+}
+
+.assistant-command-label {
+	overflow: hidden;
+	color: var(--app-muted);
+	font-size: var(--ai-text-sm);
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+
+.assistant-command-choice .assistant-command-name {
+	font-family: inherit;
+}
+
+.assistant-command-badge {
+	align-self: baseline;
+	height: 18px;
+	font-size: 10px;
+}
+
+/* What was written while the reply runs, until the answer takes it in. */
+.assistant-queue {
+	display: flex;
+	flex-direction: column;
+	gap: 4px;
+	font-size: var(--ai-text-sm);
+}
+
+.assistant-queued {
+	display: flex;
+	align-items: flex-start;
+	gap: 4px;
+	padding: 4px 4px 4px 12px;
+	border: 1px dashed var(--ai-accent-line);
+	border-radius: var(--ai-radius);
+	background: color-mix(in srgb, var(--app-accent) 5%, var(--ai-card));
+}
+
+.assistant-queued-text {
+	flex: 1;
+	min-width: 0;
+	max-height: 4.5em;
+	padding-top: 3px;
+	overflow: hidden;
+	white-space: pre-wrap;
+	overflow-wrap: anywhere;
+}
+
+.assistant-quick {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 6px;
+}
+
+.assistant-quick-button {
+	gap: 4px;
+	height: 24px;
+	padding: 0 9px;
+	font-size: var(--ai-text-xs);
+}
+
+.assistant-quick-button .icon {
+	width: 12px;
+	height: 12px;
+	color: var(--app-accent);
+}
+
+.assistant-jump {
+	position: absolute;
+	bottom: calc(100% + 10px);
+	left: 50%;
+	z-index: 2;
+	display: inline-grid;
+	place-items: center;
+	width: 30px;
+	height: 30px;
+	padding: 0;
+	border: 1px solid var(--ai-line);
+	border-radius: 50%;
+	background: var(--app-raised);
+	color: var(--app-text);
+	box-shadow: var(--ai-shadow-pop);
+	transform: translateX(-50%);
+	cursor: pointer;
+}
+
+.assistant-jump:hover {
+	color: var(--app-accent);
+}
+
+.assistant-jump .icon {
+	width: 16px;
+	height: 16px;
+}
+
+/* --- The mode picker ------------------------------------------------------------------ */
+
+.assistant-mode-picker {
+	position: relative;
+	display: inline-flex;
+	min-width: 0;
+}
+
+.assistant-mode {
+	gap: 5px;
+	max-width: 180px;
+	height: var(--ai-control);
+	padding: 0 7px 0 9px;
+	background: var(--app-surface);
+	font-weight: 600;
+}
+
+.assistant-mode[aria-expanded="true"] {
+	border-color: var(--ai-accent-line);
+	background: var(--ai-tint);
+}
+
+.assistant-mode-icon,
+.assistant-mode-shield {
+	display: inline-flex;
+}
+
+.assistant-mode-icon {
+	color: var(--app-accent);
+}
+
+.assistant-mode-shield {
+	color: var(--app-muted);
+}
+
+.assistant-mode-glyph,
+.assistant-mode-chevron,
+.assistant-mode-shield-glyph {
+	width: 14px;
+	height: 14px;
+}
+
+.assistant-mode-chevron {
+	color: var(--app-muted);
+	transform: rotate(90deg);
+}
+
+.assistant-mode-text {
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+
+.assistant-mode[data-approvals="edits"] .assistant-mode-shield {
+	color: var(--app-accent);
+}
+
+/* Everything runs unasked: the button says so at a glance. */
+.assistant-mode[data-approvals="all"] {
+	border-color: color-mix(in srgb, var(--app-warning) 60%, var(--ai-line));
+	background: var(--ai-warn-tint);
+}
+
+.assistant-mode[data-approvals="all"] .assistant-mode-shield {
+	color: var(--app-warning);
+}
+
+.assistant-mode-menu {
+	position: absolute;
+	right: 0;
+	bottom: calc(100% + 8px);
+	z-index: 30;
+	display: grid;
+	gap: 2px;
+	width: 300px;
+	max-width: calc(100vw - 32px);
+	max-height: min(70vh, 560px);
+	overflow-y: auto;
+}
+
+.assistant-menu-heading {
+	padding: 8px 8px 4px;
+}
+
+.assistant-menu-model {
+	display: flex;
+	align-items: center;
+	gap: 8px;
+	padding: 4px 8px;
+	font-size: var(--ai-text-sm);
+}
+
+.assistant-menu-model .assistant-model {
+	flex: 1;
+	max-width: none;
+	min-height: var(--ai-control);
+	padding: 0 8px;
+	font-size: var(--ai-text-sm);
+}
+
+.assistant-mode-item {
+	display: grid;
+	grid-template-columns: 30px 1fr auto;
+	align-items: center;
+	gap: 10px;
+	padding: 7px 8px;
+	border: 0;
+	background: none;
+	color: var(--app-text);
+	font: inherit;
+	text-align: left;
+	cursor: pointer;
+}
+
+.assistant-mode-item-icon {
+	display: inline-grid;
+	place-items: center;
+	width: 30px;
+	height: 30px;
+	border-radius: var(--ai-radius-sm);
+	background: var(--ai-inset);
+	color: var(--app-accent);
+	box-shadow: inset 0 0 0 1px var(--ai-line);
+}
+
+.assistant-mode-item[aria-checked="true"] .assistant-mode-item-icon {
+	background: var(--app-accent);
+	color: var(--app-accent-text);
+	box-shadow: none;
+}
+
+.assistant-mode-item-glyph {
+	width: 16px;
+	height: 16px;
+}
+
+.assistant-mode-item-text {
+	display: grid;
+	gap: 1px;
+	min-width: 0;
+}
+
+.assistant-mode-item-text strong {
+	font-size: var(--ai-text);
+	font-weight: 600;
+}
+
+.assistant-mode-item-text span {
+	color: var(--app-muted);
+	font-size: var(--ai-text-xs);
+	line-height: 1.35;
+}
+
+.assistant-mode-item-steps {
+	height: 18px;
+	font-size: 10px;
+}
+
+.assistant-mode-separator {
+	width: 100%;
+	margin: 4px 0;
+	border: 0;
+	border-top: 1px solid var(--ai-line);
+}
+
+.assistant-mode-customize {
+	display: flex;
+	align-items: center;
+	gap: 8px;
+	min-height: 32px;
+	padding: 0 8px;
+	border: 0;
+	background: none;
+	color: var(--app-accent);
+	font: inherit;
+	font-size: var(--ai-text-sm);
+	font-weight: 600;
+	cursor: pointer;
+}
+
+.assistant-mode-customize-glyph {
+	width: 15px;
+	height: 15px;
+}
+
+/* --- Chats ------------------------------------------------------------------------------ */
+
+.assistant-history {
+	display: flex;
+	flex: 1;
+	flex-direction: column;
+	gap: 12px;
+	padding: 14px 12px;
+	overflow-y: auto;
+}
+
+.assistant-history-header {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	gap: 8px;
+}
+
+.assistant-history-header .assistant-empty-title {
+	margin: 0;
+}
+
+.assistant-history-search {
+	width: 100%;
+}
+
+.assistant-history-list {
+	display: flex;
+	flex-direction: column;
+	gap: 2px;
+	margin: 0;
+	padding: 0;
+	list-style: none;
+}
+
+.assistant-history-row {
+	display: flex;
+	align-items: center;
+	gap: 2px;
+	border-radius: var(--ai-radius-sm);
+}
+
+.assistant-history-open {
+	display: flex;
+	flex: 1;
+	flex-direction: column;
+	gap: 2px;
+	min-width: 0;
+	padding: 8px 10px;
+	border: 1px solid transparent;
+	border-radius: var(--ai-radius-sm);
+	background: none;
+	color: var(--app-text);
+	font: inherit;
+	text-align: start;
+	cursor: pointer;
+	transition: background-color var(--ai-speed);
+}
+
+.assistant-history-open:hover {
+	background: var(--app-hover);
+}
+
+.assistant-history-open[aria-current="true"] {
+	border-color: var(--ai-line);
+	background: var(--ai-card);
+	box-shadow: var(--ai-shadow-card);
+}
+
+.assistant-history-title {
+	overflow: hidden;
+	font-weight: 600;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+
+.assistant-history-meta {
+	color: var(--app-muted);
+	font-size: var(--ai-text-xs);
+}
+
+.assistant-recent {
+	display: flex;
+	flex-direction: column;
+	gap: 6px;
+	margin-top: 20px;
+}
+
+.assistant-recent-title {
+	margin: 0;
+}
+
+.assistant-recent .assistant-link {
+	align-self: flex-start;
+	margin-inline-start: -8px;
+}
+
+/* --- Connection settings: a header, cards and the plan's usage ---------------------- */
+
+.assistant-settings {
+	display: flex;
+	flex: 1;
+	flex-direction: column;
+	gap: 14px;
+	padding: 16px;
+	overflow-y: auto;
+}
+
+.assistant-settings .assistant-empty-title {
+	margin: 0;
+}
+
+.assistant-settings-head {
+	display: flex;
+	align-items: center;
+	gap: 10px;
+}
+
+.assistant-settings-badge {
+	display: inline-grid;
+	place-items: center;
+	width: 32px;
+	height: 32px;
+	border-radius: var(--ai-radius-sm);
+	background: var(--ai-tint);
+	color: var(--app-accent);
+}
+
+.assistant-settings-badge .icon {
+	width: 18px;
+	height: 18px;
+}
+
+.assistant-settings-head .assistant-empty-title {
+	font-size: 15px;
+}
+
+.assistant-card {
+	display: flex;
+	flex-direction: column;
+	gap: 14px;
+	padding: 14px;
+}
+
+.assistant-card-head {
+	display: flex;
+	align-items: center;
+	gap: 8px;
+}
+
+.assistant-card-icon {
+	display: inline-grid;
+	place-items: center;
+	color: var(--app-accent);
+}
+
+.assistant-card-icon .icon {
+	width: 16px;
+	height: 16px;
+}
+
+.assistant-card-title {
+	font-size: var(--ai-text);
+	font-weight: 600;
+}
+
+.assistant-field {
+	display: flex;
+	flex-direction: column;
+	gap: 6px;
+}
+
+.assistant-field label {
+	font-size: var(--ai-text-sm);
+	font-weight: 600;
+}
+
+.assistant-field-links {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 6px;
+}
+
+.assistant-field-note {
+	margin: 0;
+	color: var(--app-muted);
+	font-size: var(--ai-text-sm);
+	line-height: 1.45;
+}
+
+.assistant-settings .assistant-in-use {
+	align-self: flex-start;
+	gap: 6px;
+}
+
+.assistant-settings .assistant-in-use::before {
+	content: "";
+	width: 6px;
+	height: 6px;
+	border-radius: 50%;
+	background: var(--app-ok);
+}
+
+.assistant-settings .assistant-privacy {
+	font-size: var(--ai-text-xs);
+}
+
+.assistant-settings-actions {
+	position: sticky;
+	bottom: -16px;
+	display: flex;
+	gap: 8px;
+	margin: 0 -16px -16px;
+	padding: 12px 16px;
+	border-top: 1px solid var(--app-border);
+	background: var(--app-surface);
+}
+
+.assistant-settings-actions :is(.assistant-primary, .assistant-action) {
+	min-height: 32px;
+	padding: 0 16px;
+}
+
+.settings-block .assistant-settings-actions {
+	position: static;
+	margin: 0;
+	padding: 0;
+	border: 0;
+	background: none;
+}
+
+.settings-block .assistant-settings-head {
+	display: none;
+}
+
+.usage-refresh {
+	display: inline-grid;
+	place-items: center;
+	width: var(--ai-control-sm);
+	height: var(--ai-control-sm);
+	margin-left: auto;
+	padding: 0;
+	border: 1px solid transparent;
+	border-radius: var(--ai-radius-xs);
+	background: transparent;
+	color: var(--app-muted);
+	cursor: pointer;
+}
+
+.usage-refresh:hover:not(:disabled) {
+	background: var(--app-hover);
+	color: var(--app-text);
+}
+
+.usage-refresh .icon {
+	width: 15px;
+	height: 15px;
+}
+
+.usage-card.is-loading .usage-refresh .icon {
+	animation: assistant-spin 900ms linear infinite;
+}
+
+.usage-plan {
+	text-transform: capitalize;
+}
+
+.usage-body {
+	display: flex;
+	flex-direction: column;
+	gap: 14px;
+}
+
+.usage-meter {
+	display: flex;
+	flex-direction: column;
+	gap: 6px;
+}
+
+.usage-meter-top {
+	display: flex;
+	align-items: baseline;
+	justify-content: space-between;
+	gap: 8px;
+	font-size: var(--ai-text-sm);
+}
+
+.usage-meter-label {
+	font-weight: 600;
+}
+
+.usage-meter-value {
+	color: var(--app-muted);
+	font-variant-numeric: tabular-nums;
+	white-space: nowrap;
+}
+
+.usage-bar {
+	height: 6px;
+	overflow: hidden;
+	border-radius: var(--ai-pill);
+	background: var(--ai-neutral);
+}
+
+.usage-bar-fill {
+	display: block;
+	height: 100%;
+	border-radius: inherit;
+	background: var(--app-accent);
+	transition: width 400ms var(--app-ease, ease);
+}
+
+.usage-bar.is-warn .usage-bar-fill {
+	background: var(--app-warning);
+}
+
+.usage-bar.is-high .usage-bar-fill {
+	background: var(--app-error);
+}
+
+.usage-bar.is-unlimited .usage-bar-fill {
+	width: 100% !important;
+	background: repeating-linear-gradient(
+		-45deg,
+		color-mix(in srgb, var(--app-ok) 35%, transparent) 0 6px,
+		color-mix(in srgb, var(--app-ok) 18%, transparent) 6px 12px
+	);
+}
+
+.usage-meter-foot,
+.usage-updated {
+	margin: 0;
+	color: var(--app-muted);
+	font-size: var(--ai-text-xs);
+}
+
+.usage-note {
+	margin: 0;
+	color: var(--app-muted);
+	font-size: var(--ai-text-sm);
+	line-height: 1.45;
+}
+
+.usage-note.is-error {
+	padding: 8px 10px;
+	border-radius: var(--ai-radius-sm);
+	background: var(--app-error-bg);
+	color: var(--app-error);
+}
+
+/* --- The changes waiting, listed over the question box (edit-summary.ts) ------------ */
+
+.edit-summary {
+	overflow: hidden;
+	font-size: var(--ai-text-sm);
+}
+
+.edit-summary[hidden] {
+	display: none;
+}
+
+.edit-summary-head {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: 6px;
+	padding: 6px 6px 6px 4px;
+}
+
+.edit-summary-toggle {
+	display: flex;
+	flex: 1 1 10em;
+	align-items: center;
+	gap: 8px;
+	min-width: 0;
+	min-height: var(--ai-control-sm);
+	padding: 0 6px;
+	border: 0;
+	border-radius: var(--ai-radius-xs);
+	background: none;
+	color: var(--app-text);
+	font: inherit;
+	text-align: left;
+	cursor: pointer;
+}
+
+.edit-summary-toggle::before {
+	color: var(--app-muted);
+}
+
+.edit-summary-toggle:hover {
+	background: var(--app-hover);
+}
+
+.edit-summary-title {
+	overflow: hidden;
+	font-weight: 600;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+
+.edit-summary-counts {
+	display: inline-flex;
+	flex: none;
+	gap: 5px;
+	font-family: var(--ai-mono);
+	font-size: var(--ai-text-xs);
+	font-variant-numeric: tabular-nums;
+}
+
+.edit-summary-added {
+	color: var(--ai-add);
+}
+
+.edit-summary-removed {
+	color: var(--ai-remove);
+}
+
+.edit-summary-accept,
+.edit-summary-reject {
+	flex: none;
+	min-height: var(--ai-control-sm);
+	padding: 0 10px;
+}
+
+.edit-summary-toggle:focus-visible,
+.edit-summary-item:focus-visible,
+.edit-summary-file:focus-visible,
+.edit-summary-act:focus-visible {
+	outline: var(--app-focus-ring);
+	outline-offset: -2px;
+}
+
+.edit-summary-list {
+	max-height: 168px;
+	margin: 0;
+	padding: 0 0 4px;
+	overflow: auto;
+	border-top: 1px solid var(--ai-line);
+	list-style: none;
+}
+
+.edit-summary-list[hidden] {
+	display: none;
+}
+
+.edit-summary-entry {
+	position: relative;
+}
+
+.edit-summary-file,
+.edit-summary-item {
+	display: flex;
+	align-items: center;
+	gap: 6px;
+	width: 100%;
+	min-width: 0;
+	min-height: 28px;
+	padding: 0 12px;
+	border: 0;
+	background: none;
+	color: var(--app-text);
+	font: inherit;
+	text-align: left;
+	cursor: pointer;
+}
+
+.edit-summary-file:hover,
+.edit-summary-item:hover {
+	background: var(--app-hover);
+}
+
+.edit-summary-item {
+	padding-left: 34px;
+	color: var(--app-muted);
+}
+
+.edit-summary-item[aria-current="true"] {
+	background: var(--ai-tint);
+	color: var(--app-text);
+}
+
+.edit-summary-glyph {
+	flex: none;
+	width: 14px;
+	height: 14px;
+	fill: none;
+	stroke: currentcolor;
+	stroke-width: 1.4;
+	stroke-linecap: round;
+	stroke-linejoin: round;
+}
+
+.edit-summary-glyph.file {
+	color: var(--app-muted);
+}
+
+.edit-summary-file[data-kind="document"] .edit-summary-glyph.file {
+	color: var(--app-accent);
+}
+
+.edit-summary-name {
+	flex: none;
+	max-width: 60%;
+	overflow: hidden;
+	font-weight: 500;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+
+.edit-summary-folder {
+	flex: 1;
+	min-width: 0;
+	overflow: hidden;
+	color: var(--app-muted);
+	font-size: var(--ai-text-xs);
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+
+.edit-summary-file .edit-summary-counts,
+.edit-summary-item .edit-summary-counts {
+	margin-left: auto;
+}
+
+.edit-summary-acts {
+	position: absolute;
+	top: 50%;
+	right: 6px;
+	display: none;
+	gap: 2px;
+	padding-left: 6px;
+	background: var(--ai-card);
+	transform: translateY(-50%);
+}
+
+.edit-summary-entry:hover .edit-summary-acts,
+.edit-summary-entry:focus-within .edit-summary-acts {
+	display: flex;
+}
+
+.edit-summary-act {
+	display: inline-grid;
+	place-items: center;
+	width: 22px;
+	height: 22px;
+	padding: 0;
+	border: 0;
+	border-radius: var(--ai-radius-xs);
+	background: none;
+	color: var(--app-text);
+	cursor: pointer;
+}
+
+.edit-summary-act:hover {
+	background: var(--app-hover);
+}
+
+.edit-summary-glyph.check {
+	stroke: var(--ai-add);
+	stroke-width: 1.7;
+}
+
+.edit-summary-glyph.undo {
+	stroke: var(--ai-remove);
+	stroke-width: 1.7;
+}
+
+.edit-summary-changes ul {
+	margin: 0;
+	padding: 0;
+	list-style: none;
+}
+
+.edit-summary-label {
+	flex: 1;
+	min-width: 0;
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+
+.edit-summary-label.deleted {
+	color: var(--app-muted);
+	text-decoration: line-through;
+}
+
+/* --- Reviewing a change where it is: the document (edit-review.ts), a code tab ------ */
+
+.edit-review-hunk {
+	position: absolute;
+	z-index: 5;
+	display: flex;
+	gap: 2px;
+	padding: 3px;
+	border: 1px solid var(--ai-line);
+	border-radius: var(--ai-radius-sm);
+	background: var(--app-raised);
+	box-shadow: var(--app-shadow-soft);
+	font-family: system-ui, sans-serif;
+	font-size: var(--ai-text-sm);
+}
+
+.edit-review-hunk[hidden],
+.edit-review[hidden] {
+	display: none;
+}
+
+.edit-review-button {
+	display: inline-flex;
+	align-items: center;
+	gap: 5px;
+	min-height: var(--ai-control-sm);
+	padding: 0 8px;
+	border: 0;
+	border-radius: var(--ai-radius-xs);
+	background: none;
+	color: var(--app-text);
+	font: inherit;
+	font-weight: 500;
+	line-height: 1;
+	white-space: nowrap;
+	cursor: pointer;
+	transition: background-color var(--ai-speed);
+}
+
+.edit-review-button:hover:not(:disabled) {
+	background: var(--app-hover);
+}
+
+.edit-review-accept:hover:not(:disabled) {
+	background: color-mix(in srgb, var(--ai-add) 12%, transparent);
+}
+
+.edit-review-reject:hover:not(:disabled) {
+	background: color-mix(in srgb, var(--ai-remove) 11%, transparent);
+}
+
+.edit-review-button:disabled {
+	opacity: 0.4;
+	cursor: default;
+}
+
+.edit-review-button:focus-visible {
+	outline: var(--app-focus-ring);
+	outline-offset: -1px;
+}
+
+.edit-review-icon {
+	width: 14px;
+	height: 14px;
+	fill: none;
+	stroke: currentcolor;
+	stroke-width: 1.7;
+	stroke-linecap: round;
+	stroke-linejoin: round;
+}
+
+.edit-review-accept .edit-review-icon {
+	stroke: var(--ai-add);
+}
+
+.edit-review-reject .edit-review-icon {
+	stroke: var(--ai-remove);
+}
+
+/* All of them: a bar that stays at the bottom of the document while it scrolls. */
+.edit-review {
+	position: sticky;
+	bottom: 18px;
+	z-index: 6;
+	display: flex;
+	align-items: center;
+	gap: 2px;
+	width: fit-content;
+	margin: 12px auto 0;
+	padding: 4px;
+	border: 1px solid var(--ai-line);
+	border-radius: var(--ai-pill);
+	background: var(--app-raised);
+	box-shadow: var(--ai-shadow-pop);
+	font-family: system-ui, sans-serif;
+	font-size: var(--ai-text-sm);
+}
+
+.edit-review .edit-review-button {
+	min-height: var(--ai-control);
+	padding: 0 10px;
+	border-radius: var(--ai-pill);
+}
+
+.edit-review .edit-review-step {
+	width: var(--ai-control);
+	padding: 0;
+	justify-content: center;
+}
+
+.edit-review-count {
+	min-width: 3.6em;
+	color: var(--app-muted);
+	text-align: center;
+	font-variant-numeric: tabular-nums;
+}
+
+.edit-review-divider {
+	width: 1px;
+	height: 16px;
+	margin: 0 4px;
+	background: var(--ai-line);
+}
+
+.code-review {
+	position: relative;
+	display: flex;
+	flex: 1;
+	flex-direction: column;
+	min-width: 0;
+	min-height: 0;
+	overflow: auto;
+	background: var(--app-page);
+}
+
+.code-review[hidden] {
+	display: none;
+}
+
+.code-review-lines {
+	flex: 1;
+	padding: 8px 0 72px;
+	font-family: "Cascadia Mono", Consolas, "Courier New", monospace;
+	font-size: 1em;
+	line-height: 1.55;
+}
+
+.code-review-line {
+	display: flex;
+	min-width: max-content;
+	white-space: pre;
+}
+
+.code-review-number {
+	flex: none;
+	width: 3.6em;
+	padding-right: 0.6em;
+	color: var(--app-muted);
+	text-align: right;
+	user-select: none;
+}
+
+.code-review-sign {
+	flex: none;
+	width: 1.4em;
+	color: var(--app-muted);
+	text-align: center;
+	user-select: none;
+}
+
+.code-review-text {
+	padding-right: 16px;
+}
+
+.code-review-line.add {
+	background: var(--review-added);
+	box-shadow: inset 3px 0 0 var(--review-added-bar);
+}
+
+.code-review-line.add .code-review-sign {
+	color: var(--review-added-bar);
+}
+
+.code-review-line.remove {
+	background: var(--review-removed);
+	box-shadow: inset 3px 0 0 var(--review-removed-bar);
+}
+
+.code-review-line.remove .code-review-sign {
+	color: var(--review-removed-bar);
+}
+
+.code-review-change {
+	position: relative;
+}
+
+.code-review-change[data-current] .code-review-line.add {
+	background: var(--review-added-strong);
+}
+
+.code-review-hunk {
+	top: 2px;
+	right: 12px;
+}
+
+.code-review-pill {
+	position: sticky;
+	bottom: 18px;
+	margin-top: -52px;
+}
+
+/* --- The assistant where the text is: the bubble's button, its menu, Ctrl+J --------- */
+
+.bubble-assistant-separator {
+	align-self: stretch;
+	width: 1px;
+	margin: 3px 2px;
+	background: var(--kalem-border);
+}
+
+.kalem-bubble-button.bubble-assistant {
+	gap: 5px;
+	padding: 0 8px 0 6px;
+	color: var(--app-accent);
+	font-weight: 600;
+}
+
+.bubble-assistant > .icon {
+	width: 15px;
+	height: 15px;
+}
+
+.bubble-assistant[aria-expanded="true"] {
+	background: var(--ai-tint-strong);
+}
+
+/* Over the bubble (900 in the theme). */
+.selection-ai-menu,
+.selection-ai-prompt {
+	position: fixed;
+	z-index: 950;
+	color: var(--app-text);
+}
+
+.selection-ai-menu {
+	display: grid;
+	min-width: 230px;
+}
+
+.selection-ai-menu[hidden],
+.selection-ai-prompt[hidden] {
+	display: none;
+}
+
+.selection-ai-item {
+	display: flex;
+	align-items: center;
+	gap: 10px;
+	min-height: 30px;
+	padding: 0 8px;
+	border: 0;
+	background: none;
+	color: inherit;
+	font: inherit;
+	text-align: start;
+	cursor: pointer;
+}
+
+.selection-ai-item > .icon {
+	width: 16px;
+	height: 16px;
+	color: var(--app-muted);
+}
+
+.selection-ai-item:hover > .icon,
+.selection-ai-item:focus-visible > .icon {
+	color: var(--app-accent);
+}
+
+.selection-ai-item > span {
+	flex: 1;
+}
+
+.selection-ai-item > kbd,
+.selection-ai-hint {
+	color: var(--app-muted);
+	font-family: inherit;
+	font-size: var(--ai-text-xs);
+}
+
+.selection-ai-separator {
+	height: 1px;
+	margin: 4px 6px;
+	background: var(--ai-line);
+}
+
+.selection-ai-prompt {
+	display: flex;
+	align-items: center;
+	gap: 8px;
+	width: min(520px, calc(100vw - 16px));
+	padding: 6px 12px;
+	border: 1px solid var(--ai-accent-line);
+	border-radius: var(--ai-radius);
+	background: var(--app-raised);
+	box-shadow: var(--ai-shadow-pop), var(--ai-ring);
+}
+
+.selection-ai-glyph {
+	display: inline-flex;
+	color: var(--app-accent);
+}
+
+.selection-ai-glyph > .icon {
+	width: 16px;
+	height: 16px;
+}
+
+.selection-ai-input {
+	flex: 1;
+	min-width: 0;
+	padding: 6px 0;
+	border: 0;
+	background: none;
+	color: inherit;
+	font: inherit;
+	font-size: 14px;
+	outline: none;
+}
+
+.selection-ai-hint {
+	flex: none;
+	white-space: nowrap;
+}
+
+/* --- Motion, off when asked ------------------------------------------------------------ */
+
+@media (prefers-reduced-motion: reduce) {
+	.assistant-message,
+	.assistant-typing,
+	.assistant-fold-spinner,
+	.check-running .assistant-check-icon,
+	.usage-card.is-loading .usage-refresh .icon {
+		animation: none;
+	}
+
+	/* Nothing moves, but the dots still fade in turn: a still row reads as a stall. */
+	.assistant-dots span {
+		animation-name: assistant-dot-fade;
+	}
+
+	.assistant-waiting .assistant-wait-label {
+		animation: none;
+		background: none;
+		color: inherit;
+	}
+
+	.assistant-fold-chevron,
+	.assistant-checks-bar > span,
+	.assistant-readiness-fill,
+	.assistant-finding-chevron::before,
+	.assistant-suggestion,
+	.assistant-send,
+	:is(
+		.assistant-steps > summary,
+		.assistant-checks-done > summary,
+		.assistant-review-done > summary,
+		.edit-summary-toggle
+	)::before {
+		transition: none;
+	}
+
+	.assistant-suggestion:hover,
+	.assistant-suggestion:focus-visible {
+		transform: none;
+	}
+}

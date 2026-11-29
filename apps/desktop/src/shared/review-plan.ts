@@ -8,6 +8,7 @@
  * is the main process's work. Pure.
  */
 import type { Finding, FindingKind } from "./findings.js";
+import { readinessNote } from "./findings.js";
 import type { ModeSettings, ResolvedMode, ResolvedStep } from "./mode-config.js";
 import { resolveMode, storeMode } from "./mode-config.js";
 import { stagesOf } from "./step-stages.js";
@@ -252,6 +253,7 @@ export function summaryQuestion(
 			lines.length === 0 ? "No problems were found." : lines.join("\n")
 		}\n</review-findings>`,
 	];
+	parts.push(readinessNote(options.findings));
 	if (options.failed.length > 0) {
 		parts.push(`These checks could not be made, say so: ${options.failed.map(tag).join("; ")}.`);
 	}

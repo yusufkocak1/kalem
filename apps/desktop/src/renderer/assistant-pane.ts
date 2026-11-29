@@ -1996,7 +1996,10 @@ export function createAssistantPane(host: AssistantHost): AssistantPane {
 				const suggestion = el("button", {
 					class: "assistant-suggestion",
 					attrs: { type: "button" },
-					children: [icon(name), el("span", { text })],
+					children: [
+						el("span", { class: "assistant-suggestion-icon", children: [icon(name)] }),
+						el("span", { text }),
+					],
 				});
 				suggestion.addEventListener("click", () => {
 					// Offered for this document: it goes with the question.
@@ -2824,7 +2827,12 @@ export function createAssistantPane(host: AssistantHost): AssistantPane {
 			all.addEventListener("click", async () => {
 				for (const change of [...undoable].reverse()) await undoChange(message, change);
 			});
-			nodes.push(el("div", { class: "assistant-change assistant-undo-all", children: [all] }));
+			nodes.push(
+				el("div", {
+					class: "assistant-change assistant-change-line assistant-undo-all",
+					children: [all],
+				}),
+			);
 		}
 		const waitsForUser = (message.approvals ?? []).some(
 			(request) =>
@@ -3511,7 +3519,7 @@ export function createAssistantPane(host: AssistantHost): AssistantPane {
 		switch (action.type) {
 			case "replace":
 				return el("li", {
-					class: "assistant-change",
+					class: "assistant-change assistant-change-item",
 					children: [
 						...(action.all
 							? [el("span", { class: "assistant-change-badge", text: t.assistantChangeAll })]
@@ -3522,7 +3530,7 @@ export function createAssistantPane(host: AssistantHost): AssistantPane {
 				});
 			case "insert":
 				return el("li", {
-					class: "assistant-change",
+					class: "assistant-change assistant-change-item",
 					children: [
 						el("span", {
 							class: "assistant-change-label",
@@ -3538,7 +3546,7 @@ export function createAssistantPane(host: AssistantHost): AssistantPane {
 				});
 			case "document":
 				return el("li", {
-					class: "assistant-change",
+					class: "assistant-change assistant-change-item",
 					children: [
 						el("span", { class: "assistant-change-label", text: t.assistantChangeDocument }),
 						el("ins", { text: clipped(action.text, 400) }),
