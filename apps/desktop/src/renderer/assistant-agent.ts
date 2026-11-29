@@ -440,9 +440,10 @@ export function changeLine(t: Strings, change: MadeChange, undo: () => void): HT
 	button.disabled = change.undone === true;
 	button.addEventListener("click", undo);
 	return el("div", {
-		class: "assistant-change",
+		class: "assistant-change assistant-change-line",
 		children: [
 			el("span", {
+				class: "assistant-change-text",
 				text: format(
 					change.review === true ? t.assistantProposed : t.assistantChanged,
 					change.label,
