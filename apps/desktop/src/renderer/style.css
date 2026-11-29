@@ -18126,6 +18126,16 @@ dialog {
 	display: contents;
 }
 
+.ext-status-item {
+	display: inline-block;
+	flex: 0 1 auto;
+	min-width: 0;
+	max-width: 320px;
+	overflow: hidden;
+	line-height: 20px;
+	text-overflow: ellipsis;
+}
+
 @media (prefers-reduced-motion: reduce) {
 	.ext-tile,
 	.ext-tile:hover {
