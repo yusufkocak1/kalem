@@ -757,7 +757,10 @@ bridge.onExtensionShowPane((extension, pane) => {
 	const id = extensionPaneId(extension, pane);
 	if (!isPaneShown(settings, id, paneAvailable)) updateSettings(revealPane(settings, id));
 });
-const deskColumn = el("div", { class: "desk-column", children: [deskArea, docks.elements.bottom] });
+const deskColumn = el("div", { class: "desk-column", children: [deskArea] });
+// The side panes end where the bottom dock starts: it spans the window's width.
+const bodyRow = el("div", { class: "body-row" });
+const bodyMain = el("div", { class: "body-main", children: [bodyRow, docks.elements.bottom] });
 
 /**
  * An extension's editor (a diff, a commit) is a tab beside the documents, as
@@ -828,9 +831,9 @@ bridge.onExtensionCloseEditor((extension, key) => {
 function placeAssistant(): void {
 	const place = settings.assistantPlace;
 	if (assistant.element.dataset.place === place && assistant.element.isConnected) return;
-	if (place === "bottom") deskColumn.append(assistant.element);
+	if (place === "bottom") bodyMain.append(assistant.element);
 	else if (place === "left") docks.elements.left.after(assistant.element);
-	else assistantRail.before(assistant.element);
+	else bodyRow.append(assistant.element);
 	assistant.element.dataset.place = place;
 }
 assistantRail.prepend(docks.stripes.right);
@@ -1411,19 +1414,13 @@ app.className = "app";
 app.toggleAttribute("data-title-bar", titleBar !== null);
 // The system's material behind the frame (`windowMaterial`): the shell lets it through.
 if (startup.material !== null) document.documentElement.dataset.material = startup.material;
+bodyRow.append(docks.elements.left, deskColumn, docks.elements.right, assistant.element);
 app.append(
 	...(titleBar === null ? [ribbonHost, tabStrip.element] : [titleBar, ribbonHost]),
 	noticeArea,
 	el("div", {
 		class: "body",
-		children: [
-			docks.stripes.left,
-			docks.elements.left,
-			deskColumn,
-			docks.elements.right,
-			assistant.element,
-			assistantRail,
-		],
+		children: [docks.stripes.left, bodyMain, assistantRail],
 	}),
 	statusBar,
 	exitFocus,

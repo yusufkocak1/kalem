@@ -1566,10 +1566,10 @@ test("the assistant's panel moves left or under the document, and '@' adds a sec
 	const dialog = page.locator(".settings-dialog");
 	await dialog.locator('[data-category="panels"]').click();
 	await dialog.locator('select[data-setting="assistantPlace"]').selectOption({ label: "Bottom" });
-	await expect(page.locator(".desk-column > .assistant")).toBeVisible();
+	await expect(page.locator(".body-main > .assistant")).toBeVisible();
 	await expect(pane).toHaveAttribute("data-place", "bottom");
 	await dialog.locator('select[data-setting="assistantPlace"]').selectOption({ label: "Left" });
-	await expect(page.locator(".body > .assistant")).toHaveAttribute("data-place", "left");
+	await expect(page.locator(".body-row > .assistant")).toHaveAttribute("data-place", "left");
 	const paneBox = await pane.boundingBox();
 	const deskBox = await page.locator(".desk-column").boundingBox();
 	expect((paneBox?.x ?? 0) + (paneBox?.width ?? 0)).toBeLessThanOrEqual((deskBox?.x ?? 0) + 1);

@@ -1089,6 +1089,21 @@ button {
 	min-height: 0;
 }
 
+.body-main {
+	display: flex;
+	flex: 1;
+	flex-direction: column;
+	min-width: 0;
+	min-height: 0;
+}
+
+.body-row {
+	display: flex;
+	flex: 1;
+	min-width: 0;
+	min-height: 0;
+}
+
 .navigation {
 	position: relative;
 	display: flex;
@@ -2184,7 +2199,7 @@ button {
 	}
 }
 
-/* The document, with the bottom dock under it. */
+/* The document, between the side panes. */
 .desk-column {
 	display: flex;
 	flex: 1;
@@ -2783,6 +2798,8 @@ button {
 
 	.app,
 	.body,
+	.body-main,
+	.body-row,
 	.desk-area,
 	.desk {
 		display: block;
