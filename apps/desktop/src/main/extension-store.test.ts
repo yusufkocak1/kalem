@@ -104,4 +104,27 @@ describe("ExtensionStore", () => {
 		expect(await again.secret("acme.hello", "token")).toBeNull();
 		expect(await new ExtensionStore(root, box).data("acme.hello")).toEqual({});
 	});
+
+	it("keeps every key when an extension writes many at once", async () => {
+		root = await mkdtemp(join(tmpdir(), "kalem-ext-"));
+		const store = new ExtensionStore(root, box);
+		const pkg = await readPackage(
+			await zip({ "manifest.json": JSON.stringify(manifest), "host.js": "export {}" }),
+			"3.32.0",
+		);
+		await store.install(pkg, "file");
+		const fresh = new ExtensionStore(root, box);
+		const keys = Array.from({ length: 40 }, (_, index) => `key${index}`);
+		await Promise.all(keys.map((key, index) => fresh.setData("acme.hello", key, index)));
+
+		const expected = Object.fromEntries(keys.map((key, index) => [key, index]));
+		expect(await fresh.data("acme.hello")).toEqual(expected);
+		expect(await new ExtensionStore(root, box).data("acme.hello")).toEqual(expected);
+
+		await Promise.allSettled([
+			fresh.setData("acme.hello", "last", 1),
+			fresh.uninstall("acme.hello"),
+		]);
+		expect(await new ExtensionStore(root, box).data("acme.hello")).toEqual({});
+	});
 });
