@@ -313,6 +313,8 @@ function start(): void {
 		// One panel on each side: the assistant's opening closes the dock there, and the other way round.
 		store.updateSettings(oneOnEachSide(store.settings, patch));
 		applySettings();
+		// What the active workspace shows of itself (its Jira project, its MCP servers) may have changed.
+		if (store.state.activeProfile !== null) profilesChanged();
 		if (Object.hasOwn(patch, "profilesSideBySide")) {
 			watcher.watch(store.shownFolders.map((folder) => folder.path));
 			workspaceChanged();

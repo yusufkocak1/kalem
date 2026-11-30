@@ -9,6 +9,7 @@ import type { Strings } from "../shared/i18n.js";
 import { format } from "../shared/i18n.js";
 import { fileName } from "../shared/paths.js";
 import type { ProfilesState } from "../shared/profiles.js";
+import { CONTEXT_KEYS } from "../shared/profiles.js";
 import { el } from "./dom.js";
 import { fileType } from "./file-types.js";
 import { icon } from "./icons.js";
@@ -31,6 +32,10 @@ export interface FilesPaneOptions {
 	/** The work profiles, to group the folders by when several profiles' are shown. */
 	profiles?(): ProfilesState;
 	switchProfile?(id: string | null): void;
+	/** Opens the workspace's settings; a new one with `""`. */
+	manageProfile?(id: string): void;
+	/** Opens Settings, where each setting says whether the workspace keeps its own. */
+	openSettings?(): void;
 }
 
 export interface FilesPane {
@@ -40,6 +45,8 @@ export interface FilesPane {
 	/** Marks the active document, opening the folders above it, without listing the folder again. */
 	highlightActive(): void;
 	workspace(): Workspace | null;
+	/** The work profiles changed: the workspace's card and the groups are drawn again. */
+	profilesChanged(): void;
 }
 
 const SEARCH_DELAY = 300;
@@ -178,9 +185,89 @@ export function createFilesPane(options: FilesPaneOptions): FilesPane {
 	emptyOpen.addEventListener("click", () => void bridge.openFolder());
 	const menu = el("div", { class: "files-menu", attrs: { role: "menu", hidden: "" } });
 
+	// The workspace's home: which one it is, what it is set up with, and the way to its settings.
+	const homeDot = el("span", { class: "profile-dot", attrs: { "aria-hidden": "true" } });
+	const homeName = el("span", { class: "files-home-name" });
+	const homeSwitch = el("button", {
+		class: "files-home-switch",
+		attrs: { type: "button", "aria-haspopup": "menu", title: t.profileSwitch },
+		children: [homeDot, homeName, icon("chevron")],
+	});
+	const homeSettings = iconButton("settings", t.workspaceSettings);
+	homeSettings.classList.add("files-home-settings");
+	const homeSummary = el("p", { class: "files-home-summary" });
+	const home = el("div", {
+		class: "files-home",
+		children: [
+			el("div", { class: "files-home-head", children: [homeSwitch, homeSettings] }),
+			homeSummary,
+		],
+	});
+	homeSwitch.addEventListener("click", () => {
+		const box = homeSwitch.getBoundingClientRect();
+		showMenu(workspaceMenu(), box.left, box.bottom + 2);
+	});
+	homeSettings.addEventListener("click", () => {
+		const state = options.profiles?.();
+		options.manageProfile?.(state?.active ?? "");
+	});
+
+	function workspaceMenu(): (MenuItem | null)[] {
+		const state = options.profiles?.() ?? { active: null, profiles: [] };
+		const mark = (on: boolean): string => (on ? "✓" : "");
+		return [
+			...state.profiles.map((profile) => ({
+				label: profile.name,
+				shortcut: mark(profile.id === state.active),
+				run: () => options.switchProfile?.(profile.id),
+			})),
+			{
+				label: t.profileShared,
+				shortcut: mark(state.active === null),
+				run: () => options.switchProfile?.(null),
+			},
+			null,
+			...(state.active === null
+				? []
+				: [{ label: t.workspaceSettings, run: () => options.manageProfile?.(state.active ?? "") }]),
+			{ label: t.workspaceSettingsAll, run: () => options.openSettings?.() },
+			{ label: t.openFolder, run: () => void bridge.openFolder() },
+			null,
+			{ label: t.profileNew, run: () => options.manageProfile?.("") },
+		];
+	}
+
+	function renderHome(): void {
+		const state = options.profiles?.() ?? { active: null, profiles: [] };
+		const active = state.profiles.find((profile) => profile.id === state.active);
+		homeName.textContent = active?.name ?? t.profileNone;
+		homeDot.style.background = active?.color ?? "transparent";
+		home.classList.toggle("is-none", active === undefined);
+		homeSettings.title = active === undefined ? t.workspaceMake : t.workspaceSettings;
+		homeSettings.setAttribute("aria-label", homeSettings.title);
+		if (active === undefined) {
+			homeSummary.textContent = state.profiles.length === 0 ? t.workspaceNoneHint : "";
+			homeSummary.hidden = state.profiles.length > 0;
+			return;
+		}
+		const { jiraProject, confluenceSpace, assistantMcpOff } = active.values;
+		const context: readonly string[] = CONTEXT_KEYS;
+		const extraOwn = active.own.filter((key) => !context.includes(key)).length;
+		const parts = [
+			jiraProject === "" ? "" : format(t.workspaceJira, jiraProject),
+			confluenceSpace === "" ? "" : format(t.workspaceSpace, confluenceSpace),
+			assistantMcpOff.length === 0 ? "" : format(t.workspaceMcpOff, assistantMcpOff.length),
+			extraOwn === 0 ? "" : format(t.workspaceOwnSettings, extraOwn),
+		].filter(Boolean);
+		homeSummary.textContent = parts.join(" · ");
+		homeSummary.hidden = parts.length === 0;
+		homeSummary.title = active.folders.join("\n");
+	}
+
 	const element = el("div", {
 		class: "files-pane",
 		children: [
+			home,
 			el("div", {
 				class: "files-toolbar",
 				children: [title, newFile, newFolder, collapseAll, openFolder, refreshButton, closeFolder],
@@ -270,6 +357,7 @@ export function createFilesPane(options: FilesPaneOptions): FilesPane {
 
 	function renderTree(): void {
 		hideMenu();
+		renderHome();
 		list.replaceChildren();
 		list.setAttribute("role", "tree");
 		const roots = current?.roots ?? [];
@@ -984,6 +1072,10 @@ export function createFilesPane(options: FilesPaneOptions): FilesPane {
 	return {
 		element,
 		refresh,
+		profilesChanged: () => {
+			renderHome();
+			if (editing === null && menu.hidden) renderTree();
+		},
 		focusSearch: () => {
 			search.focus();
 			search.select();

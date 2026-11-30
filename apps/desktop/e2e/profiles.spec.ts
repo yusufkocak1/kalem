@@ -220,3 +220,105 @@ test("someone from before work profiles is offered one, made from what is set up
 	expect(errors).toEqual([]);
 	await app.close();
 });
+
+test("the Files pane is the workspace's home, and Settings keeps tools, modes and MCP servers for each workspace", async () => {
+	const root = await tempDir("profiles-home");
+	const a = join(root, "billing");
+	const b = join(root, "booking");
+	await mkdir(a, { recursive: true });
+	await mkdir(b, { recursive: true });
+	await writeFile(join(a, "notes.md"), "# notes\n");
+	const userData = join(root, "user");
+	await mkdir(userData, { recursive: true });
+	await writeFile(
+		join(userData, "settings.json"),
+		JSON.stringify({
+			settings: {
+				language: "en",
+				theme: "light",
+				restoreSession: false,
+				kalemCatalog: false,
+				sidePane: "files",
+				assistantMcpServers: [
+					{ name: "serena", command: "serena", args: [] },
+					{ name: "docs", command: "docs", args: [] },
+				],
+			},
+			welcomed: true,
+			workspaces: [a],
+			activeProfile: "billing",
+			profiles: [
+				{
+					id: "billing",
+					name: "Billing",
+					color: "#2563eb",
+					folders: [a],
+					overrides: { jiraProject: "BIL", assistantMcpOff: ["docs"] },
+				},
+				{ id: "booking", name: "Booking", color: "#db2777", folders: [b], overrides: {} },
+			],
+		}),
+	);
+	const { app, page, errors } = await launch({ userData });
+	await showPane(page, "files");
+
+	const home = page.locator(".files-home");
+	await expect(home.locator(".files-home-name")).toHaveText("Billing");
+	await expect(home.locator(".files-home-summary")).toHaveText("Jira BIL · 1 MCP off");
+
+	// Its settings open from the pane; they list what else it keeps and lead to Settings.
+	await home.getByRole("button", { name: "Workspace Settings…" }).click();
+	const dialog = page.locator(".profiles-dialog");
+	await expect(dialog.locator("#profile-name")).toHaveValue("Billing");
+	await expect(dialog.locator(".profile-own")).toContainText("It uses the shared ones.");
+	await dialog.getByRole("button", { name: "Open Settings" }).click();
+	await expect(dialog).toBeHidden();
+
+	// Tools and modes say whether they are the workspace's own; the MCP page which servers it uses.
+	const panel = page.locator(".settings-dialog");
+	await panel.locator('[data-category="assistantTools"]').click();
+	const tools = panel.locator(
+		'.settings-block-scope[data-scope="assistantToolPolicies"] .settings-row-scope',
+	);
+	await expect(tools).toHaveText("Shared");
+	await tools.click();
+	await expect(tools).toHaveText("Only in Billing");
+	await panel.locator('[data-category="modes"]').click();
+	await expect(
+		panel.locator(
+			'.settings-block-scope[data-scope="assistantModes assistantCustomModes"] .settings-row-scope',
+		),
+	).toHaveText("Shared");
+	await panel.locator('[data-category="mcp"]').click();
+	const here = panel.locator('[data-block="mcp-here"]');
+	await expect(here).toContainText("In Billing");
+	await expect(here.locator('[data-mcp-here="serena"]')).toBeChecked();
+	await expect(here.locator('[data-mcp-here="docs"]')).not.toBeChecked();
+	await here.locator('[data-mcp-here="serena"]').uncheck();
+	await expect(home.locator(".files-home-summary")).toHaveText(
+		"Jira BIL · 2 MCP off · own settings: 1",
+	);
+	await closeSettings(page);
+
+	// Another workspace is chosen from the pane: its MCP servers are all on, its tools shared.
+	await home.locator(".files-home-switch").click();
+	await page.locator(".files-menu-item", { hasText: "Booking" }).click();
+	await expect(page.locator(".status-profile")).toHaveText("Booking");
+	await expect(home.locator(".files-home-name")).toHaveText("Booking");
+	await expect(home.locator(".files-home-summary")).toBeHidden();
+	await clickMenu(app, "File", "Settings…");
+	await panel.locator('[data-category="mcp"]').click();
+	await expect(here.locator('[data-mcp-here="serena"]')).toBeChecked();
+	await expect(here.locator('[data-mcp-here="docs"]')).toBeChecked();
+	await panel.locator('[data-category="assistantTools"]').click();
+	await expect(tools).toHaveText("Shared");
+	await closeSettings(page);
+
+	const stored = JSON.parse(await readFile(join(userData, "settings.json"), "utf8"));
+	const billing = stored.profiles.find((profile: { id: string }) => profile.id === "billing");
+	expect(billing.overrides.assistantMcpOff).toEqual(["docs", "serena"]);
+	expect(Object.keys(billing.overrides)).toContain("assistantToolPolicies");
+	expect(stored.settings.assistantMcpOff ?? []).toEqual([]);
+	expect(errors).toEqual([]);
+	await app.close();
+});
