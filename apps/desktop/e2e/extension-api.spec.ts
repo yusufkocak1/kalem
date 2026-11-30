@@ -1,10 +1,10 @@
-import { writeFile } from "node:fs/promises";
+import { mkdir, writeFile } from "node:fs/promises";
 import { createServer } from "node:http";
 import type { AddressInfo } from "node:net";
 import { join } from "node:path";
 import { expect, test } from "@playwright/test";
 import { installFolder } from "./extension-install.js";
-import { launch, tempDir } from "./launch.js";
+import { launch, stubOpenDialog, tempDir } from "./launch.js";
 
 const TOUR = join(import.meta.dirname, "fixtures", "api-tour");
 
@@ -54,4 +54,59 @@ test("an extension's pane reaches each part of window.kalem through its host", a
 	} finally {
 		await new Promise<void>((resolve) => server.close(() => resolve()));
 	}
+});
+
+test("an extension is told at once when the work profile or the open folders change", async () => {
+	const root = await tempDir("tour-profiles");
+	const one = join(root, "one");
+	const two = join(root, "two");
+	const three = join(root, "three");
+	for (const folder of [one, two, three]) await mkdir(folder, { recursive: true });
+	const userData = join(root, "user");
+	await mkdir(userData, { recursive: true });
+	await writeFile(
+		join(userData, "settings.json"),
+		JSON.stringify({
+			settings: { language: "en", theme: "light", restoreSession: false, kalemCatalog: false },
+			welcomed: true,
+			workspaces: [one],
+			activeProfile: "billing",
+			profiles: [
+				{ id: "billing", name: "Billing", color: "#2563eb", folders: [one], overrides: {} },
+				{ id: "booking", name: "Booking", color: "#db2777", folders: [two], overrides: {} },
+			],
+		}),
+	);
+	const { app, page, errors } = await launch({ userData });
+	await page.setViewportSize({ width: 1300, height: 900 });
+	const tour = await installFolder(app, page, TOUR, "tour", "Tour");
+	const workspace = async () => {
+		await tour.getByRole("button", { name: "workspace", exact: true }).click();
+		return tour.locator("#out-workspace");
+	};
+	const bridge = (id: string) =>
+		page.evaluate(
+			(profile) =>
+				(window as unknown as { kalem: { switchProfile(id: string): void } }).kalem.switchProfile(
+					profile,
+				),
+			id,
+		);
+
+	await expect(await workspace()).toHaveText("Billing 1 [Booking] told:");
+	await bridge("booking");
+	await expect(tour.locator("#pane-workspace")).toHaveText("Booking");
+	await expect(await workspace()).toHaveText("Booking 1 [Billing] told:Booking");
+
+	// A folder opened is a change too; a file appearing in one is not.
+	await stubOpenDialog(app, [three]);
+	await page.evaluate(() =>
+		(window as unknown as { kalem: { openFolder(): Promise<void> } }).kalem.openFolder(),
+	);
+	await expect(await workspace()).toHaveText("Booking 2 [Billing] told:Booking,Booking");
+	await writeFile(join(three, "new.md"), "# new\n");
+	await page.waitForTimeout(1000);
+	await expect(await workspace()).toHaveText("Booking 2 [Billing] told:Booking,Booking");
+	expect(errors).toEqual([]);
+	await app.close();
 });

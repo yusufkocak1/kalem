@@ -6,6 +6,7 @@ import type { JiraServer, MentionUser } from "./confluence-insert.js";
 import type { ConfluenceSearchRequest, ConfluenceSearchResults } from "./confluence-search.js";
 import type { CustomMode } from "./custom-modes.js";
 import type { TextFormat } from "./encoding.js";
+import type { ExtensionWorkspace } from "./extension-api.js";
 import type { Registry, RegistryEntry } from "./extension-registry.js";
 import type { ExtensionManifest, ExtensionPermissions, SettingValue } from "./extensions.js";
 import type { Lang } from "./i18n.js";
@@ -1401,6 +1402,8 @@ export interface KalemBridge {
 	onExtensionCloseEditor(handler: (id: string, key: string) => void): () => void;
 	/** An extension's settings or secrets were changed in Settings. */
 	onExtensionSettingsChanged(handler: (id: string) => void): () => void;
+	/** The open folders or the work profile changed: the extensions' panes are told. */
+	onExtensionWorkspaceChanged(handler: (workspace: ExtensionWorkspace) => void): () => void;
 	extensionStatusItems(): Promise<readonly ExtensionStatusItem[]>;
 	onExtensionStatusItems(handler: (items: readonly ExtensionStatusItem[]) => void): () => void;
 	extensionRunCommand(id: string, command: string): void;
@@ -1607,6 +1610,7 @@ export const CHANNEL = {
 	extensionOpenEditor: "kalem:extension-open-editor",
 	extensionCloseEditor: "kalem:extension-close-editor",
 	extensionSettingsChanged: "kalem:extension-settings-changed",
+	extensionWorkspaceChanged: "kalem:extension-workspace-changed",
 	extensionStatusItems: "kalem:extension-status-items",
 	extensionRunCommand: "kalem:extension-run-command",
 	specStatus: "kalem:spec-status",

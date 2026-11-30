@@ -196,6 +196,14 @@ function start(): void {
 			broadcastExtensions();
 		},
 		workspaceFolders: () => store.state.workspaces,
+		workspaceProfiles: () =>
+			store.state.profiles.map((profile) => ({
+				id: profile.id,
+				name: profile.name,
+				color: profile.color,
+				folders: profile.folders,
+				active: profile.id === store.state.activeProfile,
+			})),
 		language: () => language,
 		statusItemsChanged: () => {
 			for (const win of windows.all()) {
@@ -403,8 +411,27 @@ function start(): void {
 		for (const win of windows.all()) win.window.webContents.send(CHANNEL.systemAccent, accent);
 	});
 
+	const extensionsSee = (): string =>
+		JSON.stringify([
+			store.state.activeProfile,
+			store.activeProfile?.name ?? null,
+			store.state.workspaces.map(pathKey),
+		]);
+	let extensionsSaw = extensionsSee();
+	/** Tells the extensions, when the open folders or the active profile are not what they were told last. */
+	const tellExtensions = (): void => {
+		const seen = extensionsSee();
+		if (seen === extensionsSaw) return;
+		extensionsSaw = seen;
+		const workspace = extensionHost.workspaceChanged();
+		for (const win of windows.all()) {
+			if (!win.window.isDestroyed())
+				win.window.webContents.send(CHANNEL.extensionWorkspaceChanged, workspace);
+		}
+	};
 	const workspaceChanged = (): void => {
 		for (const win of windows.all()) win.window.webContents.send(CHANNEL.workspaceChange);
+		tellExtensions();
 	};
 	/** Files appearing, going or renamed in the open folders refresh the Files pane. */
 	const watcher = new WorkspaceWatcher(workspaceChanged);
