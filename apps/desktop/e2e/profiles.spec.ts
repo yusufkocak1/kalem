@@ -145,3 +145,78 @@ test("switches between work profiles and shows both side by side", async () => {
 	expect(errors).toEqual([]);
 	await app.close();
 });
+
+test("someone from before work profiles is offered one, made from what is set up now", async () => {
+	const root = await tempDir("profiles-legacy");
+	const qr = join(root, "quickres");
+	await mkdir(qr, { recursive: true });
+	await writeFile(join(qr, "analiz.md"), "# Analiz\n");
+	const userData = join(root, "user");
+	await mkdir(userData, { recursive: true });
+	await writeFile(
+		join(userData, "settings.json"),
+		JSON.stringify({
+			settings: {
+				language: "en",
+				theme: "light",
+				restoreSession: false,
+				kalemCatalog: false,
+				confluenceSpace: "QUICKRES",
+			},
+			welcomed: true,
+			workspaces: [qr],
+		}),
+	);
+	const { app, page, errors } = await launch({ userData });
+
+	const chip = page.locator(".status-profile");
+	await expect(chip).toHaveText("No workspace");
+	const offer = page.locator(".notice", { hasText: "Working on more than one project?" });
+	await expect(offer).toBeVisible();
+	if (shots) await page.screenshot({ path: join(shots, "5-offer.png") });
+	await offer.locator(".notice-action", { hasText: "Create a Workspace" }).click();
+
+	const dialog = page.locator(".profiles-dialog");
+	await expect(dialog).toBeVisible();
+	await expect(dialog.locator("#profile-from-current")).toBeChecked();
+	await expect(dialog.locator(".profile-folder-path")).toHaveText([qr]);
+	await expect(dialog.locator("#profile-space")).toHaveValue("QUICKRES");
+	await dialog.locator("#profile-name").fill("QuickRes");
+	await dialog.locator("#profile-jira").fill("qr");
+	if (shots) await page.screenshot({ path: join(shots, "6-first-workspace.png") });
+	await dialog.locator(".dialog-button.primary").click();
+	await expect(dialog).toBeHidden();
+	await expect(chip).toHaveText("QuickRes");
+
+	let stored = JSON.parse(await readFile(join(userData, "settings.json"), "utf8"));
+	expect(stored.profilesOffered).toBe(true);
+	expect(stored.activeProfile).toBe("quickres");
+	expect(stored.profiles[0].folders).toEqual([qr]);
+	expect(stored.profiles[0].overrides).toMatchObject({
+		confluenceSpace: "QUICKRES",
+		jiraProject: "QR",
+	});
+
+	await clickMenu(app, "View", "Workspaces…");
+	await expect(dialog).toBeVisible();
+	await dialog.locator(".profiles-add").click();
+	await expect(dialog.locator("#profile-from-current")).not.toBeChecked();
+	await expect(dialog.locator("#profile-space")).toHaveValue("");
+	await dialog.locator("#profile-name").fill("BookinWS");
+	await dialog.locator("#profile-space").fill("BWS");
+	await dialog.locator(".dialog-button.primary").click();
+	await expect(chip).toHaveText("BookinWS");
+
+	await showPane(page, "files");
+	await expect(page.locator(".files-profile")).toHaveCount(0);
+	await expect(page.locator(".files-item", { hasText: "analiz.md" })).toBeVisible();
+
+	stored = JSON.parse(await readFile(join(userData, "settings.json"), "utf8"));
+	expect(stored.activeProfile).toBe("bookinws");
+	expect(stored.workspaces).toEqual([]);
+	expect(stored.profiles[1].overrides.confluenceSpace).toBe("BWS");
+	expect(stored.profiles[0].overrides.confluenceSpace).toBe("QUICKRES");
+
+	expect(errors).toEqual([]);
+	await app.close();
+});

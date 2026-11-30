@@ -1313,6 +1313,7 @@ test("templates: the team's and the user's own, a default, and new documents fro
 		JSON.stringify({
 			settings: { language: "en", theme: "light" },
 			welcomed: true,
+			profilesOffered: true,
 			workspaces: [folder],
 		}),
 	);
@@ -1378,6 +1379,7 @@ test("document templates in the assistant: picked in any mode, the question is a
 		JSON.stringify({
 			settings: { language: "en", theme: "light", restoreSession: false, assistant: true },
 			welcomed: true,
+			profilesOffered: true,
 		}),
 	);
 	const { app, page, errors } = await launch({

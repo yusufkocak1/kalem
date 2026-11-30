@@ -19,6 +19,7 @@ describe("parseStoredState", () => {
 				profiles: [],
 				activeProfile: null,
 				looseFolders: [],
+				profilesOffered: false,
 			});
 		}
 	});

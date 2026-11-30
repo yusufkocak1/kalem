@@ -1791,6 +1791,11 @@ const en = {
 	jiraFacetAssignee: "Assignee",
 	jiraFacetPriority: "Priority",
 	jiraFacetProject: "Project",
+	profilesMenu: "Workspaces…",
+	profilesOffer:
+		"Working on more than one project? Keep each one's folders, Jira project, Confluence space and assistant notes in a workspace, and switch between them in one click. What is set up now can be the first one.",
+	profilesOfferCreate: "Create a Workspace",
+	profilesOfferLater: "Not Now",
 	profileNone: "No workspace",
 	profileSwitch: "Workspace: switch (Ctrl+Alt+W)",
 	profileShared: "None (shared settings)",
@@ -3972,6 +3977,11 @@ const tr: Strings = {
 	jiraFacetAssignee: "Atanan",
 	jiraFacetPriority: "Öncelik",
 	jiraFacetProject: "Proje",
+	profilesMenu: "Çalışma Alanları…",
+	profilesOffer:
+		"Birden çok projede mi çalışıyorsun? Her birinin klasörlerini, Jira projesini, Confluence space'ini ve asistan notlarını bir çalışma alanında tut, tek tıkla aralarında geç. Şu anki kurulumun ilk alan olabilir.",
+	profilesOfferCreate: "Çalışma Alanı Oluştur",
+	profilesOfferLater: "Şimdi Değil",
 	profileNone: "Çalışma alanı yok",
 	profileSwitch: "Çalışma alanı: değiştir (Ctrl+Alt+W)",
 	profileShared: "Hiçbiri (ortak ayarlar)",

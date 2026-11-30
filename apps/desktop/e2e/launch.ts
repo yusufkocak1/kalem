@@ -13,6 +13,7 @@ export interface LaunchOptions {
 	readonly args?: readonly string[];
 	readonly settings?: Record<string, unknown>;
 	readonly welcomed?: boolean;
+	readonly profilesOffered?: boolean;
 	/** Extra environment variables for the app. */
 	readonly env?: Record<string, string>;
 }
@@ -50,6 +51,8 @@ export async function launch(options: LaunchOptions = {}): Promise<Launched> {
 					...options.settings,
 				},
 				welcomed: options.welcomed ?? true,
+				// The offer of work profiles would cover the page; the test of it turns it on.
+				profilesOffered: options.profilesOffered ?? true,
 			}),
 		);
 	}

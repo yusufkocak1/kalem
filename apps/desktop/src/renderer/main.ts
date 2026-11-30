@@ -266,9 +266,28 @@ const filesPane = createFilesPane({
 	profiles: () => profiles.state(),
 	switchProfile: (id) => bridge.switchProfile(id),
 });
+/** The open folders of the active work profile: the assistant's workspace. */
+function activeFolders(): string[] {
+	const workspace = filesPane.workspace();
+	const active = profiles.state().active;
+	return workspace?.opened === true
+		? workspace.roots
+				.filter((root) => root.profile === undefined || root.profile === active)
+				.map((root) => root.path)
+		: [];
+}
 const profiles = createProfiles({
 	t,
 	bridge,
+	current: () => ({
+		values: {
+			jiraProject: settings.jiraProject,
+			confluenceSpace: settings.confluenceSpace,
+			assistantContext: settings.assistantContext,
+			assistantMcpOff: settings.assistantMcpOff,
+		},
+		folders: activeFolders(),
+	}),
 	servers: () => settings.assistantMcpServers,
 	folderProfile: (path) =>
 		filesPane
@@ -580,15 +599,7 @@ const assistant = createAssistantPane({
 	images: () =>
 		documentImages([...canvas.querySelectorAll("img")].filter((image) => !isDiagramImage(image))),
 	selection: () => lastSelection,
-	workspaceFolders: () => {
-		const workspace = filesPane.workspace();
-		const active = profiles.state().active;
-		return workspace?.opened === true
-			? workspace.roots
-					.filter((root) => root.profile === undefined || root.profile === active)
-					.map((root) => root.path)
-			: [];
-	},
+	workspaceFolders: activeFolders,
 	insert: (text) => insertReply(text),
 	applyActions: (actions, review) => applyAssistantActions(actions, review === true),
 	insertDiagram: (diagram) => insertReplyDiagram(diagram),
@@ -2459,6 +2470,7 @@ const commands: Record<Command, () => void> = {
 	"collapse-spaces": () => rewriteText(collapseSpaces),
 	assistant: () => toggleAssistant(),
 	"set-up-role": () => rolePicker.show(settings.role),
+	workspaces: () => profiles.manage(),
 	home: () => openHome(),
 	"assistant-prompt": () => {
 		if (session.isText || !canEdit()) return;
@@ -2500,6 +2512,23 @@ for (const document of startup.documents) openDocument(document);
 if (startup.active !== undefined && tabs.has(startup.active)) activateTab(startup.active);
 // The app's first start: whom to set it up for, once (skipped, nothing changes).
 if (startup.firstRun && settings.role === "") rolePicker.show("");
+
+/** Once, for someone who works with folders or Atlassian but has no work profile yet. */
+setTimeout(() => {
+	if (startup.profilesOffered || profiles.state().profiles.length > 0) return;
+	const connected = !confluenceChip.hidden || !jiraChip.hidden;
+	if (activeFolders().length === 0 && !connected) return;
+	bridge.profilesOffered();
+	session.notices.show({
+		id: "profiles-offer",
+		kind: "info",
+		text: t.profilesOffer,
+		actions: [
+			{ label: t.profilesOfferCreate, run: () => profiles.manage("") },
+			{ label: t.profilesOfferLater, run: () => undefined },
+		],
+	});
+}, 1500);
 
 // As the app closes, what is open is kept to come back next time (`session-store.ts`).
 bridge.onSessionRequest(() => {

@@ -52,6 +52,7 @@ export interface StoredState {
 	readonly activeProfile: string | null;
 	/** The open folders while no profile is active, kept while one is. */
 	readonly looseFolders: readonly string[];
+	readonly profilesOffered: boolean;
 }
 
 function asRecord(value: unknown): Record<string, unknown> {
@@ -107,6 +108,7 @@ export function parseStoredState(raw: unknown): StoredState {
 		profiles,
 		activeProfile: parseActive(root.activeProfile, profiles),
 		looseFolders: parseFolderList(root.looseFolders),
+		profilesOffered: asBoolean(root.profilesOffered, false),
 	};
 }
 
