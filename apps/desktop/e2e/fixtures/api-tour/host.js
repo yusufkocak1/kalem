@@ -31,6 +31,14 @@ export async function activate(kalem) {
 		await kalem.ui.post({ type: "pushed", text: "from the host" });
 		return "posted";
 	});
+	const told = [];
+	kalem.workspace.onDidChange((workspace) => told.push(workspace.profile?.name ?? "-"));
+	await ui("workspace", async () => {
+		const profile = await kalem.workspace.profile();
+		const others = (await kalem.workspace.profiles()).filter((each) => !each.active);
+		const folders = await kalem.workspace.folders();
+		return `${profile?.name ?? "-"} ${folders.length} [${others.map((each) => each.name).join(",")}] told:${told.join(",")}`;
+	});
 	await kalem.commands.register("open", () => kalem.ui.showPane("tour"));
 	await kalem.assistant.registerTool(
 		{

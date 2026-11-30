@@ -85,6 +85,9 @@ ui.html         optional: the page of its panes
 | `kalem.process.spawn({ command, args, cwd, env, shell, encoding }, onEvent)` → id; `kill(id)`, `write(id, text)` | `permissions.process`; events: `output` (`stdout`/`stderr`), `exit`, `error`; `kill` stops what it started too |
 | `kalem.fs.readText/writeText/exists/stat/list/mkdir/copy/resolve(path…)`, `kalem.fs.readRange(path, { start, length } \| { tail })` (whole lines, for following a log) | `permissions.files`; a relative path is in the first open folder |
 | `kalem.workspace.folders()` | `permissions.files` |
+| `kalem.workspace.profile()` → `{ id, name }` or `null` | — (the work profile in force) |
+| `kalem.workspace.profiles()` → `[{ id, name, color, folders, active }]` | `permissions.files`; to offer the other profiles' folders |
+| `kalem.workspace.onDidChange(listener)` → stop | — (`{ folders, profile }` when another profile is chosen or a folder is opened or closed; `folders` is empty without `permissions.files`) |
 | `kalem.ui.pickPath({ folder, title })` | — (the user picks it) |
 | `kalem.ui.openExternal(url)` | — (http and https only) |
 | `kalem.ui.setStatusItem(key, { text, tooltip, command })` | `null` removes it; at most 3 |
@@ -106,6 +109,7 @@ ui.html         optional: the page of its panes
 | `await kalem.call(name, input)` | runs the host code's `kalem.ui.handle(name, …)` |
 | `kalem.onMessage(listener)` | what the host code sends with `kalem.ui.post` |
 | `kalem.onSettingsChanged(listener)` | the user changed its settings or token |
+| `kalem.onWorkspaceChanged(listener)` | another work profile was chosen, or a folder opened or closed |
 | `kalem.pane`, `kalem.language` | the pane's id (an editor's id in an editor tab), the app's language |
 | `kalem.editor`, `kalem.onEditorData(listener)` | in an editor tab: `{ id, key }`, and the `data` it was opened with (again on each `openEditor` with its key) |
 | `var(--app-text)`, `var(--app-accent)`… | the app's colours, kept up to date |

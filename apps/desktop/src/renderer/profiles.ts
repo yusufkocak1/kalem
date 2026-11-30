@@ -3,13 +3,13 @@
  * switch when the document is another profile's, and the dialog they are
  * made and shaped in.
  */
-import type { KalemBridge } from "../shared/bridge.js";
+import type { KalemBridge, Settings } from "../shared/bridge.js";
 import type { Strings } from "../shared/i18n.js";
 import { format } from "../shared/i18n.js";
 import type { McpServer } from "../shared/mcp-servers.js";
 import { fileName } from "../shared/paths.js";
 import type { ProfileSummary, ProfilesState, ProfileValues } from "../shared/profiles.js";
-import { PROFILE_COLORS } from "../shared/profiles.js";
+import { CONTEXT_KEYS, PROFILE_COLORS } from "../shared/profiles.js";
 import { el } from "./dom.js";
 import { icon } from "./icons.js";
 
@@ -21,6 +21,10 @@ export interface ProfilesOptions {
 	folderProfile(path: string): string | null | undefined;
 	/** What is in force now, for a new profile that starts from it. */
 	current(): { readonly values: ProfileValues; readonly folders: readonly string[] };
+	/** Opens Settings, where the active workspace's other settings are made its own. */
+	openSettings?(): void;
+	/** A setting's name, as Settings shows it. */
+	settingName?(key: keyof Settings): string;
 }
 
 export interface ProfilesUi {
@@ -250,6 +254,12 @@ function createProfilesDialog(
 		attrs: { id: "profile-context", rows: "5", maxlength: "8000" },
 	});
 	const serverList = el("div", { class: "profile-servers" });
+	const ownList = el("p", { class: "profile-hint profile-own" });
+	const openSettings = el("button", {
+		class: "dialog-button",
+		attrs: { type: "button" },
+		children: [icon("settings"), t.workspaceSettingsAll],
+	});
 	const fromCurrent = el("input", { attrs: { type: "checkbox", id: "profile-from-current" } });
 	const fromCurrentRow = el("label", {
 		class: "settings-check profile-from-current",
@@ -322,6 +332,14 @@ function createProfilesDialog(
 				class: "profile-field",
 				children: [el("span", { class: "profile-label", text: t.profileServers }), serverList],
 			}),
+			el("div", {
+				class: "profile-field",
+				children: [
+					el("span", { class: "profile-label", text: t.profileOwnSettings }),
+					ownList,
+					openSettings,
+				],
+			}),
 		],
 	});
 
@@ -376,6 +394,29 @@ function createProfilesDialog(
 		if (editing !== null && editing !== "") bridge.switchProfile(editing);
 	});
 	save.addEventListener("click", () => void commit());
+	openSettings.addEventListener("click", () => {
+		shut();
+		options.openSettings?.();
+	});
+
+	/** The settings it keeps of its own beyond those on this form, and the way to the rest. */
+	function drawOwn(profile: ProfileSummary | undefined): void {
+		const context: readonly (keyof Settings)[] = CONTEXT_KEYS;
+		const own = (profile?.own ?? []).filter((key) => !context.includes(key));
+		const names = [...new Set(own.map((key) => options.settingName?.(key) ?? key))];
+		const isActive = profile !== undefined && profile.id === state().active;
+		ownList.textContent = [
+			names.length === 0 ? t.profileOwnNone : names.join(", "),
+			profile === undefined
+				? ""
+				: isActive
+					? t.profileOwnHow
+					: format(t.profileOwnSwitch, profile.name),
+		]
+			.filter(Boolean)
+			.join(" ");
+		openSettings.hidden = !isActive;
+	}
 
 	const profileOf = (id: string | null): ProfileSummary | undefined =>
 		state().profiles.find((profile) => profile.id === id);
@@ -515,6 +556,7 @@ function createProfilesDialog(
 		);
 		remove.hidden = profile === undefined;
 		activate.hidden = profile === undefined || state().active === profile.id;
+		drawOwn(profile);
 		problem.textContent = "";
 		drawList();
 		drawSwatches();
@@ -567,6 +609,7 @@ function createProfilesDialog(
 			else {
 				drawList();
 				activate.hidden = editing === "" || state().active === editing;
+				drawOwn(profileOf(editing));
 			}
 		},
 	};

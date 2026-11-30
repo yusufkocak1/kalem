@@ -14916,3 +14916,89 @@ dialog {
 .settings-row:has(> .settings-row-scope:not([hidden])) {
 	grid-template-columns: 4px minmax(0, 1fr) auto 26px;
 }
+
+.files-home {
+	margin: 0 8px 6px;
+	padding: 6px 6px 6px 8px;
+	border: 1px solid var(--app-border);
+	border-radius: 8px;
+}
+
+.files-home-head {
+	display: flex;
+	align-items: center;
+	gap: 4px;
+}
+
+.files-home-switch {
+	display: flex;
+	flex: 1;
+	min-width: 0;
+	align-items: center;
+	gap: 6px;
+	padding: 2px 4px;
+	border: 0;
+	border-radius: 4px;
+	background: none;
+	color: var(--app-text);
+	font: inherit;
+	font-weight: 600;
+	text-align: start;
+	cursor: pointer;
+}
+
+.files-home-switch:hover {
+	background: var(--app-hover);
+}
+
+.files-home.is-none .files-home-switch {
+	color: var(--app-muted);
+	font-weight: 500;
+}
+
+.files-home-name {
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+
+.files-home-switch svg {
+	flex: none;
+	width: 12px;
+	height: 12px;
+	transform: rotate(90deg);
+	opacity: 0.6;
+}
+
+.files-home-summary {
+	margin: 2px 4px 0;
+	overflow: hidden;
+	color: var(--app-muted);
+	font-size: 11px;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+
+.files-home-summary[hidden] {
+	display: none;
+}
+
+.settings-block-scope {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	gap: 8px;
+	margin-bottom: 8px;
+	color: var(--app-muted);
+	font-size: 12px;
+}
+
+.settings-block-scope[hidden],
+.settings-mcp-here[hidden] {
+	display: none;
+}
+
+.settings-mcp-here .settings-check {
+	display: flex;
+	margin: 4px 0;
+}

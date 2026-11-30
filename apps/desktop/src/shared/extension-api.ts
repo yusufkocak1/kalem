@@ -5,7 +5,23 @@ export const EXTENSION_CHANNEL = {
 	call: "kalem-ext:call",
 	result: "kalem-ext:result",
 	event: "kalem-ext:event",
+	workspace: "kalem-ext:workspace",
 } as const;
+
+/** The work profile in force, as an extension sees it. */
+export interface ExtensionWorkspaceProfile {
+	readonly id: string;
+	readonly name: string;
+	readonly color: string;
+	readonly folders: readonly string[];
+	readonly active: boolean;
+}
+
+/** What an extension is told when the open folders or the work profile change. */
+export interface ExtensionWorkspace {
+	readonly folders: readonly string[];
+	readonly profile: { readonly id: string; readonly name: string } | null;
+}
 
 export interface ExtensionCall {
 	readonly id: string;
@@ -119,6 +135,7 @@ export const UI_SCRIPT = `(() => {
 	const pending = new Map();
 	const listeners = [];
 	const settingsListeners = [];
+	const workspaceListeners = [];
 	const editorListeners = [];
 	let editorData;
 	let hasEditorData = false;
@@ -142,6 +159,8 @@ export const UI_SCRIPT = `(() => {
 			for (const listener of editorListeners) listener(editorData);
 		} else if (data.kalem === "settings") {
 			for (const listener of settingsListeners) listener();
+		} else if (data.kalem === "workspace") {
+			for (const listener of workspaceListeners) listener(data.workspace);
 		} else if (data.kalem === "theme") {
 			for (const [name, value] of Object.entries(data.vars)) document.documentElement.style.setProperty(name, value);
 			document.documentElement.dataset.theme = data.dark ? "dark" : "light";
@@ -167,6 +186,9 @@ export const UI_SCRIPT = `(() => {
 		},
 		onSettingsChanged(listener) {
 			settingsListeners.push(listener);
+		},
+		onWorkspaceChanged(listener) {
+			workspaceListeners.push(listener);
 		},
 	};
 	window.parent.postMessage({ kalem: "ready" }, "*");

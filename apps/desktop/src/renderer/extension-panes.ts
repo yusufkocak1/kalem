@@ -231,6 +231,9 @@ export function createExtensionPanes(options: ExtensionPanesOptions): ExtensionP
 			if (frame.extension === extension) post(frame, { kalem: "settings" });
 		}
 	});
+	bridge.onExtensionWorkspaceChanged((workspace) => {
+		for (const frame of everyFrame()) post(frame, { kalem: "workspace", workspace });
+	});
 
 	function openEditor(tab: ExtensionEditorTab): OpenEditor | null {
 		const id = editorId(tab.extension, tab.key);

@@ -16,6 +16,17 @@ const processListeners = new Map<string, (event: unknown) => void>();
 /** Events of a program that came before `spawn` told its id: given to its listener once there is one. */
 const earlyEvents = new Map<string, { type: string }[]>();
 const knownProcesses = new Set<string>();
+const workspaceListeners = new Set<(workspace: unknown) => void>();
+
+ipcRenderer.on(EXTENSION_CHANNEL.workspace, (_event, workspace: unknown) => {
+	for (const listener of workspaceListeners) {
+		try {
+			listener(workspace);
+		} catch (error) {
+			void invoke("log", [`Workspace listener: ${describe(error)}`]);
+		}
+	}
+});
 
 const invoke = (method: string, ...args: unknown[]): Promise<unknown> =>
 	ipcRenderer.invoke(EXTENSION_CHANNEL.request, method, args).catch((error: unknown) => {
@@ -110,6 +121,13 @@ const api = {
 	workspace: {
 		folders: () => invoke("workspace.folders"),
 		addFolder: (folder: string) => invoke("workspace.addFolder", folder),
+		profile: () => invoke("workspace.profile"),
+		profiles: () => invoke("workspace.profiles"),
+		onDidChange: (listener: (workspace: unknown) => void) => {
+			if (typeof listener !== "function") throw new Error("onDidChange needs a function.");
+			workspaceListeners.add(listener);
+			return () => workspaceListeners.delete(listener);
+		},
 	},
 	settings: {
 		get: (key: string) => invoke("settings.get", key),

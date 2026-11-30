@@ -2,7 +2,16 @@ const kalem = window.kalem;
 const calls = document.getElementById("calls");
 const input = document.getElementById("input");
 
-for (const name of ["settings", "storage", "fetch", "readRange", "spawn", "status", "post"]) {
+for (const name of [
+	"settings",
+	"storage",
+	"fetch",
+	"readRange",
+	"spawn",
+	"status",
+	"post",
+	"workspace",
+]) {
 	const button = document.createElement("button");
 	button.className = "k-button";
 	button.type = "button";
@@ -21,6 +30,10 @@ for (const name of ["settings", "storage", "fetch", "readRange", "spawn", "statu
 	row.append(button, out);
 	calls.append(row);
 }
+
+kalem.onWorkspaceChanged((workspace) => {
+	document.getElementById("pane-workspace").textContent = workspace.profile?.name ?? "-";
+});
 
 kalem.onMessage((message) => {
 	if (message?.type === "pushed") document.getElementById("pushed").textContent = message.text;

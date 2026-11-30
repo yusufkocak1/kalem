@@ -269,6 +269,7 @@ const bridge: KalemBridge = {
 	onExtensionOpenEditor: (handler) => listen(CHANNEL.extensionOpenEditor, handler),
 	onExtensionCloseEditor: (handler) => listen(CHANNEL.extensionCloseEditor, handler),
 	onExtensionSettingsChanged: (handler) => listen(CHANNEL.extensionSettingsChanged, handler),
+	onExtensionWorkspaceChanged: (handler) => listen(CHANNEL.extensionWorkspaceChanged, handler),
 	extensionStatusItems: () => ipcRenderer.invoke(CHANNEL.extensionStatusItems),
 	onExtensionStatusItems: (handler) => listen(CHANNEL.extensionStatusItems, handler),
 	extensionRunCommand: (id, command) => ipcRenderer.send(CHANNEL.extensionRunCommand, id, command),

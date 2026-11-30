@@ -43,6 +43,8 @@ import {
 } from "../shared/paths.js";
 import { rolePreset } from "../shared/roles.js";
 import type { SettingPage } from "../shared/settings-pages.js";
+import { pageLabel, pageOf } from "../shared/settings-pages.js";
+import { settingDef } from "../shared/settings-schema.js";
 import { withColumnWidth } from "../shared/table-style.js";
 import { changeCase, collapseSpaces, nextCase } from "../shared/text-case.js";
 import { typographyVars } from "../shared/typography.js";
@@ -266,6 +268,8 @@ const filesPane = createFilesPane({
 	},
 	profiles: () => profiles.state(),
 	switchProfile: (id) => bridge.switchProfile(id),
+	manageProfile: (id) => profiles.manage(id),
+	openSettings: () => openSettings(),
 });
 /** The open folders of the active work profile: the assistant's workspace. */
 function activeFolders(): string[] {
@@ -296,6 +300,11 @@ const profiles = createProfiles({
 			?.roots.find((root) =>
 				path.startsWith(`${root.path}${root.path.includes("\\") ? "\\" : "/"}`),
 			)?.profile,
+	openSettings: () => openSettings(),
+	settingName: (key) => {
+		const label = settingDef(key).label;
+		return label === null ? pageLabel(t, pageOf(key)) : t[label];
+	},
 });
 const versionHistory = createVersionHistory({ t, lang: startup.language });
 const attachmentsDialog = createAttachmentsDialog({
@@ -2622,6 +2631,7 @@ window.addEventListener("focus", () => {
 });
 
 profiles.onChange(() => {
+	filesPane.profilesChanged();
 	if (docks.shown().has("files")) void filesPane.refresh();
 	void settingsDialog.refresh();
 });

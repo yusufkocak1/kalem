@@ -314,7 +314,7 @@ export function createSettingsDialog(options: SettingsDialogOptions): SettingsDi
 		});
 		const name = control.matches("label") ? control : control.querySelector("label");
 		if (name !== null) name.id = named;
-		const scope = def.profile === true ? scopeButton(def.key, named) : null;
+		const scope = def.profile === true ? scopeButton([def.key], named) : null;
 		back.addEventListener("click", () => {
 			update({ [def.key]: DEFAULT_SETTINGS[def.key] } as Partial<Settings>);
 			renderValues();
@@ -339,17 +339,20 @@ export function createSettingsDialog(options: SettingsDialogOptions): SettingsDi
 		);
 	}
 
-	function scopeButton(key: keyof Settings, named: string): HTMLElement {
+	/** Whether the settings are the active profile's own or shared; several go together. */
+	function scopeButton(keys: readonly (keyof Settings)[], named: string): HTMLElement {
 		const button = el("button", {
 			class: "settings-row-scope",
 			attrs: { type: "button", "aria-describedby": named },
 		});
+		const ownIn = (own: readonly (keyof Settings)[]): boolean =>
+			keys.every((key) => own.includes(key));
 		const draw = (): void => {
 			const state = options.profiles?.();
 			const active = state?.profiles.find((profile) => profile.id === state.active);
 			button.hidden = active === undefined;
 			if (active === undefined) return;
-			const own = active.own.includes(key);
+			const own = ownIn(active.own);
 			button.toggleAttribute("data-own", own);
 			button.setAttribute("aria-pressed", String(own));
 			button.textContent = own ? format(t.profileOwn, active.name) : t.profileShare;
@@ -359,11 +362,37 @@ export function createSettingsDialog(options: SettingsDialogOptions): SettingsDi
 		button.addEventListener("click", () => {
 			const state = options.profiles?.();
 			const active = state?.profiles.find((profile) => profile.id === state.active);
-			if (active !== undefined) bridge.setSettingOwn(key, !active.own.includes(key));
+			if (active === undefined) return;
+			const own = !ownIn(active.own);
+			for (const key of keys) bridge.setSettingOwn(key, own);
 		});
 		refreshers.push(draw);
 		draw();
 		return button;
+	}
+
+	/** A block of settings a work profile may keep, headed by whether they are its own. */
+	function withScope(
+		block: HTMLElement,
+		keys: readonly (keyof Settings)[],
+		label: string,
+	): HTMLElement {
+		const named = `settings-name-${++fieldCount}`;
+		const scope = scopeButton(keys, named);
+		const head = el("div", {
+			class: "settings-block-scope",
+			attrs: { "data-scope": keys.join(" ") },
+			children: [
+				el("span", { text: format(t.profileScopeOf, label), attrs: { id: named } }),
+				scope,
+			],
+		});
+		const draw = (): void => {
+			head.hidden = scope.hidden;
+		};
+		refreshers.push(draw);
+		draw();
+		return el("div", { children: [head, block] });
 	}
 
 	function row(def: SettingDef): HTMLElement | null {
@@ -774,7 +803,7 @@ export function createSettingsDialog(options: SettingsDialogOptions): SettingsDi
 		[t.toolSettingsTitle, t.toolSettingsHint, ...settingDef("assistantToolPolicies").keywords].join(
 			" ",
 		),
-		toolSettings.element,
+		withScope(toolSettings.element, ["assistantToolPolicies"], t.toolSettingsTitle),
 		["assistantToolPolicies"],
 	);
 	refreshers.push(() => toolSettings.refresh());
@@ -810,6 +839,47 @@ export function createSettingsDialog(options: SettingsDialogOptions): SettingsDi
 		);
 	}
 	drawMcp();
+	const mcpHere = el("div", {
+		class: "settings-block settings-mcp-here",
+		attrs: { "data-block": "mcp-here" },
+	});
+	function drawMcpHere(): void {
+		const state = options.profiles?.();
+		const active = state?.profiles.find((profile) => profile.id === state.active);
+		const servers = options.settings().assistantMcpServers;
+		mcpHere.hidden = active === undefined || servers.length === 0;
+		if (active === undefined) return;
+		const off = new Set(options.settings().assistantMcpOff);
+		mcpHere.replaceChildren(
+			el("h5", { text: format(t.mcpInProfile, active.name) }),
+			el("p", { class: "settings-note", text: format(t.mcpInProfileHint, active.name) }),
+			...servers.map((server) => {
+				const box = el("input", {
+					attrs: { type: "checkbox", "data-mcp-here": server.name },
+				});
+				box.checked = !off.has(server.name);
+				box.addEventListener("change", () => {
+					const next = options
+						.settings()
+						.assistantMcpOff.filter((name) => name !== server.name)
+						.concat(box.checked ? [] : [server.name]);
+					// Turned off here only: kept by the profile, not by every workspace.
+					if (!active.own.includes("assistantMcpOff"))
+						bridge.setSettingOwn("assistantMcpOff", true);
+					update({ assistantMcpOff: next });
+				});
+				return el("label", { class: "settings-check", children: [box, server.name] });
+			}),
+		);
+	}
+	drawMcpHere();
+	refreshers.push(drawMcpHere);
+	item(
+		"mcp",
+		[t.mcpTitle, t.mcpInProfileHint, ...settingDef("assistantMcpOff").keywords].join(" "),
+		mcpHere,
+		["assistantMcpOff"],
+	);
 	item(
 		"mcp",
 		[t.mcpTitle, t.mcpHint, ...settingDef("assistantMcpServers").keywords].join(" "),
@@ -866,7 +936,7 @@ export function createSettingsDialog(options: SettingsDialogOptions): SettingsDi
 	item(
 		"modes",
 		[t.settingsCatModes, t.modesHint, ...settingDef("assistantModes").keywords].join(" "),
-		modeEditor.element,
+		withScope(modeEditor.element, ["assistantModes", "assistantCustomModes"], t.settingsCatModes),
 		["assistantModes", "assistantCustomModes"],
 	);
 	refreshers.push(() => modeEditor.refresh());

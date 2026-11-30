@@ -146,11 +146,17 @@ verir.
     başlıktaki **… alanına geç** ile o alana geçilir. Asistan yalnızca aktif
     alanın klasörlerinde ve bağlamında çalışır. Başka bir alanın belgesi
     açıkken durum çubuğunda **… alanına geç** önerisi çıkar.
+  - **Dosyalar bölmesi alanın evidir:** en üstteki kartta aktif alanın adı
+    ve neyle kurulu olduğu (Jira projesi, Confluence space'i, kapalı MCP
+    sunucuları, kendi ayarları) görünür. Adına tıklayınca alanlar arasında
+    geçilir, yeni alan açılır ya da Ayarlar açılır; ⚙ alanın ayarlarını
+    açar (alan yokken açık klasörlerden alan oluşturur).
   - **Ortak mı, alana özel mi:** Ayarlar'da bir alanın kendi değerini
     tutabileceği satırlarda (asistanın onaysız yaptıkları, değişiklikleri
-    gözden geçirme, spec düzeni…) **Ortak / Yalnızca …** düğmesi vardır;
-    tıklanınca o ayar yalnızca aktif alan için ayrılır ya da yeniden ortak
-    olur.
+    gözden geçirme, spec düzeni…) ve **Araçlar** ile **Modlar** bloklarının
+    başında **Ortak / Yalnızca …** düğmesi vardır; tıklanınca o ayar
+    yalnızca aktif alan için ayrılır ya da yeniden ortak olur. **MCP**
+    sayfasında aktif alanda hangi sunucuların açık olduğu da seçilir.
   - **Çalışma Alanlarını Yönet…** (seçicinin menüsünde, ya da **Görünüm →
     Çalışma Alanları…**): ad, renk, klasörler, Jira projesi (ör. `QR`),
     Confluence space'i (ör. `QUICKRES`), asistan notları ve MCP sunucuları.

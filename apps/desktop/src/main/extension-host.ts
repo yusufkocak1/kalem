@@ -15,6 +15,8 @@ import type {
 	ExtensionCall,
 	ExtensionHttpResponse,
 	ExtensionToolSpec,
+	ExtensionWorkspace,
+	ExtensionWorkspaceProfile,
 } from "../shared/extension-api.js";
 import {
 	contentTypeOf,
@@ -88,6 +90,8 @@ export interface ExtensionHostOptions {
 	language(): string;
 	/** The open folders, the first one first. */
 	workspaceFolders(): readonly string[];
+	/** The work profiles, the active one marked. */
+	workspaceProfiles(): readonly ExtensionWorkspaceProfile[];
 	/** The status bar items of every extension changed. */
 	statusItemsChanged(): void;
 }
@@ -256,6 +260,27 @@ export class ExtensionHost {
 			? dialog.showOpenDialog(request)
 			: dialog.showOpenDialog(parent, request));
 		return picked.canceled ? null : (picked.filePaths[0] ?? null);
+	}
+
+	#workspace(): ExtensionWorkspace {
+		const active = this.#options.workspaceProfiles().find((profile) => profile.active);
+		return {
+			folders: [...this.#options.workspaceFolders()],
+			profile: active === undefined ? null : { id: active.id, name: active.name },
+		};
+	}
+
+	/** Tells the running extensions that the open folders or the work profile changed. */
+	workspaceChanged(): ExtensionWorkspace {
+		const workspace = this.#workspace();
+		for (const running of this.#running.values()) {
+			if (running.contents.isDestroyed()) continue;
+			running.contents.send(EXTENSION_CHANNEL.workspace, {
+				folders: running.granted.files ? workspace.folders : [],
+				profile: workspace.profile,
+			});
+		}
+		return workspace;
 	}
 
 	stopAll(): void {
@@ -482,6 +507,15 @@ export class ExtensionHost {
 				if (!running.granted.files)
 					throw new Error(`The extension may not see files: add "files": true to its permissions.`);
 				return [...this.#options.workspaceFolders()];
+			case "workspace.profile":
+				return this.#workspace().profile;
+			case "workspace.profiles":
+				if (!running.granted.files)
+					throw new Error(`The extension may not see files: add "files": true to its permissions.`);
+				return this.#options.workspaceProfiles().map((profile) => ({
+					...profile,
+					folders: [...profile.folders],
+				}));
 			case "ui.pickPath":
 				return this.#pickPath(first);
 			case "ui.openExternal": {
