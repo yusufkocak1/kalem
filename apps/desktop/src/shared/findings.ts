@@ -84,6 +84,16 @@ export function readiness(findings: readonly Finding[]): number {
 	return Math.max(0, 100 - lost);
 }
 
+/**
+ * The readiness as the model is told it: the score the review card shows,
+ * which its summary must say as it is, not one of its own.
+ */
+export function readinessNote(findings: readonly Finding[]): string {
+	const count = (severity: Severity) =>
+		findings.filter((finding) => finding.severity === severity).length;
+	return `Readiness for development: ${readiness(findings)}/100 (${count("high")} high, ${count("medium")} medium, ${count("low")} low findings so far). The user sees this score on the review card; when you say how ready the document is, use exactly this number and do not give a score of your own.`;
+}
+
 /** A finding as a line under the document's open questions. */
 export function questionLine(finding: Finding): string {
 	const ask = finding.question || finding.problem;

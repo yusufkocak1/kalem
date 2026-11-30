@@ -221,10 +221,11 @@ export class ExtensionHost {
 			) {
 				throw new Error("An extension may show at most 3 status items.");
 			}
+			const text = String(item.text ?? "");
 			this.#statusItems.set(slot, {
 				extension: id,
 				key,
-				text: String(item.text ?? "").slice(0, 60),
+				text: text.length > 60 ? `${text.slice(0, 59)}…` : text,
 				tooltip: String(item.tooltip ?? "").slice(0, 200),
 				command,
 			});

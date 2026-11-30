@@ -702,6 +702,11 @@ test("a review lists the rules' and the model's findings, and the user fixes the
 	await expect(review.locator(".assistant-finding-rule").first()).toHaveText("rule");
 	await expect(review).toContainText("FR-01 has no acceptance criteria.");
 	await expect(review.locator(".assistant-review-head")).toContainText("Ready for development:");
+	// The model is told the card's score, to say the same number in its summary.
+	const score = (await review.locator(".assistant-review-head strong").textContent())?.match(
+		/\d+\/100/,
+	)?.[0];
+	expect((await claude.calls()).at(-1)?.prompt).toContain(`Readiness for development: ${score}`);
 	// Marked in the document for this run, nothing written into it.
 	await expect
 		.poll(() => page.evaluate(() => CSS.highlights.get("kalem-findings")?.size ?? 0))
@@ -774,7 +779,7 @@ test("a review lists the rules' and the model's findings, and the user fixes the
 		// Kalem ran the rules itself, and told the reviewer what they found.
 		expect(reviewer.prompt).toContain("<already-found>");
 		expect(reviewer.tools?.[0]?.text).toBe("analysis_lint is not available now.");
-		expect(reviewer.tools?.[1]?.text).toBe("Reported 2 findings.");
+		expect(reviewer.tools?.[1]?.text).toMatch(/^Reported 2 findings\./);
 	}
 	expect(reviewers.map((reviewer) => systemOf(reviewer)).join("\n")).toContain(
 		"look for contradictions",

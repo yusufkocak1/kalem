@@ -115,6 +115,7 @@ import "@kalem-editor/themes/plugin-outline.css";
 import "@kalem-editor/themes/plugin-word-count.css";
 import "@kalem-editor/themes/plugin-source.css";
 import "./style.css";
+import "./assistant.css";
 import { createProfiles } from "./profiles.js";
 
 declare global {

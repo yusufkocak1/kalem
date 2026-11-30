@@ -160,7 +160,7 @@ export const BUILTIN_STEPS: Readonly<Record<Mode, readonly BuiltinStep[]>> = {
 			id: "summary",
 			title: "stepSummary",
 			instruction:
-				"Then reply with a short summary (how ready it is for development, the most important problems); do not repeat each finding in the reply.",
+				"Then reply with a short summary (how ready it is for development, as the readiness score Kalem gave with the findings, the most important problems); do not repeat each finding in the reply.",
 			on: true,
 		},
 	],
