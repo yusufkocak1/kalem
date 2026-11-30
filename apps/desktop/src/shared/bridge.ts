@@ -659,6 +659,8 @@ export interface Startup {
 	readonly systemAccent: string | null;
 	/** The app's first start on this computer: the window offers to set it up for its user. */
 	readonly firstRun: boolean;
+	/** Work profiles were offered to this user once already. */
+	readonly profilesOffered: boolean;
 }
 
 export type TitleBar = "overlay" | "inset" | null;
@@ -927,6 +929,7 @@ export const COMMANDS = [
 	"assistant",
 	"assistant-prompt",
 	"set-up-role",
+	"workspaces",
 	"home",
 	"new-from-template",
 	"command-palette",
@@ -1219,6 +1222,8 @@ export interface KalemBridge {
 	/** Makes a profile or renames it; resolves with its id. */
 	saveProfile(input: ProfileInput): Promise<string>;
 	deleteProfile(id: string): void;
+	/** The offer of work profiles was shown: it is not shown again. */
+	profilesOffered(): void;
 	pickProfileFolders(): Promise<readonly string[]>;
 	/** Whether the active profile keeps the setting of its own, or uses the shared value. */
 	setSettingOwn(key: keyof Settings, own: boolean): void;
@@ -1538,6 +1543,7 @@ export const CHANNEL = {
 	switchProfile: "kalem:switch-profile",
 	saveProfile: "kalem:save-profile",
 	deleteProfile: "kalem:delete-profile",
+	profilesOffered: "kalem:profiles-offered",
 	pickProfileFolders: "kalem:pick-profile-folders",
 	setSettingOwn: "kalem:set-setting-own",
 	externalChange: "kalem:external-change",

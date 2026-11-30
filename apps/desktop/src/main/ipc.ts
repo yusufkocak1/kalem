@@ -210,6 +210,7 @@ export function registerIpc(ctx: IpcContext): AssistantService {
 			material: win.material,
 			systemAccent: systemAccent(),
 			firstRun: ctx.firstRun(),
+			profilesOffered: ctx.store.state.profilesOffered,
 		};
 	});
 
@@ -875,6 +876,9 @@ export function registerIpc(ctx: IpcContext): AssistantService {
 		});
 	});
 	ipcMain.handle(CHANNEL.pickProfileFolders, (event) => ctx.profiles.pickFolders(senderOf(event)));
+	on(CHANNEL.profilesOffered, () => {
+		if (!ctx.store.state.profilesOffered) ctx.store.update({ profilesOffered: true });
+	});
 	on(CHANNEL.deleteProfile, (_win, id) => {
 		if (typeof id === "string") ctx.profiles.remove(id);
 	});

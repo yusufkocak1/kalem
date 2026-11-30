@@ -151,10 +151,15 @@ verir.
     gözden geçirme, spec düzeni…) **Ortak / Yalnızca …** düğmesi vardır;
     tıklanınca o ayar yalnızca aktif alan için ayrılır ya da yeniden ortak
     olur.
-  - **Çalışma Alanlarını Yönet…** (seçicinin menüsünde): ad, renk,
-    klasörler, Jira projesi (ör. `QR`), Confluence space'i (ör.
-    `QUICKRES`), asistan notları ve MCP sunucuları. İlk alan, açık
-    klasörler ve o anki ayarlarla başlayabilir.
+  - **Çalışma Alanlarını Yönet…** (seçicinin menüsünde, ya da **Görünüm →
+    Çalışma Alanları…**): ad, renk, klasörler, Jira projesi (ör. `QR`),
+    Confluence space'i (ör. `QUICKRES`), asistan notları ve MCP sunucuları.
+  - **Önceki sürümden gelenler:** hiçbir şey kendiliğinden değişmez; çalışma
+    alanı yokken her şey eskisi gibi ortaktır ve seçici "Çalışma alanı yok"
+    der. Açık klasörü ya da Confluence/Jira bağlantısı olan kullanıcıya bir
+    kez öneri çıkar. İlk çalışma alanının formu açık klasörler, Confluence
+    space'i, Jira projesi ve MCP seçimleriyle dolu gelir: ad verip kaydetmek
+    bugünkü kurulumu ilk alan yapar.
 - **Dosyalar bölmesi** (gezinti bölmesinde **Başlıklar / Dosyalar**):
   **Dosya → Klasör Aç…** ile seçilen klasörlerin, klasör açılmamışsa etkin
   belgenin klasörünün **tüm dosyaları** ağaç olarak listelenir. Birden çok

@@ -530,6 +530,7 @@ function menuTemplate(ctx: MenuContext): MenuItemConstructorOptions[] {
 				{ label: t.typographyOpen, click: send(ctx, "typography") },
 				{ label: t.homeMenu, accelerator: "CmdOrCtrl+Shift+H", click: send(ctx, "home") },
 				{ label: t.roleMenu, click: send(ctx, "set-up-role") },
+				{ label: t.profilesMenu, click: send(ctx, "workspaces") },
 				{ type: "separator" },
 				{
 					label: t.ribbonSimple,

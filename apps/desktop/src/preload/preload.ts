@@ -166,6 +166,7 @@ const bridge: KalemBridge = {
 	switchProfile: (id) => ipcRenderer.send(CHANNEL.switchProfile, id),
 	saveProfile: (input) => ipcRenderer.invoke(CHANNEL.saveProfile, input),
 	deleteProfile: (id) => ipcRenderer.send(CHANNEL.deleteProfile, id),
+	profilesOffered: () => ipcRenderer.send(CHANNEL.profilesOffered),
 	pickProfileFolders: () => ipcRenderer.invoke(CHANNEL.pickProfileFolders),
 	setSettingOwn: (key, own) => ipcRenderer.send(CHANNEL.setSettingOwn, key, own),
 	onProfiles: (handler) => listen<[ProfilesState]>(CHANNEL.profiles, handler),

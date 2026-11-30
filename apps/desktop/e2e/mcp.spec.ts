@@ -29,6 +29,7 @@ async function profile(
 		JSON.stringify({
 			settings: { language: "en", theme: "light", restoreSession: false, ...settings },
 			welcomed: true,
+			profilesOffered: true,
 			workspaces,
 		}),
 	);

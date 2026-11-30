@@ -19,6 +19,8 @@ export interface ProfilesOptions {
 	servers(): readonly McpServer[];
 	/** The profile whose shown folder holds the path; `undefined` when none does. */
 	folderProfile(path: string): string | null | undefined;
+	/** What is in force now, for a new profile that starts from it. */
+	current(): { readonly values: ProfileValues; readonly folders: readonly string[] };
 }
 
 export interface ProfilesUi {
@@ -138,7 +140,6 @@ export function createProfiles(options: ProfilesOptions): ProfilesUi {
 		chipText.textContent = current?.name ?? t.profileNone;
 		chipDot.style.background = current?.color ?? "transparent";
 		chip.classList.toggle("is-none", current === undefined);
-		chip.hidden = state.profiles.length === 0;
 		renderHint();
 	}
 
@@ -301,6 +302,7 @@ function createProfilesDialog(
 		class: "profiles-form",
 		children: [
 			labelled("profile-name", t.profileName, nameBox),
+			fromCurrentRow,
 			el("div", {
 				class: "profile-field",
 				children: [el("span", { class: "profile-label", text: t.profileColor }), swatches],
@@ -320,7 +322,6 @@ function createProfilesDialog(
 				class: "profile-field",
 				children: [el("span", { class: "profile-label", text: t.profileServers }), serverList],
 			}),
-			fromCurrentRow,
 		],
 	});
 
@@ -476,6 +477,22 @@ function createProfilesDialog(
 		);
 	}
 
+	function fill(from: {
+		readonly values: ProfileValues;
+		readonly folders: readonly string[];
+	}): void {
+		folders = [...from.folders];
+		jiraBox.value = from.values.jiraProject;
+		spaceBox.value = from.values.confluenceSpace;
+		contextBox.value = from.values.assistantContext;
+		drawFolders();
+		drawServers(from.values.assistantMcpOff);
+	}
+
+	fromCurrent.addEventListener("change", () => {
+		fill(fromCurrent.checked ? options.current() : { values: EMPTY_VALUES, folders: [] });
+	});
+
 	function select(id: string): void {
 		editing = id;
 		const profile = profileOf(id);
@@ -486,19 +503,21 @@ function createProfilesDialog(
 			profile?.color ??
 			PROFILE_COLORS[state().profiles.length % PROFILE_COLORS.length] ??
 			PROFILE_COLORS[0];
-		folders = [...(profile?.folders ?? [])];
-		jiraBox.value = values.jiraProject;
-		spaceBox.value = values.confluenceSpace;
-		contextBox.value = values.assistantContext;
 		fromCurrent.checked = state().profiles.length === 0;
 		fromCurrentRow.hidden = profile !== undefined;
+		fill(
+			profile === undefined && fromCurrent.checked
+				? options.current()
+				: {
+						values,
+						folders: profile?.folders ?? [],
+					},
+		);
 		remove.hidden = profile === undefined;
 		activate.hidden = profile === undefined || state().active === profile.id;
 		problem.textContent = "";
 		drawList();
 		drawSwatches();
-		drawFolders();
-		drawServers(values.assistantMcpOff);
 		nameBox.focus();
 	}
 
@@ -513,14 +532,13 @@ function createProfilesDialog(
 		const off = [...serverList.querySelectorAll<HTMLInputElement>("input[data-server]")]
 			.filter((box) => !box.checked)
 			.map((box) => box.dataset.server ?? "");
-		const keepFolders = !(isNew && fromCurrent.checked && folders.length === 0);
 		try {
 			const id = await bridge.saveProfile({
 				...(isNew ? {} : { id: editing ?? "" }),
 				name,
 				color,
 				fromCurrent: isNew && fromCurrent.checked,
-				...(keepFolders ? { folders } : {}),
+				folders,
 				overrides: {
 					jiraProject: jiraBox.value.trim(),
 					confluenceSpace: spaceBox.value.trim(),
