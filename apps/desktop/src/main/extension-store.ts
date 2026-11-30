@@ -116,11 +116,12 @@ export async function readPackage(
 export class ExtensionStore {
 	readonly #root: string;
 	readonly #box: SecretBox;
-	#state: Record<string, StoredEntry> | null = null;
+	#state: Promise<Record<string, StoredEntry>> | null = null;
 	#manifests = new Map<string, ExtensionManifest>();
-	#secrets: Record<string, Record<string, string>> | null = null;
+	#secrets: Promise<Record<string, Record<string, string>>> | null = null;
 	readonly #memorySecrets = new Map<string, string>();
-	readonly #data = new Map<string, Record<string, unknown>>();
+	readonly #data = new Map<string, Promise<Record<string, unknown>>>();
+	readonly #queues = new Map<string, Promise<unknown>>();
 
 	constructor(root: string, box: SecretBox) {
 		this.#root = root;
@@ -198,8 +199,10 @@ export class ExtensionStore {
 		this.#manifests.delete(id);
 		await this.#save();
 		await rm(this.folderOf(id), { recursive: true, force: true });
-		this.#data.delete(id);
-		await rm(this.#dataFile(id), { force: true });
+		await this.#serial(`data:${id}`, async () => {
+			this.#data.delete(id);
+			await rm(this.#dataFile(id), { force: true });
+		});
 		const secrets = await this.#loadSecrets();
 		if (secrets[id] !== undefined) {
 			delete secrets[id];
@@ -230,33 +233,40 @@ export class ExtensionStore {
 	}
 
 	/** What the extension keeps for itself (`kalem.storage`), by key. */
-	async data(id: string): Promise<Record<string, unknown>> {
-		const known = this.#data.get(id);
-		if (known !== undefined) return known;
-		let value: Record<string, unknown> = {};
+	data(id: string): Promise<Record<string, unknown>> {
+		let known = this.#data.get(id);
+		if (known === undefined) {
+			known = this.#readData(id);
+			this.#data.set(id, known);
+		}
+		return known;
+	}
+
+	async #readData(id: string): Promise<Record<string, unknown>> {
 		try {
 			const raw = JSON.parse(await readFile(this.#dataFile(id), "utf8"));
-			if (typeof raw === "object" && raw !== null && !Array.isArray(raw)) value = raw;
+			if (typeof raw === "object" && raw !== null && !Array.isArray(raw)) return raw;
 		} catch {
 			// Nothing kept yet.
 		}
-		this.#data.set(id, value);
-		return value;
+		return {};
 	}
 
-	async setData(id: string, key: string, value: unknown): Promise<void> {
-		if ((await this.#load())[id] === undefined) throw new Error("Not installed.");
-		const data = { ...(await this.data(id)) };
-		if (value === undefined || value === null) delete data[key];
-		else data[key] = value;
-		const text = JSON.stringify(data);
-		if (text.length > MAX_DATA_BYTES)
-			throw new Error("The extension keeps too much: at most 5 MB.");
-		this.#data.set(id, data);
-		await mkdir(join(this.#root, "data"), { recursive: true });
-		const file = this.#dataFile(id);
-		await writeFile(`${file}.tmp`, text);
-		await rename(`${file}.tmp`, file);
+	setData(id: string, key: string, value: unknown): Promise<void> {
+		return this.#serial(`data:${id}`, async () => {
+			if ((await this.#load())[id] === undefined) throw new Error("Not installed.");
+			const data = { ...(await this.data(id)) };
+			if (value === undefined || value === null) delete data[key];
+			else data[key] = value;
+			const text = JSON.stringify(data);
+			if (text.length > MAX_DATA_BYTES)
+				throw new Error("The extension keeps too much: at most 5 MB.");
+			this.#data.set(id, Promise.resolve(data));
+			await mkdir(join(this.#root, "data"), { recursive: true });
+			const file = this.#dataFile(id);
+			await writeFile(`${file}.tmp`, text);
+			await rename(`${file}.tmp`, file);
+		});
 	}
 
 	#dataFile(id: string): string {
@@ -333,9 +343,13 @@ export class ExtensionStore {
 		}
 	}
 
-	async #load(): Promise<Record<string, StoredEntry>> {
-		if (this.#state !== null) return this.#state;
-		this.#state = {};
+	#load(): Promise<Record<string, StoredEntry>> {
+		this.#state ??= this.#readState();
+		return this.#state;
+	}
+
+	async #readState(): Promise<Record<string, StoredEntry>> {
+		const state: Record<string, StoredEntry> = {};
 		try {
 			const raw = JSON.parse(await readFile(join(this.#root, "state.json"), "utf8")) as Record<
 				string,
@@ -344,7 +358,7 @@ export class ExtensionStore {
 			for (const [id, value] of Object.entries(raw.extensions ?? {})) {
 				const entry = value as Partial<StoredEntry>;
 				const granted = entry.granted;
-				this.#state[id] = {
+				state[id] = {
 					enabled: entry.enabled !== false,
 					source: entry.source === "registry" ? "registry" : "file",
 					registry: typeof entry.registry === "string" ? entry.registry : null,
@@ -370,32 +384,45 @@ export class ExtensionStore {
 		} catch {
 			// No extensions yet.
 		}
-		return this.#state;
+		return state;
 	}
 
 	async #save(): Promise<void> {
-		await this.#write("state.json", { extensions: this.#state ?? {} });
+		await this.#write("state.json", async () => ({ extensions: await this.#load() }));
 	}
 
-	async #loadSecrets(): Promise<Record<string, Record<string, string>>> {
-		if (this.#secrets !== null) return this.#secrets;
-		try {
-			this.#secrets = JSON.parse(await readFile(join(this.#root, "secrets.json"), "utf8"));
-		} catch {
-			this.#secrets = {};
-		}
-		return this.#secrets as Record<string, Record<string, string>>;
+	#loadSecrets(): Promise<Record<string, Record<string, string>>> {
+		this.#secrets ??= readFile(join(this.#root, "secrets.json"), "utf8").then(
+			(text) => JSON.parse(text) as Record<string, Record<string, string>>,
+			() => ({}),
+		);
+		return this.#secrets;
 	}
 
 	async #saveSecrets(): Promise<void> {
-		await this.#write("secrets.json", this.#secrets ?? {});
+		await this.#write("secrets.json", () => this.#loadSecrets());
 	}
 
-	async #write(name: string, value: unknown): Promise<void> {
-		await mkdir(this.#root, { recursive: true });
-		const file = join(this.#root, name);
-		const temp = `${file}.tmp`;
-		await writeFile(temp, JSON.stringify(value, null, 1));
-		await rename(temp, file);
+	#write(name: string, snapshot: () => Promise<unknown>): Promise<void> {
+		return this.#serial(`file:${name}`, async () => {
+			await mkdir(this.#root, { recursive: true });
+			const file = join(this.#root, name);
+			const temp = `${file}.tmp`;
+			await writeFile(temp, JSON.stringify(await snapshot(), null, 1));
+			await rename(temp, file);
+		});
+	}
+
+	#serial<T>(key: string, task: () => Promise<T>): Promise<T> {
+		const run = (this.#queues.get(key) ?? Promise.resolve()).then(task);
+		const tail = run.then(
+			() => undefined,
+			() => undefined,
+		);
+		this.#queues.set(key, tail);
+		void tail.then(() => {
+			if (this.#queues.get(key) === tail) this.#queues.delete(key);
+		});
+		return run;
 	}
 }
