@@ -11,6 +11,7 @@ import type { Registry, RegistryEntry } from "./extension-registry.js";
 import type { ExtensionManifest, ExtensionPermissions, SettingValue } from "./extensions.js";
 import type { Lang } from "./i18n.js";
 import type { JiraAccount, JiraComment, JiraIssue, JiraSearchResults } from "./jira.js";
+import { DEFAULT_BUG_WATCH_FIELDS } from "./jira-bug-watch.js";
 import type {
 	DevelopmentItem,
 	DevelopmentKind,
@@ -216,6 +217,11 @@ export interface Settings extends Typography {
 	readonly assistantHeight: number;
 	/** The Jira project the Jira pane and the assistant start from; empty for every project. */
 	readonly jiraProject: string;
+	readonly jiraBugAlerts: boolean;
+	/** The people fields (comma separated) whose issues' linked bugs are announced. */
+	readonly jiraBugWatchFields: string;
+	/** Bugs linked to the issues the user watches are announced too. */
+	readonly jiraBugWatchWatched: boolean;
 	/** What the assistant is told about the work at hand: the team, the product, how its documents are written. */
 	readonly assistantContext: string;
 	/** The assistant's MCP servers turned off here, by name; the others are used as each mode chooses. */
@@ -351,6 +357,9 @@ export const DEFAULT_SETTINGS: Settings = {
 	assistantPlace: "right",
 	assistantHeight: 320,
 	jiraProject: "",
+	jiraBugAlerts: true,
+	jiraBugWatchFields: DEFAULT_BUG_WATCH_FIELDS,
+	jiraBugWatchWatched: true,
 	assistantContext: "",
 	assistantMcpOff: [],
 	profilesSideBySide: true,
@@ -1117,6 +1126,12 @@ export interface KalemBridge {
 	/** Checks the login against the site and remembers it; the token never comes back. */
 	jiraConnect(login: ConfluenceLogin): Promise<JiraAccount>;
 	jiraDisconnect(): Promise<void>;
+	/** The announced bugs not opened yet. */
+	jiraBugAlerts(): Promise<string[]>;
+	jiraBugSeen(keys: readonly string[] | "all"): void;
+	onJiraBugAlerts(handler: (keys: string[]) => void): () => void;
+	/** A bug notification was clicked: its issue, or `null` for several. */
+	onJiraBugOpen(handler: (key: string | null) => void): () => void;
 	/** Jira's address as Confluence knows it (its Jira macro's servers), to fill in the login. */
 	jiraSuggestedSite(): Promise<string | null>;
 	jiraIssue(key: string): Promise<JiraIssue>;
@@ -1482,6 +1497,9 @@ export const CHANNEL = {
 	jiraAccount: "kalem:jira-account",
 	jiraConnect: "kalem:jira-connect",
 	jiraDisconnect: "kalem:jira-disconnect",
+	jiraBugAlerts: "kalem:jira-bug-alerts",
+	jiraBugSeen: "kalem:jira-bug-seen",
+	jiraBugOpen: "kalem:jira-bug-open",
 	jiraSuggestedSite: "kalem:jira-suggested-site",
 	jiraIssue: "kalem:jira-issue",
 	jiraSearch: "kalem:jira-search",

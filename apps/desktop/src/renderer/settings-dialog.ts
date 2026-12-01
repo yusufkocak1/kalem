@@ -457,6 +457,16 @@ export function createSettingsDialog(options: SettingsDialogOptions): SettingsDi
 				});
 				return settingRow(def, words, field(id, label, control));
 			}
+			case "string": {
+				const control = el("input", {
+					attrs: { id, type: "text", spellcheck: "false", "data-setting": def.key },
+				});
+				control.addEventListener("change", () => change(control.value.trim()));
+				refreshers.push(() => {
+					control.value = String(options.settings()[def.key]);
+				});
+				return settingRow(def, words, field(id, label, control));
+			}
 			default:
 				return null;
 		}

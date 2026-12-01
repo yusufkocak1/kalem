@@ -143,6 +143,11 @@ describe("resetPatch", () => {
 		expect(panels.panePlaces).toEqual(DEFAULT_SETTINGS.panePlaces);
 		expect(panels).not.toHaveProperty("sidePane");
 		expect(resetPatch("assistant")).not.toHaveProperty("claudePath");
-		expect(resetPatch("connections")).toEqual({ proxyMode: DEFAULT_SETTINGS.proxyMode });
+		expect(resetPatch("connections")).toEqual({
+			jiraBugAlerts: DEFAULT_SETTINGS.jiraBugAlerts,
+			jiraBugWatchFields: DEFAULT_SETTINGS.jiraBugWatchFields,
+			jiraBugWatchWatched: DEFAULT_SETTINGS.jiraBugWatchWatched,
+			proxyMode: DEFAULT_SETTINGS.proxyMode,
+		});
 	});
 });

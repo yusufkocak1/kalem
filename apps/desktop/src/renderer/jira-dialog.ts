@@ -1318,6 +1318,7 @@ export function createJiraDialog(options: JiraDialogOptions): JiraDialog {
 			if (id !== shownId) return;
 			renderIssue(issue);
 			body.scrollTop = 0;
+			bridge.jiraBugSeen([view.key]);
 		} catch (error) {
 			if (id !== shownId) return;
 			const text = errorText(error);
