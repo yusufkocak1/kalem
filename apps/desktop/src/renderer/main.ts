@@ -369,6 +369,11 @@ const localNotes = createLocalNotes({
 		return tabs.get(session.id)?.desk ?? null;
 	},
 });
+let bugAlerts: string[] = [];
+function showBugAlerts(): void {
+	if (bugAlerts.length === 0) return;
+	void jiraDialog.showSearch(`key in (${bugAlerts.join(", ")}) ORDER BY created DESC`);
+}
 const jiraDialog = createJiraDialog({
 	t,
 	lang: startup.language,
@@ -742,7 +747,17 @@ const docks = createDocks({
 		fitSidePanes();
 		return true;
 	},
-	badge: (pane) => (pane === "notes" ? localNotes.count() : null),
+	badge: (pane) =>
+		pane === "notes"
+			? localNotes.count()
+			: pane === "jira" && settings.jiraBugAlerts
+				? bugAlerts.length
+				: null,
+	badgeClick: (pane) => {
+		if (pane !== "jira" || bugAlerts.length === 0) return false;
+		showBugAlerts();
+		return true;
+	},
 	// The assistant takes a side as a pane does: its button there, and one panel open on that side.
 	side: {
 		button: assistantToggle,
@@ -751,6 +766,19 @@ const docks = createDocks({
 	},
 });
 refreshBadges = () => docks.refreshBadges();
+function setBugAlerts(keys: readonly string[]): void {
+	bugAlerts = [...keys];
+	docks.refreshBadges();
+}
+void bridge
+	.jiraBugAlerts()
+	.then(setBugAlerts)
+	.catch(() => {});
+bridge.onJiraBugAlerts(setBugAlerts);
+bridge.onJiraBugOpen((key) => {
+	if (key === null) showBugAlerts();
+	else void jiraDialog.showIssue(key);
+});
 extensionPanes = createExtensionPanes({
 	bridge,
 	language: startup.language,

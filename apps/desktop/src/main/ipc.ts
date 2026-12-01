@@ -54,6 +54,7 @@ import { markdownToDocx } from "./docx.js";
 import type { DraftStore } from "./drafts.js";
 import { copyAttachment, MAX_IMAGE_SIZE, writeDocument, writeImage } from "./files.js";
 import type { VersionStore } from "./history.js";
+import { startJiraBugWatch } from "./jira-bug-watch.js";
 import { connectJira, jiraConnection, registerJiraIpc } from "./jira-ipc.js";
 import { LocalNotesStore } from "./local-notes-store.js";
 import { KeptServers } from "./mcp-kept.js";
@@ -928,6 +929,20 @@ export function registerIpc(ctx: IpcContext): AssistantService {
 		jira: ctx.jira,
 		confluence: ctx.confluence,
 		strings: ctx.strings,
+	});
+
+	const bugWatch = startJiraBugWatch({
+		jira: jiraNow,
+		settings: () => ctx.store.settings,
+		strings: ctx.strings,
+		windows,
+		file: join(app.getPath("userData"), "jira-bug-watch.json"),
+	});
+	ipcMain.handle(CHANNEL.jiraBugAlerts, () => bugWatch.unseen());
+	on(CHANNEL.jiraBugSeen, (_win, keys) => {
+		if (keys === "all") void bugWatch.seen("all");
+		else if (Array.isArray(keys))
+			void bugWatch.seen(keys.filter((key): key is string => typeof key === "string"));
 	});
 
 	registerConfluenceIpc({

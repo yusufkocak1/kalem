@@ -349,6 +349,47 @@ export class JiraClient {
 		};
 	}
 
+	async searchRaw(jql: string, fields: readonly string[], limit = 100): Promise<unknown[]> {
+		const found: unknown[] = [];
+		let next: string | null = null;
+		while (found.length < limit) {
+			const params = new URLSearchParams({
+				jql,
+				maxResults: String(Math.min(50, limit - found.length)),
+				fields: fields.join(","),
+			});
+			let issues: unknown[];
+			if (this.cloud) {
+				if (next !== null) params.set("nextPageToken", next);
+				const body = await this.#json(`/rest/api/2/search/jql?${params.toString()}`, true);
+				issues = asArray(body.issues);
+				const token = asString(body.nextPageToken);
+				next = token === "" || body.isLast === true ? null : token;
+			} else {
+				params.set("startAt", String(found.length));
+				const body = await this.#json(`/rest/api/2/search?${params.toString()}`, true);
+				issues = asArray(body.issues);
+				const total = typeof body.total === "number" ? body.total : 0;
+				next = found.length + issues.length < total ? "more" : null;
+			}
+			found.push(...issues);
+			if (next === null || issues.length === 0) break;
+		}
+		return found;
+	}
+
+	async allIssueTypes(): Promise<unknown> {
+		return keep(`${this.#keptKey}\nissue-types`, 12 * 60 * MINUTE, () =>
+			this.#get("/rest/api/2/issuetype", true),
+		);
+	}
+
+	async fieldList(): Promise<unknown> {
+		return keep(`${this.#keptKey}\nfields`, 12 * 60 * MINUTE, () =>
+			this.#get("/rest/api/2/field", true),
+		);
+	}
+
 	/** Who is signed in: the key Tempo names a worker by, and the name. */
 	async #me(): Promise<{ key: string; name: string }> {
 		return keep(`${this.#keptKey}\nme`, 12 * 60 * MINUTE, async () => {

@@ -47,6 +47,8 @@ export interface DocksOptions {
 	reveal?(pane: ToolPane): boolean;
 	/** A count on a pane's button (the notes in the document); `null` for none. */
 	badge?(pane: ToolPane): number | null;
+	/** A click on a pane's count; true when it was handled, so the pane is not toggled. */
+	badgeClick?(pane: ToolPane): boolean;
 	/**
 	 * A panel that is not a dock's pane but takes a side as one does (the
 	 * assistant's): its button is on that side's edge, after the panes', and
@@ -341,6 +343,12 @@ export function createDocks(options: DocksOptions): Docks {
 		}
 		if (badge === null) {
 			badge = el("span", { class: "stripe-badge", attrs: { "aria-hidden": "true" } });
+			badge.addEventListener("click", (event) => {
+				if (options.badgeClick?.(pane.id) === true) {
+					event.stopPropagation();
+					event.preventDefault();
+				}
+			});
 			button.append(badge);
 		}
 		badge.textContent = count > 99 ? "99+" : String(count);
