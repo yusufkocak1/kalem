@@ -39,6 +39,7 @@ import type { AssistantService } from "./assistant-ipc.js";
 import { registerAssistantIpc } from "./assistant-ipc.js";
 import { AssistantToolServer } from "./assistant-mcp.js";
 import type { AssistantStore } from "./assistant-store.js";
+import type { ExtensionSettingsAccess } from "./assistant-tools.js";
 import type { ConfluenceClient } from "./confluence-client.js";
 import { confluenceClient, connectConfluence, registerConfluenceIpc } from "./confluence-ipc.js";
 import type { ConfluenceStore } from "./confluence-store.js";
@@ -89,6 +90,8 @@ export interface IpcContext {
 	readonly jira: ConfluenceStore;
 	readonly assistant: AssistantStore;
 	readonly chats: ChatStore;
+	/** The installed extensions' settings, for the assistant. */
+	readonly extensionSettings?: ExtensionSettingsAccess;
 	strings(): Strings;
 	language(): Lang;
 	changeSettings(patch: Partial<Settings>): void;
@@ -995,6 +998,7 @@ export function registerIpc(ctx: IpcContext): AssistantService {
 		senderOf,
 		confluence: confluenceNow,
 		jira: jiraNow,
+		...(ctx.extensionSettings === undefined ? {} : { extensions: ctx.extensionSettings }),
 		connections: {
 			async account(service) {
 				if (service === "confluence") {

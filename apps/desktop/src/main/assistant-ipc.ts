@@ -83,7 +83,13 @@ import type { AssistantToolServer, McpRun } from "./assistant-mcp.js";
 import { MCP_SERVER, mcpToolName } from "./assistant-mcp.js";
 import { PermissionGate } from "./assistant-permissions.js";
 import { Steering } from "./assistant-steering.js";
-import type { Connections, DocumentSnapshot, ToolContext, ToolResult } from "./assistant-tools.js";
+import type {
+	Connections,
+	DocumentSnapshot,
+	ExtensionSettingsAccess,
+	ToolContext,
+	ToolResult,
+} from "./assistant-tools.js";
 import {
 	allTools,
 	approver,
@@ -100,6 +106,7 @@ import { networkLog } from "./network-log.js";
 import { ReviewRun, ReviewRuns } from "./review-run.js";
 import { StepRun } from "./step-run.js";
 import "./assistant-app-tools.js";
+import "./assistant-extension-tools.js";
 import "./assistant-form-tools.js";
 import "./assistant-wait-tools.js";
 import "./assistant-analysis-tools.js";
@@ -148,6 +155,8 @@ export interface AssistantIpcContext {
 	jira(): Promise<JiraClient | null>;
 	/** Signing in to Jira and Confluence from the assistant's forms. */
 	readonly connections: Connections;
+	/** The installed extensions' settings. */
+	readonly extensions?: ExtensionSettingsAccess;
 	/** Kalem's tools for a CLI, as an MCP server. */
 	readonly tools: AssistantToolServer;
 	/** The assistant's MCP servers kept running between questions. */
@@ -855,6 +864,7 @@ export function registerAssistantIpc(ctx: AssistantIpcContext): AssistantService
 			confluenceClient,
 			jiraClient,
 			connections: ctx.connections,
+			extensions: ctx.extensions ?? null,
 			workspace,
 			templates: ctx.templates,
 			template: pickedTemplate?.info.id ?? null,

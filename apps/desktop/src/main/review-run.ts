@@ -26,6 +26,7 @@ const NOT_FOR_REVIEWERS: ReadonlySet<string> = new Set([
 	"app_state",
 	"settings_get",
 	"settings_find",
+	"extension_settings_find",
 	"kalem_tools",
 ]);
 
