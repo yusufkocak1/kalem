@@ -100,6 +100,8 @@ const ACTION_ICONS: Readonly<Record<string, IconName>> = {
 	"notes-toggle": "note",
 	"quick-open": "find",
 	"search-folder": "find",
+	"find-in-files": "find",
+	"search-everywhere": "find",
 	"version-history": "clock",
 	"jira-open": "target",
 	"move-tab": "fullWidth",

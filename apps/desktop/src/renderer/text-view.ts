@@ -35,6 +35,8 @@ export interface TextView {
 	focus(): void;
 	/** Opens the find bar, with `query` when given. */
 	openFind(query?: string): void;
+	/** Selects `length` characters at `line` (from 1) and `column`, scrolled into the middle. */
+	reveal(line: number, column: number, length: number): void;
 	/** Formats the text as JSON, XML, HTML or YAML, as one undoable edit. */
 	beautify(): void;
 	/** Puts `text` at the caret (in place of the selection), as one undoable edit. */
@@ -264,17 +266,37 @@ export function createTextView(options: TextViewOptions): TextView {
 		return found;
 	}
 
-	function select(index: number): void {
-		const start = matches[index];
-		if (start === undefined) return;
-		current = index;
-		area.setSelectionRange(start, start + findInput.value.length);
+	function scrollToOffset(start: number): void {
 		// The text box does not scroll to a selection it has no focus for.
 		const lineHeight = Number.parseFloat(getComputedStyle(area).lineHeight) || 18;
 		area.scrollTop = Math.max(
 			0,
 			(countLines(area.value, start) - 1) * lineHeight - area.clientHeight / 2,
 		);
+	}
+
+	function reveal(line: number, column: number, length: number): void {
+		const lines = area.value.split("\n");
+		let start = 0;
+		for (let i = 0; i < Math.min(line - 1, lines.length - 1); i++)
+			start += (lines[i] as string).length + 1;
+		const own = lines[Math.min(line - 1, lines.length - 1)] ?? "";
+		start += Math.min(column, own.length);
+		area.focus({ preventScroll: true });
+		area.setSelectionRange(
+			start,
+			Math.min(start + length, start + own.length - Math.min(column, own.length)),
+		);
+		scrollToOffset(start);
+		reportCaret();
+	}
+
+	function select(index: number): void {
+		const start = matches[index];
+		if (start === undefined) return;
+		current = index;
+		area.setSelectionRange(start, start + findInput.value.length);
+		scrollToOffset(start);
 		findCount.textContent = format(t.textMatches, index + 1, matches.length);
 		reportCaret();
 	}
@@ -350,6 +372,7 @@ export function createTextView(options: TextViewOptions): TextView {
 		value: () => area.value,
 		focus: () => area.focus({ preventScroll: true }),
 		openFind,
+		reveal,
 		beautify: runBeautify,
 		insert: replaceSelection,
 		replaceAll(text) {

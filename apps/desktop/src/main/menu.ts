@@ -399,6 +399,12 @@ function menuTemplate(ctx: MenuContext): MenuItemConstructorOptions[] {
 					accelerator: "CmdOrCtrl+Shift+E",
 					click: send(ctx, "search-folder"),
 				},
+				{
+					label: t.findInFiles,
+					accelerator: "CmdOrCtrl+Shift+F",
+					click: send(ctx, "find-in-files"),
+				},
+				{ label: t.searchEverywhere, click: send(ctx, "search-everywhere") },
 			],
 		},
 		{
@@ -510,7 +516,7 @@ function menuTemplate(ctx: MenuContext): MenuItemConstructorOptions[] {
 					checked: settings.notesAligned,
 					click: () => ctx.changeSettings({ notesAligned: !settings.notesAligned }),
 				},
-				{ label: t.focusMode, accelerator: "CmdOrCtrl+Shift+F", click: send(ctx, "focus") },
+				{ label: t.focusMode, accelerator: "CmdOrCtrl+Shift+Alt+F", click: send(ctx, "focus") },
 				{
 					label: t.typewriterScroll,
 					type: "checkbox",

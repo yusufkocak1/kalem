@@ -569,7 +569,7 @@ export function createAppRibbon(
 						),
 						{
 							...toggle("focus", t.focusMode, "focus", () => ctx.focusMode(), ctx.commands.focus),
-							shortcut: `${MOD}+Shift+F`,
+							shortcut: `${MOD}+Shift+Alt+F`,
 						},
 						{
 							id: "typography-view",

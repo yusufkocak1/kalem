@@ -140,11 +140,13 @@ import {
 	looksLikeToolText,
 	WORKSPACE_INSTRUCTIONS,
 	Workspace,
-	WorkspaceIndexes,
+	type WorkspaceIndexes,
 } from "./workspace-tools.js";
 
 export interface AssistantIpcContext {
 	readonly store: SettingsStore;
+	/** The open folders' file lists and texts, shared with Find in Files. */
+	readonly indexes: WorkspaceIndexes;
 	readonly assistant: AssistantStore;
 	readonly chats: ChatStore;
 	strings(): Strings;
@@ -341,8 +343,7 @@ export function registerAssistantIpc(ctx: AssistantIpcContext): AssistantService
 	const histories = new Map<string, ChatMessage[]>();
 	/** The sources each CLI conversation was last sent, so unchanged ones are not sent again. */
 	const sentFiles = new Map<string, string>();
-	/** The workspace folders' file lists, shared by the chats. */
-	const indexes = new WorkspaceIndexes();
+	const { indexes } = ctx;
 	/** The models Claude Code's aliases answered with, and the GitHub account's Copilot models. */
 	/** What the CLIs say the account has: its models, Claude Code's commands. */
 	const cliCatalog = new CliCatalog();

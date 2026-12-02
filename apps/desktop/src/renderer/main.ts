@@ -118,7 +118,10 @@ import "@kalem-editor/themes/plugin-word-count.css";
 import "@kalem-editor/themes/plugin-source.css";
 import "./style.css";
 import "./assistant.css";
+import { listenForDoubleShift } from "./double-shift.js";
+import { createFindInFiles } from "./find-in-files.js";
 import { createProfiles } from "./profiles.js";
+import { createSearchEverywhere } from "./search-everywhere.js";
 
 declare global {
 	interface Window {
@@ -469,6 +472,95 @@ const commandPalette = createCommandPalette({
 		if (!settings.assistant) updateSettings({ assistant: true });
 		assistant.ask(question);
 	},
+});
+
+/** The selected text, in a text file's box or the document; empty when nothing is. */
+function selectedText(): string {
+	const active = document.activeElement;
+	if (active instanceof HTMLTextAreaElement && canvas.contains(active)) {
+		return active.value.slice(active.selectionStart, active.selectionEnd);
+	}
+	const selection = document.getSelection();
+	const anchor = selection?.anchorNode ?? null;
+	return selection === null || anchor === null || !canvas.contains(anchor)
+		? ""
+		: selection.toString();
+}
+
+/** Opens a file of the folders at a line: a text file selects the match, a document finds it. */
+async function openAtMatch(
+	path: string,
+	line: number,
+	column: number,
+	length: number,
+	text: string,
+): Promise<void> {
+	await bridge.openPath(path);
+	whenShown(path, () => {
+		if (session.isText) session.textView?.reveal(line, column, length);
+		else findInDocument(text);
+	});
+}
+
+/** Runs `action` once `path` is the active document: it arrives through `onDocument`, a little later. */
+function whenShown(path: string, action: () => void, frames = 120): void {
+	requestAnimationFrame(() => {
+		if (session.path === path) requestAnimationFrame(action);
+		else if (frames > 0) whenShown(path, action, frames - 1);
+	});
+}
+
+const findInFiles = createFindInFiles({
+	t,
+	lang: startup.language,
+	find: (query) => bridge.findInFiles(query),
+	preview: (path, line) => bridge.previewFile(path, line),
+	open: (match) =>
+		void openAtMatch(
+			match.path,
+			match.line,
+			match.column,
+			match.length,
+			match.text.slice(match.column - match.offset, match.column - match.offset + match.length),
+		),
+	hasFolder: async () => (await bridge.getWorkspace()).roots.length > 0,
+});
+
+const searchEverywhere = createSearchEverywhere({
+	t,
+	lang: startup.language,
+	files: () => bridge.workspaceFiles(),
+	headings: () => bridge.workspaceHeadings(),
+	documentHeadings: () =>
+		session.headings().map((heading) => ({ text: heading.text, level: heading.level })),
+	documentPath: () => session.path,
+	commands: () => bridge.paletteCommands(),
+	findText: (query) => bridge.findInFiles(query),
+	openFile: (path) => void bridge.openPath(path),
+	openHeading: (heading) =>
+		void (async () => {
+			await bridge.openPath(heading.path);
+			whenShown(heading.path, () => {
+				const index = session.headings().findIndex((each) => each.text.trim() === heading.text);
+				if (index !== -1) session.goToHeading(index);
+				else if (session.isText) session.textView?.reveal(heading.line, 0, 0);
+			});
+		})(),
+	goToHeading: (index) => session.goToHeading(index),
+	run: (id) => bridge.runPaletteCommand(id),
+	openMatch: (match) =>
+		void openAtMatch(
+			match.path,
+			match.line,
+			match.column,
+			match.length,
+			match.text.slice(match.column - match.offset, match.column - match.offset + match.length),
+		),
+});
+
+listenForDoubleShift(() => {
+	if (searchEverywhere.isOpen) searchEverywhere.doubleShift();
+	else void searchEverywhere.show();
 });
 
 /** Where the caret last was in each tab's document, and the text last selected in it. */
@@ -1594,14 +1686,18 @@ async function openFromFolder(path: string, query?: string): Promise<void> {
 			session.textView?.openFind(query);
 			return;
 		}
-		session.find?.open("find");
-		// Opening the panel focuses its search field.
-		const input = document.activeElement;
-		if (!(input instanceof HTMLInputElement) || !input.classList.contains("kalem-find-input"))
-			return;
-		input.value = query;
-		input.dispatchEvent(new Event("input", { bubbles: true }));
+		findInDocument(query);
 	});
+}
+
+/** Opens the document's find panel with `query` in it. */
+function findInDocument(query: string): void {
+	session.find?.open("find");
+	// Opening the panel focuses its search field.
+	const input = document.activeElement;
+	if (!(input instanceof HTMLInputElement) || !input.classList.contains("kalem-find-input")) return;
+	input.value = query;
+	input.dispatchEvent(new Event("input", { bubbles: true }));
 }
 
 function renderState(): void {
@@ -2456,6 +2552,8 @@ const commands: Record<Command, () => void> = {
 	"format-code": () => (session.isText ? session.textView?.beautify() : tools.formatCode()),
 	"format-all-code": () => (session.isText ? session.textView?.beautify() : tools.formatAllCode()),
 	"quick-open": () => void quickOpen.show(),
+	"find-in-files": () => void findInFiles.show(selectedText()),
+	"search-everywhere": () => void searchEverywhere.show(),
 	"command-palette": () => void commandPalette.show(),
 	"confluence-open": () => void confluenceDialog.show(),
 	"publish-confluence": () => {
