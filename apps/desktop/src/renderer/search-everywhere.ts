@@ -135,7 +135,7 @@ export function createSearchEverywhere(options: SearchEverywhereOptions): Search
 	const empty = el("p", { class: "palette-empty" });
 	const status = el("span", { class: "se-status" });
 	const dialog = el("dialog", {
-		class: "command-palette search-everywhere",
+		class: "search-everywhere",
 		attrs: { "aria-label": t.everywhereLabel },
 		children: [
 			el("div", { class: "se-tabs", attrs: { role: "tablist" }, children: tabButtons }),

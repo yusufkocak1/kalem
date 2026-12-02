@@ -10509,7 +10509,8 @@ dialog[open]::backdrop {
 
 /* --- Command palette (F1): the menu's commands by name --------------------------- */
 
-.command-palette {
+.command-palette,
+.search-everywhere {
 	width: min(640px, calc(100vw - 32px));
 	margin: 10vh auto auto;
 	padding: 6px;
@@ -10520,7 +10521,8 @@ dialog[open]::backdrop {
 	box-shadow: var(--app-shadow);
 }
 
-.command-palette::backdrop {
+.command-palette::backdrop,
+.search-everywhere::backdrop {
 	background: rgb(0 0 0 / 18%);
 }
 
