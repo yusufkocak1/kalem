@@ -6,6 +6,7 @@ export const EXTENSION_CHANNEL = {
 	result: "kalem-ext:result",
 	event: "kalem-ext:event",
 	workspace: "kalem-ext:workspace",
+	settings: "kalem-ext:settings",
 } as const;
 
 /** The work profile in force, as an extension sees it. */

@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
 	asksForMore,
+	coerceSetting,
 	compareVersions,
 	hostOfSetting,
 	isAllowedUrl,
@@ -49,6 +50,35 @@ describe("parseManifest", () => {
 			default: 50,
 		});
 		expect(result.manifest.publisher).toBe("acme");
+	});
+
+	it("limits a text setting to its choices", () => {
+		const result = parseManifest({
+			...base,
+			contributes: {
+				settings: [
+					{
+						key: "mode",
+						values: ["auto", { value: "pty", title: "Real terminal" }, "auto", 3],
+						default: "nope",
+					},
+					{ key: "size", type: "number", values: ["1"], default: 2 },
+				],
+			},
+		});
+		if (!result.ok) throw new Error(result.error);
+		const [mode, size] = result.manifest.settings;
+		expect(mode).toMatchObject({
+			default: "auto",
+			values: [
+				{ value: "auto", title: "auto" },
+				{ value: "pty", title: "Real terminal" },
+			],
+		});
+		expect(size).not.toHaveProperty("values");
+		if (mode === undefined) return;
+		expect(coerceSetting(mode, "pty")).toBe("pty");
+		expect(coerceSetting(mode, "ssh")).toBe("auto");
 	});
 
 	it("refuses bad ids, versions and paths", () => {

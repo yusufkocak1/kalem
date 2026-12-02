@@ -17,6 +17,17 @@ const processListeners = new Map<string, (event: unknown) => void>();
 const earlyEvents = new Map<string, { type: string }[]>();
 const knownProcesses = new Set<string>();
 const workspaceListeners = new Set<(workspace: unknown) => void>();
+const settingsListeners = new Set<() => void>();
+
+ipcRenderer.on(EXTENSION_CHANNEL.settings, () => {
+	for (const listener of settingsListeners) {
+		try {
+			listener();
+		} catch (error) {
+			void invoke("log", [`Settings listener: ${describe(error)}`]);
+		}
+	}
+});
 
 ipcRenderer.on(EXTENSION_CHANNEL.workspace, (_event, workspace: unknown) => {
 	for (const listener of workspaceListeners) {
@@ -132,6 +143,11 @@ const api = {
 	settings: {
 		get: (key: string) => invoke("settings.get", key),
 		all: () => invoke("settings.all"),
+		onDidChange: (listener: () => void) => {
+			if (typeof listener !== "function") throw new Error("onDidChange needs a function.");
+			settingsListeners.add(listener);
+			return () => settingsListeners.delete(listener);
+		},
 	},
 	secrets: {
 		get: (key: string) => invoke("secrets.get", key),

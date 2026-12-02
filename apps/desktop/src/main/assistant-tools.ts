@@ -11,6 +11,7 @@ import type { Settings } from "../shared/bridge.js";
 import { CHANNEL } from "../shared/bridge.js";
 import type { ClaudeEvent, PromptImage } from "../shared/claude.js";
 import { clipStepOutput } from "../shared/claude.js";
+import type { ExtensionSetting, SettingValue } from "../shared/extensions.js";
 import type { Finding } from "../shared/findings.js";
 import type { Lang, Strings } from "../shared/i18n.js";
 import { format } from "../shared/i18n.js";
@@ -82,6 +83,21 @@ export interface Connections {
 	disconnect(service: ConnectionService): Promise<void>;
 }
 
+/** An installed extension's settings, as the assistant reads and changes them. */
+export interface ExtensionSettingsInfo {
+	readonly id: string;
+	readonly name: string;
+	readonly enabled: boolean;
+	readonly settings: readonly ExtensionSetting[];
+	readonly values: Readonly<Record<string, SettingValue>>;
+}
+
+/** The installed extensions' settings; a change reaches the extension's panes at once. */
+export interface ExtensionSettingsAccess {
+	list(): Promise<readonly ExtensionSettingsInfo[]>;
+	set(id: string, key: string, value: SettingValue): Promise<void>;
+}
+
 /** Everything a tool may use while one answer is given. */
 export interface ToolContext {
 	readonly chatId: string;
@@ -100,6 +116,8 @@ export interface ToolContext {
 	readonly jiraClient: JiraClient | null;
 	/** Signing in to Jira and Confluence; `null` where it cannot be done (tests). */
 	readonly connections: Connections | null;
+	/** The extensions' settings; absent where there are none (tests). */
+	readonly extensions?: ExtensionSettingsAccess | null;
 	readonly workspace: Workspace | null;
 	/** The document templates; `null` where there are none to read (tests). */
 	readonly templates: TemplateStore | null;

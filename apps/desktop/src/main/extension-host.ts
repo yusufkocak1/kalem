@@ -283,6 +283,13 @@ export class ExtensionHost {
 		return workspace;
 	}
 
+	/** Tells a running extension's host code that its settings or token changed. */
+	settingsChanged(id: string): void {
+		const running = this.#running.get(id);
+		if (running === undefined || running.contents.isDestroyed()) return;
+		running.contents.send(EXTENSION_CHANNEL.settings);
+	}
+
 	stopAll(): void {
 		for (const id of [...this.#running.keys()]) this.stop(id);
 	}

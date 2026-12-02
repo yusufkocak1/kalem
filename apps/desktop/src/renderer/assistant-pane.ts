@@ -2907,8 +2907,10 @@ export function createAssistantPane(host: AssistantHost): AssistantPane {
 			case "kalem_help":
 				return format(t.assistantStepHelp, detail);
 			case "settings_find":
+			case "extension_settings_find":
 				return format(t.assistantStepSettingsFind, detail);
 			case "settings_set":
+			case "extension_settings_set":
 			case "pane_move":
 			case "pane_show":
 				return detail === "" ? t.assistantStepSettings : format(t.assistantChanged, detail);

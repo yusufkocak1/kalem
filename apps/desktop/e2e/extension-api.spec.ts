@@ -29,7 +29,15 @@ test("an extension's pane reaches each part of window.kalem through its host", a
 			return tour.locator(`#out-${name}`);
 		};
 
-		await expect(await call("settings")).toHaveText("hello");
+		await expect(await call("settings")).toHaveText("hello told:0");
+		await page.evaluate(() =>
+			(
+				window as unknown as {
+					kalem: { extensionSetSetting(id: string, key: string, value: unknown): Promise<void> };
+				}
+			).kalem.extensionSetSetting("kalem.api-tour", "greeting", "merhaba"),
+		);
+		await expect(await call("settings")).toHaveText("merhaba told:1");
 		await expect(await call("storage")).toHaveText("1");
 		await expect(await call("storage")).toHaveText("2");
 		await expect(await call("fetch", url)).toHaveText("200 pong");

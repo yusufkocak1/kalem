@@ -738,6 +738,13 @@ function start(): void {
 		applySpellCheck();
 		applyPermissions();
 		installUserTasks();
+		const extensionSettingsChanged = (id: string): void => {
+			extensionHost.settingsChanged(id);
+			for (const win of windows.all()) {
+				if (!win.window.isDestroyed())
+					win.window.webContents.send(CHANNEL.extensionSettingsChanged, id);
+			}
+		};
 		assistantService = registerIpc({
 			// The app's first start on this computer: the first window offers to set it up.
 			firstRun: () => {
@@ -755,6 +762,23 @@ function start(): void {
 			assistant,
 			chats,
 			indexes,
+			extensionSettings: {
+				async list() {
+					return Promise.all(
+						(await extensionStore.list()).map(async (extension) => ({
+							id: extension.manifest.id,
+							name: extension.manifest.name,
+							enabled: extension.enabled,
+							settings: extension.manifest.settings,
+							values: await extensionStore.settingsOf(extension.manifest.id),
+						})),
+					);
+				},
+				async set(id, key, value) {
+					await extensionStore.setSetting(id, key, value);
+					extensionSettingsChanged(id);
+				},
+			},
 			strings: () => t,
 			language: () => language,
 			changeSettings,
@@ -815,12 +839,7 @@ function start(): void {
 			broadcast: broadcastExtensions,
 			registries: () =>
 				activeRegistries(store.settings.extensionRegistries, store.settings.kalemCatalog),
-			settingsChanged: (id) => {
-				for (const win of windows.all()) {
-					if (!win.window.isDestroyed())
-						win.window.webContents.send(CHANNEL.extensionSettingsChanged, id);
-				}
-			},
+			settingsChanged: extensionSettingsChanged,
 		});
 		electronSession.defaultSession.protocol.handle(EXTENSION_SCHEME, (request) =>
 			extensionHost.serveUi(request),
