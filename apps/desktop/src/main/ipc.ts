@@ -16,6 +16,7 @@ import type {
 } from "../shared/bridge.js";
 import { CHANNEL, TITLE_BAR_HEIGHT } from "../shared/bridge.js";
 import { toTextFormat } from "../shared/encoding.js";
+import type { FindQuery, FindResult } from "../shared/find.js";
 import type { Lang, Strings } from "../shared/i18n.js";
 import { format } from "../shared/i18n.js";
 import { imageInfo } from "../shared/image-size.js";
@@ -53,6 +54,7 @@ import type { DocxImage } from "./docx.js";
 import { markdownToDocx } from "./docx.js";
 import type { DraftStore } from "./drafts.js";
 import { copyAttachment, MAX_IMAGE_SIZE, writeDocument, writeImage } from "./files.js";
+import { filePreview, findInFiles, HeadingCache, workspaceFiles } from "./find-in-files.js";
 import type { VersionStore } from "./history.js";
 import { startJiraBugWatch } from "./jira-bug-watch.js";
 import { connectJira, jiraConnection, registerJiraIpc } from "./jira-ipc.js";
@@ -75,6 +77,7 @@ import type { AppWindow, WindowManager } from "./windows.js";
 import { errorMessage, pathKey } from "./windows.js";
 import { listWorkspace, searchWorkspace } from "./workspace.js";
 import { createEntry, isInside, renameEntry, WorkspaceFileError } from "./workspace-files.js";
+import type { WorkspaceIndexes } from "./workspace-tools.js";
 
 export interface IpcContext {
 	/** The app starts for the first time; asking it once answers for the first window only. */
@@ -89,6 +92,8 @@ export interface IpcContext {
 	readonly jira: ConfluenceStore;
 	readonly assistant: AssistantStore;
 	readonly chats: ChatStore;
+	/** The open folders' file lists and texts, shared by Find in Files and the assistant. */
+	readonly indexes: WorkspaceIndexes;
 	strings(): Strings;
 	language(): Lang;
 	changeSettings(patch: Partial<Settings>): void;
@@ -143,6 +148,17 @@ function toImageFile(raw: unknown): ImageFile {
 		throw new Error("Invalid image payload");
 	}
 	return { name: value.name, type: value.type, bytes: value.bytes };
+}
+
+function toFindQuery(raw: unknown): FindQuery {
+	const value = (typeof raw === "object" && raw !== null ? raw : {}) as Record<string, unknown>;
+	return {
+		text: typeof value.text === "string" ? value.text : "",
+		matchCase: value.matchCase === true,
+		wholeWords: value.wholeWords === true,
+		regex: value.regex === true,
+		mask: typeof value.mask === "string" ? value.mask : "",
+	};
 }
 
 /**
@@ -823,6 +839,34 @@ export function registerIpc(ctx: IpcContext): AssistantService {
 		return searchWorkspace(await listRoots(roots), query, ctx.language());
 	});
 
+	/** Each window's latest Find in Files: an older one still running stops. */
+	const findRuns = new WeakMap<AppWindow, number>();
+	let findRun = 0;
+	const headingCache = new HeadingCache();
+
+	ipcMain.handle(CHANNEL.findInFiles, async (event, raw: unknown): Promise<FindResult> => {
+		const win = senderOf(event);
+		const query = toFindQuery(raw);
+		const run = ++findRun;
+		findRuns.set(win, run);
+		const { roots } = workspaceRoots(win);
+		return findInFiles(roots, ctx.indexes, query, ctx.language(), () => findRuns.get(win) !== run);
+	});
+
+	ipcMain.handle(CHANNEL.previewFile, (event, path: unknown, line: unknown) => {
+		if (typeof path !== "string" || typeof line !== "number" || !Number.isInteger(line))
+			return null;
+		return filePreview(workspaceRoots(senderOf(event)).roots, ctx.indexes, path, line);
+	});
+
+	ipcMain.handle(CHANNEL.workspaceFiles, (event) =>
+		workspaceFiles(workspaceRoots(senderOf(event)).roots, ctx.indexes),
+	);
+
+	ipcMain.handle(CHANNEL.workspaceHeadings, (event) =>
+		headingCache.headings(workspaceRoots(senderOf(event)).roots, ctx.indexes),
+	);
+
 	// --- Version history ----------------------------------------------------
 
 	ipcMain.handle(CHANNEL.listVersions, (event, tabId: unknown) => {
@@ -989,6 +1033,7 @@ export function registerIpc(ctx: IpcContext): AssistantService {
 	const assistant = registerAssistantIpc({
 		templates,
 		store: ctx.store,
+		indexes: ctx.indexes,
 		assistant: ctx.assistant,
 		chats: ctx.chats,
 		strings: ctx.strings,

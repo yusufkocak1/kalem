@@ -59,6 +59,7 @@ import { Updater } from "./updater.js";
 import type { AppWindow } from "./windows.js";
 import { errorMessage, WindowManager } from "./windows.js";
 import { WorkspaceWatcher } from "./workspace-files.js";
+import { WorkspaceIndexes } from "./workspace-tools.js";
 
 // Lets end-to-end tests run against a throwaway profile. The single-instance
 // lock is tied to this folder, so tests do not collide with a running app.
@@ -431,7 +432,10 @@ function start(): void {
 				win.window.webContents.send(CHANNEL.extensionWorkspaceChanged, workspace);
 		}
 	};
+	/** The open folders' file lists and texts: Find in Files, Search Everywhere and the assistant. */
+	const indexes = new WorkspaceIndexes();
 	const workspaceChanged = (): void => {
+		indexes.outdated();
 		for (const win of windows.all()) win.window.webContents.send(CHANNEL.workspaceChange);
 		tellExtensions();
 	};
@@ -750,6 +754,7 @@ function start(): void {
 			jira,
 			assistant,
 			chats,
+			indexes,
 			strings: () => t,
 			language: () => language,
 			changeSettings,

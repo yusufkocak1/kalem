@@ -243,6 +243,27 @@ verir.
   tıklamak dosyayı açar; belgede bul panelini aynı sözcükle doldurur.
   Paketlerin (`.kmd`), Word belgelerinin ve metin olmayan dosyaların
   içinde arama yapılmaz.
+- **Dosyalarda Bul** (`Ctrl+Shift+F`, **Düzen → Dosyalarda Bul…**): IntelliJ'deki
+  gibi açılan bir pencere. Yazdıkça açık klasörlerin tüm metin dosyaları aranır;
+  `Aa` büyük/küçük harfe dikkat eder (`Alt+C`), `W` yalnızca tam sözcükleri
+  bulur (`Alt+W`), `.*` düzenli ifadeyle arar (`Alt+X`). **Dosya maskesi**
+  virgülle ayrılmış kalıplar alır, `!` ile başlayan dışarıda kalır
+  (`*.java, !*Test.java`). Seçili eşleşmenin çevresindeki kod alttaki
+  önizlemede satır numaralarıyla görünür; `Enter` dosyayı açar, metin ve kod
+  dosyalarında imleç tam o eşleşmeyi seçer. Belgede seçili bir metin varsa
+  arama onunla başlar; seçenekler ve son arama hatırlanır. Git deposunda
+  `.gitignore`'un dışarıda bıraktıkları aranmaz; ripgrep kuruluysa önce o
+  daraltır, dosya metinleri değişmedikçe bellekte tutulur. Dizin ve önbellek
+  asistanın klasör araçlarıyla ortaktır.
+- **Her Yerde Ara** (iki kez `Shift`, **Düzen → Her Yerde Ara…**): tek kutuda
+  **Tümü / Dosyalar / Başlıklar / Eylemler / Metin** sekmeleri; `Tab` sekme
+  değiştirir, açıkken yeniden iki kez `Shift` **Tümü**'ne döner. Dosya adları
+  bulanık eşleşir: harfler sırayla geçmeli, sözcük başları öne çıkar
+  (`fqc` → `FareQuotationCommand.java`, `qop` → `quick-open.ts`); `/` ya da
+  boşluk yazılınca yolun tamamında aranır. Başlıklar bu belgenin ve klasördeki
+  Markdown dosyalarının başlıklarıdır. Eylemler menü komutlarıdır. Metin,
+  Dosyalarda Bul'un ilk sonuçlarıdır. **Tümü**'nde her türün ilk birkaç
+  sonucu, **Daha fazla…** o sekmeye geçer.
 - **Hızlı Aç** (`Ctrl+Shift+P`): açık klasörlerdeki dosyaları adla bulup
   açar; yazılan her sözcük yolda geçmeli, adı sözcükle başlayanlar öne
   gelir.
@@ -1675,7 +1696,7 @@ verir.
   **kayıt durumu** (eskiden şeridin sağ üstündeydi; kaydedilmemişken
   tıklamak kaydeder), kodlama ve yakınlık; yakınlık değerine tıklamak
   %80–200 arası hazır değerleri açar.
-- **Odak modu** (`Ctrl+Shift+F`, **Görünüm → Odak Modu**): şerit, sekmeler,
+- **Odak modu** (`Ctrl+Shift+Alt+F`, **Görünüm → Odak Modu**): şerit, sekmeler,
   paneller ve durum çubuğu gizlenir. İmlecin olduğu paragraf tam renkte
   kalır, ötekiler soluklaşır (belgede imleç yokken, okurken, hiçbiri).
   **Daktilo kaydırma** (**Görünüm → Odak Modunda Daktilo Kaydırma**, başta

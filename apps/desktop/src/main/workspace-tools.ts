@@ -45,9 +45,9 @@ const INDEX_LIFETIME = 15_000;
 /** How long an older index is still answered with while the new one is made. */
 const STALE_LIFETIME = 10 * 60_000;
 /** Files asked about (stat, read) at the same time. */
-const PARALLEL_FILES = 64;
+export const PARALLEL_FILES = 64;
 /** Files larger than this are not searched; they can still be read in parts. */
-const MAX_SEARCH_BYTES = 1024 * 1024;
+export const MAX_SEARCH_BYTES = 1024 * 1024;
 const MAX_READ_BYTES = 8 * 1024 * 1024;
 const MAX_HITS = 80;
 const MAX_LISTED = 300;
@@ -231,7 +231,7 @@ export function ripgrepNeedle(query: string): string | null {
  * pattern that is not ASCII, or that ripgrep reads differently): the files
  * are then all read.
  */
-async function ripgrepFiles(
+export async function ripgrepFiles(
 	index: FolderIndex,
 	query: string,
 	regex: boolean,
@@ -345,6 +345,11 @@ export class WorkspaceIndexes {
 			}
 			return this.#renewing.get(root) ?? this.#make(root);
 		})();
+	}
+
+	/** Something changed in the open folders: each index is made again, the old one answering meanwhile. */
+	outdated(): void {
+		for (const root of this.#indexes.keys()) this.#renew(root);
 	}
 
 	/** Forgets the index of the folder `path` is in: a file was written there. */

@@ -9,6 +9,13 @@ import type { TextFormat } from "./encoding.js";
 import type { ExtensionWorkspace } from "./extension-api.js";
 import type { Registry, RegistryEntry } from "./extension-registry.js";
 import type { ExtensionManifest, ExtensionPermissions, SettingValue } from "./extensions.js";
+import type {
+	FilePreview,
+	FindQuery,
+	FindResult,
+	WorkspaceFile,
+	WorkspaceHeading,
+} from "./find.js";
 import type { Lang } from "./i18n.js";
 import type { JiraAccount, JiraComment, JiraIssue, JiraSearchResults } from "./jira.js";
 import { DEFAULT_BUG_WATCH_FIELDS } from "./jira-bug-watch.js";
@@ -922,6 +929,8 @@ export const COMMANDS = [
 	"confluence-open",
 	"quick-open",
 	"search-folder",
+	"find-in-files",
+	"search-everywhere",
 	"version-history",
 	"confluence-attachments",
 	"jira-open",
@@ -1252,6 +1261,14 @@ export interface KalemBridge {
 	/** Closes one of the open folders; all of them without a path. */
 	closeFolder(path?: string): void;
 	searchWorkspace(query: string): Promise<SearchResult>;
+	/** Find in Files over the open folders; a newer call stops the one before it. */
+	findInFiles(query: FindQuery): Promise<FindResult>;
+	/** Lines around `line` of a file in the open folders; `null` outside them. */
+	previewFile(path: string, line: number): Promise<FilePreview | null>;
+	/** The open folders' files from the shared index (Git's list where there is one). */
+	workspaceFiles(): Promise<readonly WorkspaceFile[]>;
+	/** The headings of the open folders' Markdown files. */
+	workspaceHeadings(): Promise<readonly WorkspaceHeading[]>;
 	/** Creates an empty file or a folder in `parent`, one of the shown folders or inside one; returns its path. */
 	createInWorkspace(parent: string, name: string, kind: "file" | "folder"): Promise<string>;
 	/** Renames a file or folder of the shown folders; returns its new path. */
@@ -1572,6 +1589,10 @@ export const CHANNEL = {
 	openFolder: "kalem:open-folder",
 	closeFolder: "kalem:close-folder",
 	searchWorkspace: "kalem:search-workspace",
+	findInFiles: "kalem:find-in-files",
+	previewFile: "kalem:preview-file",
+	workspaceFiles: "kalem:workspace-files",
+	workspaceHeadings: "kalem:workspace-headings",
 	createInWorkspace: "kalem:create-in-workspace",
 	renameInWorkspace: "kalem:rename-in-workspace",
 	trashInWorkspace: "kalem:trash-in-workspace",
