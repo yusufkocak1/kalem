@@ -61,6 +61,13 @@ ui.html         optional: the page of its panes
 - `"http": ["*"]`: any address the user types (an API client); shown as a warning when installing.
 - `permissions.httpFromSettings`: text settings whose address it may reach,
   for a server whose address only the user knows.
+- `settings`: `type` is `string`, `number` or `boolean`. A text setting
+  limited to some values lists them in `values` (`"auto"` or
+  `{ "value": "pty", "title": "Real terminal" }`): Settings shows a list,
+  and any other value reads as the `default`. The assistant finds and
+  changes every setting (`extension_settings_find`, `extension_settings_set`),
+  the user asked first; listen to `kalem.onSettingsChanged` in the pane so a
+  change shows at once.
 - `dock`: `left`, `right` or `bottom`, where the pane goes the first time;
   the user moves it as Kalem's own panes.
 - `editors`: pages of `ui.html` that open as tabs in the documents' place
@@ -71,6 +78,7 @@ ui.html         optional: the page of its panes
 | Call | Needs |
 |---|---|
 | `kalem.settings.get(key)`, `kalem.settings.all()` | `contributes.settings` |
+| `kalem.settings.onDidChange(listener)` → stop | — (its settings or token were changed, in Settings or by the assistant, even with no pane open) |
 | `kalem.secrets.get(key)` | `contributes.secrets` (typed in Settings, stored encrypted) |
 | `kalem.http.fetch(url, { method, headers, body, timeoutMs })` → `{ ok, status, statusText, headers, body }` | the host in `permissions.http` or in a `httpFromSettings` setting |
 | `kalem.commands.register(id, run)` | `contributes.commands` (the **Extensions** menu and the command palette) |

@@ -109,6 +109,34 @@ export function createExtensionsSection(options: ExtensionsSectionOptions): Exte
 		const rows: HTMLElement[] = [];
 		for (const setting of info.manifest.settings) {
 			const value = info.settings[setting.key];
+			const choices = setting.values ?? [];
+			if (choices.length > 0) {
+				const select = el("select", {
+					class: "ext-input",
+					children: choices.map((choice) =>
+						el("option", { text: choice.title, attrs: { value: choice.value } }),
+					),
+				});
+				select.value = String(value ?? "");
+				select.addEventListener("change", () => {
+					void bridge
+						.extensionSetSetting(id, setting.key, select.value)
+						.catch((error: unknown) => say(options.errorText(error), true));
+				});
+				rows.push(
+					el("label", {
+						class: "ext-field",
+						children: [
+							el("span", { class: "ext-field-label", text: setting.title }),
+							select,
+							...(setting.description === ""
+								? []
+								: [el("span", { class: "ext-field-hint", text: setting.description })]),
+						],
+					}),
+				);
+				continue;
+			}
 			const input = el("input", {
 				class: "ext-input",
 				attrs: {

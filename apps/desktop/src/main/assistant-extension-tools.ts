@@ -14,12 +14,21 @@ const text = (input: Record<string, unknown>, key: string): string =>
 
 const shown = (value: unknown): string => JSON.stringify(value) ?? "null";
 
+/** What a setting takes, as the model reads it. */
+function takes(setting: ExtensionSetting): string {
+	if (setting.values !== undefined && setting.values.length > 0)
+		return `one of: ${setting.values.map((choice) => (choice.title === choice.value ? shown(choice.value) : `${shown(choice.value)} (${choice.title})`)).join(", ")}`;
+	return setting.type === "number"
+		? "a number"
+		: setting.type === "boolean"
+			? "true or false"
+			: "text";
+}
+
 function settingLine(extension: ExtensionSettingsInfo, setting: ExtensionSetting): string {
 	const value = extension.values[setting.key] ?? setting.default;
-	const takes =
-		setting.type === "number" ? "a number" : setting.type === "boolean" ? "true or false" : "text";
 	const about = setting.description === "" ? "" : ` (${setting.description})`;
-	return `  - ${setting.key}: "${setting.title}"${about} = ${shown(value)}; default ${shown(setting.default)}; ${takes}`;
+	return `  - ${setting.key}: "${setting.title}"${about} = ${shown(value)}; default ${shown(setting.default)}; ${takes(setting)}`;
 }
 
 function extensionBlock(
@@ -59,6 +68,15 @@ export function settingValue(setting: ExtensionSetting, raw: unknown): SettingVa
 	if (setting.type === "boolean") {
 		if (typeof raw === "boolean") return raw;
 		return raw === "true" ? true : raw === "false" ? false : null;
+	}
+	if (setting.values !== undefined && setting.values.length > 0) {
+		const folded = foldSearch(String(raw));
+		const choice =
+			setting.values.find((known) => known.value === raw) ??
+			setting.values.find(
+				(known) => foldSearch(known.value) === folded || foldSearch(known.title) === folded,
+			);
+		return choice?.value ?? null;
 	}
 	if (typeof raw === "string") return raw.slice(0, 2000);
 	return typeof raw === "number" || typeof raw === "boolean" ? String(raw) : null;
@@ -177,7 +195,7 @@ const TOOLS: readonly KalemTool[] = [
 				const value = settingValue(setting, change.value);
 				if (value === null) {
 					problems.push(
-						`${setting.key}: ${shown(change.value)} is not ${setting.type === "number" ? "a number" : "true or false"}`,
+						`${setting.key}: ${shown(change.value)} is not what it takes (${takes(setting)})`,
 					);
 					continue;
 				}

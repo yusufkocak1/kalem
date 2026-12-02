@@ -735,6 +735,7 @@ function start(): void {
 		applyPermissions();
 		installUserTasks();
 		const extensionSettingsChanged = (id: string): void => {
+			extensionHost.settingsChanged(id);
 			for (const win of windows.all()) {
 				if (!win.window.isDestroyed())
 					win.window.webContents.send(CHANNEL.extensionSettingsChanged, id);

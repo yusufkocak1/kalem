@@ -22,12 +22,20 @@ export const SETTING_TYPES = ["string", "number", "boolean"] as const;
 export type SettingType = (typeof SETTING_TYPES)[number];
 export type SettingValue = string | number | boolean;
 
+/** One of the values a text setting is limited to, with what the user reads for it. */
+export interface SettingChoice {
+	readonly value: string;
+	readonly title: string;
+}
+
 export interface ExtensionSetting {
 	readonly key: string;
 	readonly type: SettingType;
 	readonly title: string;
 	readonly description: string;
 	readonly default: SettingValue;
+	/** A text setting limited to these values (a select); absent for any text. */
+	readonly values?: readonly SettingChoice[];
 }
 
 export interface ExtensionSecret {
@@ -175,7 +183,27 @@ function parseSettingValue(type: SettingType, raw: unknown): SettingValue {
 	return typeof raw === "string" ? raw.slice(0, 2000) : "";
 }
 
+/** A text setting's choices: `"pty"` or `{ "value": "pty", "title": "Real terminal" }`. */
+function parseChoices(raw: unknown): SettingChoice[] {
+	if (!Array.isArray(raw)) return [];
+	const choices: SettingChoice[] = [];
+	for (const item of raw.slice(0, 50)) {
+		const fields = record(item);
+		const value = typeof item === "string" ? item.slice(0, 200) : text(fields.value, 200);
+		if (value === "" || choices.some((choice) => choice.value === value)) continue;
+		choices.push({
+			value,
+			title: typeof item === "string" ? value : text(fields.title, 80) || value,
+		});
+	}
+	return choices;
+}
+
 export function coerceSetting(setting: ExtensionSetting, raw: unknown): SettingValue {
+	if (setting.values !== undefined && setting.values.length > 0)
+		return setting.values.some((choice) => choice.value === raw)
+			? (raw as string)
+			: setting.default;
 	if (setting.type === "number") {
 		const value = typeof raw === "string" && raw.trim() !== "" ? Number(raw) : raw;
 		return typeof value === "number" && Number.isFinite(value) ? value : setting.default;
@@ -257,12 +285,18 @@ export function parseManifest(raw: unknown): ManifestResult {
 		const type = SETTING_TYPES.find((known) => known === item.type) ?? "string";
 		const title = text(item.title, 80) || key;
 		if (!NAME_PATTERN.test(key)) return null;
+		const choices = type === "string" ? parseChoices(item.values) : [];
+		const given = parseSettingValue(type, item.default);
 		return {
 			key,
 			type,
 			title,
 			description: text(item.description, 300),
-			default: parseSettingValue(type, item.default),
+			default:
+				choices.length > 0 && !choices.some((choice) => choice.value === given)
+					? (choices[0]?.value ?? "")
+					: given,
+			...(choices.length > 0 ? { values: choices } : {}),
 		};
 	});
 	const secrets = named(contributes.secrets, 20, (item): ExtensionSecret | null => {

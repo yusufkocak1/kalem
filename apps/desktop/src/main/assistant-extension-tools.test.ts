@@ -22,8 +22,20 @@ function terminal(values: Record<string, string | number | boolean> = {}): Exten
 		settings: [
 			{ key: "shell", type: "string", title: "Shell", description: "", default: "" },
 			{ key: "fontSize", type: "number", title: "Font size", description: "", default: 13 },
+			{
+				key: "mode",
+				type: "string",
+				title: "How the terminal is made",
+				description: "",
+				default: "auto",
+				values: [
+					{ value: "auto", title: "Automatic" },
+					{ value: "pty", title: "Real terminal (python3)" },
+					{ value: "pipe", title: "Line by line" },
+				],
+			},
 		],
-		values: { shell: "", fontSize: 13, ...values },
+		values: { shell: "", fontSize: 13, mode: "auto", ...values },
 	};
 }
 
@@ -121,8 +133,29 @@ describe("the assistant's extension settings tools", () => {
 			{ extension: "kalem.terminal", changes: [{ key: "fontSize", value: "big" }] },
 			wrong.ctx,
 		);
-		expect(bad.text).toContain('fontSize: "big" is not a number');
+		expect(bad.text).toContain('fontSize: "big" is not what it takes (a number)');
 		expect(wrong.asked).toEqual([]);
+	});
+
+	it("lists a setting's choices, takes one by its value or its title, and refuses another", async () => {
+		const { ctx, changed } = context(allow, [terminal()]);
+		const found = await runTool("extension_settings_find", { query: "terminal made" }, ctx);
+		expect(found.text).toContain(
+			'- mode: "How the terminal is made" = "auto"; default "auto"; one of: "auto" (Automatic), "pty" (Real terminal (python3)), "pipe" (Line by line)',
+		);
+		const set = await runTool(
+			"extension_settings_set",
+			{ extension: "kalem.terminal", changes: [{ key: "mode", value: "line by line" }] },
+			ctx,
+		);
+		expect(set.text).toBe('Changed: Terminal › How the terminal is made: "auto" → "pipe".');
+		const bad = await runTool(
+			"extension_settings_set",
+			{ extension: "kalem.terminal", changes: [{ key: "mode", value: "ssh" }] },
+			ctx,
+		);
+		expect(bad.text).toContain('mode: "ssh" is not what it takes (one of: "auto"');
+		expect(changed).toEqual([["kalem.terminal", "mode", "pipe"]]);
 	});
 
 	it("is not offered where there are no extensions", () => {

@@ -1,6 +1,8 @@
 export async function activate(kalem) {
 	const ui = (name, handler) => kalem.ui.handle(name, handler);
-	await ui("settings", async () => (await kalem.settings.all()).greeting);
+	let settingsTold = 0;
+	kalem.settings.onDidChange(() => settingsTold++);
+	await ui("settings", async () => `${(await kalem.settings.all()).greeting} told:${settingsTold}`);
 	await ui("storage", async () => {
 		const count = ((await kalem.storage.get("count")) ?? 0) + 1;
 		await kalem.storage.set("count", count);
