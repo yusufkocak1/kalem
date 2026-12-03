@@ -104,9 +104,9 @@ describe("facetJql", () => {
 	});
 
 	it("names people by their ids", () => {
-		const ids = new Map([["Yusuf T", "ytest"]]);
-		expect(facetJql("assignee", ["Yusuf T", NONE], (name) => ids.get(name))).toBe(
-			'(assignee in ("ytest") OR assignee is EMPTY)',
+		const ids = new Map([["Mert T", "mtest"]]);
+		expect(facetJql("assignee", ["Mert T", NONE], (name) => ids.get(name))).toBe(
+			'(assignee in ("mtest") OR assignee is EMPTY)',
 		);
 	});
 });
@@ -168,7 +168,7 @@ describe("issueRowOf", () => {
 			fields: {
 				summary: "x",
 				labels: ["ui"],
-				assignee: { displayName: "Yusuf T", name: "ytest" },
+				assignee: { displayName: "Mert T", name: "mtest" },
 				customfield_10020: [
 					{ id: 1, name: "Sprint 7", state: "closed" },
 					{ id: 2, name: "Sprint 8", state: "active" },
@@ -176,7 +176,7 @@ describe("issueRowOf", () => {
 			},
 		};
 		expect(issueRowOf(raw)?.sprintName).toBeUndefined();
-		expect(issueRowOf(raw)).toMatchObject({ labels: ["ui"], assigneeId: "ytest" });
+		expect(issueRowOf(raw)).toMatchObject({ labels: ["ui"], assigneeId: "mtest" });
 		expect(issueRowOf(raw, "customfield_10020")?.sprintName).toBe("Sprint 8");
 		expect(issueRowOf({ key: "QR-1", fields: {} }, "customfield_10020")?.sprintName).toBe("");
 	});

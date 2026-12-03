@@ -37,7 +37,7 @@ const RAW = {
 			"com.atlassian.greenhopper.service.sprint.Sprint@1[id=26,rapidViewId=5,state=CLOSED,name=Kırmızı Sprint 26,startDate=x]",
 			"com.atlassian.greenhopper.service.sprint.Sprint@2[id=27,rapidViewId=5,state=ACTIVE,name=Kırmızı Sprint 27,startDate=x]",
 		],
-		customfield_2: { id: 12, name: "Quickres Kırmızı" },
+		customfield_2: { id: 12, name: "Orion Kırmızı" },
 		customfield_3: { value: "Kırmızı" },
 		customfield_4: { value: "Business Requirement" },
 		customfield_5: "FT-30468",
@@ -60,7 +60,7 @@ describe("custom fields", () => {
 			boardId: "5",
 		});
 		expect(fields.team?.fieldId).toBe("customfield_2");
-		expect(fields.teamValue).toEqual({ id: "12", name: "Quickres Kırmızı" });
+		expect(fields.teamValue).toEqual({ id: "12", name: "Orion Kırmızı" });
 		expect(fields.parentLink).toEqual({ key: "FT-30468", summary: "" });
 		expect(fields.allFields.filter((entry) => !entry.empty).map((e) => [e.name, e.value])).toEqual([
 			["Story Origin", "Business Requirement"],
@@ -102,7 +102,7 @@ describe("field values", () => {
 				customfield_4: { custom: "com.pyxis.greenhopper.jira:gh-sprint" },
 			},
 			editmeta: {
-				fields: { customfield_2: { allowedValues: [{ id: 12, name: "Quickres Kırmızı" }] } },
+				fields: { customfield_2: { allowedValues: [{ id: 12, name: "Orion Kırmızı" }] } },
 			},
 			fields: {
 				customfield_1: null,
@@ -112,7 +112,7 @@ describe("field values", () => {
 			},
 		});
 		expect(fields.team?.fieldId).toBe("customfield_2");
-		expect(fields.teamValue).toEqual({ id: "12", name: "Quickres Kırmızı" });
+		expect(fields.teamValue).toEqual({ id: "12", name: "Orion Kırmızı" });
 		expect(fields.sprintValue?.name).toBe("S5");
 	});
 
@@ -151,7 +151,7 @@ describe("field values", () => {
 				},
 			},
 			fields: {
-				customfield_1: ["Quickres Kırmızı (TK-285799)"],
+				customfield_1: ["Orion Kırmızı (TEAM-4821)"],
 				customfield_2: { id: "512671", value: "Kırmızı" },
 				customfield_3: null,
 				customfield_4: ["web (01) (SRV-1)", "db (SRV-2)"],
@@ -159,7 +159,7 @@ describe("field values", () => {
 			},
 		});
 		expect(fields.team).toEqual({ fieldId: "customfield_1", name: "Takım", custom });
-		expect(fields.teamValue).toEqual({ id: "TK-285799", name: "Quickres Kırmızı" });
+		expect(fields.teamValue).toEqual({ id: "TEAM-4821", name: "Orion Kırmızı" });
 		const entry = (name: string) => fields.allFields.find((field) => field.name === name);
 		expect(entry("Team")?.option).toEqual({ id: "512671", name: "Kırmızı" });
 		// Empty and on the edit screen: a chip to pick from.
@@ -174,7 +174,7 @@ describe("field values", () => {
 			{ id: "SRV-2", name: "db" },
 		]);
 		const team = fields.team as NonNullable<typeof fields.team>;
-		expect(fieldValueBody(team, { id: "TK-1", name: "x" })).toEqual([{ key: "TK-1" }]);
+		expect(fieldValueBody(team, { id: "TEAM-1", name: "x" })).toEqual([{ key: "TEAM-1" }]);
 		expect(fieldValueBody(team, null)).toEqual([]);
 	});
 
@@ -202,7 +202,7 @@ describe("field values", () => {
 					customfield_1:
 						"TimeInStatus(running=false, updateTime=1794560819397, timeInStatus=469176000)",
 					customfield_2: "TimeInStatus(running=false, updateTime=1794560819419, timeInStatus=0)",
-					customfield_3: { name: "kubra", displayName: "KUBRA DANIS - Quickres Analist Takimi" },
+					customfield_3: { name: "elif", displayName: "ELIF ARSLAN - Orion Analist Takimi" },
 					customfield_4: { id: "1", value: "Business Requirement" },
 					customfield_5: "com.example.Thing@1a2b3c",
 					customfield_6: "TimeInStatus(running=true, updateTime=1000, timeInStatus=500)",
@@ -220,7 +220,7 @@ describe("field values", () => {
 		expect(byName.get("Running")?.durationMs).toBe(2500);
 		expect(byName.get("Analist")).toMatchObject({
 			kind: "person",
-			value: "KUBRA DANIS - Quickres Analist Takimi",
+			value: "ELIF ARSLAN - Orion Analist Takimi",
 		});
 		expect(byName.get("Story Origin")).toMatchObject({
 			field: { fieldId: "customfield_4" },

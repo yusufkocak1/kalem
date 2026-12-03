@@ -1837,7 +1837,7 @@ const en = {
 	profilesLede:
 		"Each workspace keeps its folders, Jira project, Confluence space and how the assistant works there; every other setting is shared.",
 	profileName: "Name",
-	profileUntitled: "e.g. QuickRes",
+	profileUntitled: "e.g. Orion",
 	profileNeedsName: "Give the workspace a name.",
 	profileColor: "Colour",
 	profileFolders: "Folders",
@@ -1848,7 +1848,7 @@ const en = {
 		"Its key, such as QR. The Jira pane and the assistant start from it; empty for every project.",
 	profileSpace: "Confluence space",
 	profileSpaceHint:
-		"Its key, such as QUICKRES. The Confluence pane lists it, and the assistant looks there first.",
+		"Its key, such as ORION. The Confluence pane lists it, and the assistant looks there first.",
 	profileContext: "What the assistant should know here",
 	profileContextHint:
 		"The team, the product, how documents are written. It goes with every question asked in this workspace.",
@@ -4073,7 +4073,7 @@ const tr: Strings = {
 	profilesLede:
 		"Her çalışma alanı kendi klasörlerini, Jira projesini, Confluence space'ini ve asistanın orada nasıl çalışacağını tutar; diğer tüm ayarlar ortaktır.",
 	profileName: "Ad",
-	profileUntitled: "ör. QuickRes",
+	profileUntitled: "ör. Orion",
 	profileNeedsName: "Çalışma alanına bir ad verin.",
 	profileColor: "Renk",
 	profileFolders: "Klasörler",
@@ -4084,7 +4084,7 @@ const tr: Strings = {
 		"Anahtarı, örneğin QR. Jira paneli ve asistan buradan başlar; boşsa tüm projeler.",
 	profileSpace: "Confluence space'i",
 	profileSpaceHint:
-		"Anahtarı, örneğin QUICKRES. Confluence paneli bunu listeler, asistan önce buraya bakar.",
+		"Anahtarı, örneğin ORION. Confluence paneli bunu listeler, asistan önce buraya bakar.",
 	profileContext: "Asistanın burada bilmesi gerekenler",
 	profileContextHint:
 		"Ekip, ürün, belgelerin nasıl yazıldığı. Bu çalışma alanında sorulan her soruyla gider.",

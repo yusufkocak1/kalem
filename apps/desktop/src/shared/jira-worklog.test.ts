@@ -67,8 +67,8 @@ const TEMPO_ATTRIBUTES = [
 		type: { value: "STATIC_LIST" },
 		required: false,
 		staticListValues: [
-			{ id: 2, name: "THY Teknik", value: "THYT", sequence: 2 },
-			{ id: 1, name: "TKAO - Türk Hava Yolları A.O.", value: "TKAO", sequence: 1 },
+			{ id: 2, name: "Acme Teknik", value: "ACMT", sequence: 2 },
+			{ id: 1, name: "ACME - Acme Holding A.Ş.", value: "ACME", sequence: 1 },
 			{ id: 3, name: "Eski", value: "OLD", removed: true, sequence: 3 },
 		],
 	},
@@ -76,7 +76,7 @@ const TEMPO_ATTRIBUTES = [
 	{ id: 3, key: "_Not_", name: "Not", type: { value: "INPUT_FIELD" }, required: false },
 ];
 const ACCOUNTS = [
-	{ key: "QUICKRES", name: "Satış Kanalı (QuickRes) Uygulaması", status: "OPEN" },
+	{ key: "ORION", name: "Satış Kanalı (Orion) Uygulaması", status: "OPEN" },
 	{ key: "OLD", name: "Kapalı", status: "CLOSED" },
 ];
 
@@ -88,12 +88,12 @@ describe("Tempo's work attributes", () => {
 			["_Servis_", "list", true],
 			["_Not_", "text", false],
 		]);
-		expect(attributes[0]?.options.map((o) => o.value)).toEqual(["TKAO", "THYT"]);
+		expect(attributes[0]?.options.map((o) => o.value)).toEqual(["ACME", "ACMT"]);
 		expect(attributes[1]?.options).toEqual([
-			{ value: "QUICKRES", name: "Satış Kanalı (QuickRes) Uygulaması" },
+			{ value: "ORION", name: "Satış Kanalı (Orion) Uygulaması" },
 		]);
 		expect(missingAttributes(attributes, { _Servis_: " " })).toEqual(["Servis"]);
-		expect(missingAttributes(attributes, { _Servis_: "QUICKRES" })).toEqual([]);
+		expect(missingAttributes(attributes, { _Servis_: "ORION" })).toEqual([]);
 	});
 
 	it("go with the log Tempo is sent", () => {
@@ -106,7 +106,7 @@ describe("Tempo's work attributes", () => {
 				seconds: 8 * 3600,
 				remainingSeconds: 0,
 				comment: "Working on issue QR-28278",
-				attributes: { _Servis_: "QUICKRES", _FaturalandirilacakSirket_: "TKAO", _Not_: "" },
+				attributes: { _Servis_: "ORION", _FaturalandirilacakSirket_: "ACME", _Not_: "" },
 				remember: true,
 			},
 			attributes,
@@ -116,9 +116,9 @@ describe("Tempo's work attributes", () => {
 				_FaturalandirilacakSirket_: {
 					name: "Faturalandırılacak Şirket",
 					workAttributeId: 1,
-					value: "TKAO",
+					value: "ACME",
 				},
-				_Servis_: { name: "Servis", workAttributeId: 2, value: "QUICKRES" },
+				_Servis_: { name: "Servis", workAttributeId: 2, value: "ORION" },
 			},
 			billableSeconds: null,
 			originId: -1,
@@ -176,7 +176,7 @@ describe("Jira's own work log", () => {
 			{
 				worklogs: [
 					{
-						author: { key: "JIRAUSER1", displayName: "Yusuf" },
+						author: { key: "JIRAUSER1", displayName: "Mert" },
 						started: "2026-10-15T09:00:00.000+0300",
 						timeSpentSeconds: 21600,
 						comment: "a",
@@ -187,7 +187,7 @@ describe("Jira's own work log", () => {
 						timeSpentSeconds: 3600,
 					},
 					{
-						author: { key: "JIRAUSER1", displayName: "Yusuf" },
+						author: { key: "JIRAUSER1", displayName: "Mert" },
 						started: "2026-10-16T09:00:00.000+0300",
 						timeSpentSeconds: 21600,
 					},
@@ -205,7 +205,7 @@ describe("quick logs", () => {
 	const context = {
 		tempo: true,
 		attributes,
-		defaults: { _Servis_: "QUICKRES", _FaturalandirilacakSirket_: "GONE" },
+		defaults: { _Servis_: "ORION", _FaturalandirilacakSirket_: "GONE" },
 		spentSeconds: 0,
 		remainingSeconds: 4 * 3600,
 		mine: [],
@@ -219,7 +219,7 @@ describe("quick logs", () => {
 				seconds: 5 * 3600,
 				remainingSeconds: null,
 				comment: "Working on issue QR-1",
-				attributes: { _Servis_: "QUICKRES" },
+				attributes: { _Servis_: "ORION" },
 				remember: false,
 			},
 		});
@@ -236,12 +236,12 @@ describe("Tempo's choices, whatever their shape", () => {
 	it("reads static lists, dynamic drop-downs, accounts and plain texts", () => {
 		expect(
 			tempoOptionsOf([
-				{ value: "TKAO", name: "TKAO - THY" },
+				{ value: "ACME", name: "ACME - Acme" },
 				{ value: "X", removed: true },
 			]),
-		).toEqual([{ value: "TKAO", name: "TKAO - THY" }]);
-		expect(tempoOptionsOf({ values: [{ key: "QR", value: "Satış Kanalı (QuickRes)" }] })).toEqual([
-			{ value: "QR", name: "Satış Kanalı (QuickRes)" },
+		).toEqual([{ value: "ACME", name: "ACME - Acme" }]);
+		expect(tempoOptionsOf({ values: [{ key: "QR", value: "Satış Kanalı (Orion)" }] })).toEqual([
+			{ value: "QR", name: "Satış Kanalı (Orion)" },
 		]);
 		expect(
 			tempoOptionsOf([
@@ -269,7 +269,7 @@ describe("Tempo's choices, whatever their shape", () => {
 				{ id: 6, key: "_Yeni_", name: "Yeni", type: { value: "SOMETHING_NEW" } },
 				{ id: 7, key: "_Bos_", name: "Boş", type: { value: "SOMETHING_NEW" } },
 			],
-			{ _Servis_: [{ value: "QR", name: "QuickRes" }], _Yeni_: [{ value: "a", name: "a" }] },
+			{ _Servis_: [{ value: "QR", name: "Orion" }], _Yeni_: [{ value: "a", name: "a" }] },
 		);
 		expect(attributes.map((a) => [a.key, a.kind, a.options.length])).toEqual([
 			["_Servis_", "list", 1],
@@ -283,12 +283,12 @@ describe("Tempo's choices, whatever their shape", () => {
 			recentAttributeValues([
 				{
 					started: "2026-10-15",
-					attributes: { _Servis_: { value: "QR" }, _Sirket_: { value: "TKAO" } },
+					attributes: { _Servis_: { value: "QR" }, _Sirket_: { value: "ACME" } },
 				},
 				{ started: "2026-10-20", attributes: { _Servis_: { value: "WEB" } } },
 				{ started: "2026-10-16", attributes: { _Servis_: { value: "QR" } } },
 			]),
-		).toEqual({ _Servis_: ["WEB", "QR"], _Sirket_: ["TKAO"] });
+		).toEqual({ _Servis_: ["WEB", "QR"], _Sirket_: ["ACME"] });
 	});
 });
 
@@ -299,20 +299,20 @@ describe("an attribute's own address", () => {
 		expect(
 			externalPath(
 				"/rest/tempo-rest/1.0/accounts/json/billingKeyList/{IssueKey}",
-				"https://jira.thy.com",
+				"https://jira.example.com",
 				issue,
 			),
 		).toBe("/rest/tempo-rest/1.0/accounts/json/billingKeyList/QR-28278");
 		expect(
 			externalPath(
-				"https://jira.thy.com/rest/scriptrunner/latest/custom/serviceList",
-				"https://jira.thy.com",
+				"https://jira.example.com/rest/scriptrunner/latest/custom/serviceList",
+				"https://jira.example.com",
 				issue,
 			),
 		).toBe("/rest/scriptrunner/latest/custom/serviceList");
-		expect(externalPath("/x?project={projectId}&id={IssueId}", "https://jira.thy.com", issue)).toBe(
-			"/x?project=10400&id=2749286",
-		);
+		expect(
+			externalPath("/x?project={projectId}&id={IssueId}", "https://jira.example.com", issue),
+		).toBe("/x?project=10400&id=2749286");
 		// A Jira under a path: the address is taken below it.
 		expect(
 			externalPath(
@@ -322,17 +322,17 @@ describe("an attribute's own address", () => {
 			),
 		).toBe("/rest/a");
 		expect(
-			externalPath("https://evil.example.com/rest/a", "https://jira.thy.com", issue),
+			externalPath("https://evil.example.com/rest/a", "https://jira.example.com", issue),
 		).toBeNull();
-		expect(externalPath("//evil.example.com/rest/a", "https://jira.thy.com", issue)).toBeNull();
+		expect(externalPath("//evil.example.com/rest/a", "https://jira.example.com", issue)).toBeNull();
 	});
 
 	it("gives choices in the shapes Tempo and ScriptRunner answer with", () => {
 		expect(
-			tempoOptionsOf({ values: [{ key: "TKAO", value: "TKAO - Türk Hava Yolları A.O." }] }),
-		).toEqual([{ value: "TKAO", name: "TKAO - Türk Hava Yolları A.O." }]);
-		expect(tempoOptionsOf([{ key: "QR", label: "Satış Kanalı (QuickRes) Uygulaması" }])).toEqual([
-			{ value: "QR", name: "Satış Kanalı (QuickRes) Uygulaması" },
+			tempoOptionsOf({ values: [{ key: "ACME", value: "ACME - Acme Holding A.Ş." }] }),
+		).toEqual([{ value: "ACME", name: "ACME - Acme Holding A.Ş." }]);
+		expect(tempoOptionsOf([{ key: "QR", label: "Satış Kanalı (Orion) Uygulaması" }])).toEqual([
+			{ value: "QR", name: "Satış Kanalı (Orion) Uygulaması" },
 		]);
 	});
 });
@@ -340,11 +340,11 @@ describe("an attribute's own address", () => {
 describe("answers wrapped as JSONP", () => {
 	it("are read as their JSON", () => {
 		expect(parseJsonOrJsonp('[{"key":"3351"}]')).toEqual([{ key: "3351" }]);
-		expect(
-			parseJsonOrJsonp('jQuery123_456({"values":[{"key":"3351","value":"QuickRes"}]});'),
-		).toEqual({
-			values: [{ key: "3351", value: "QuickRes" }],
-		});
+		expect(parseJsonOrJsonp('jQuery123_456({"values":[{"key":"3351","value":"Orion"}]});')).toEqual(
+			{
+				values: [{ key: "3351", value: "Orion" }],
+			},
+		);
 		expect(parseJsonOrJsonp('null([{"key":"1"}])')).toEqual([{ key: "1" }]);
 		expect(parseJsonOrJsonp("/**/cb([])")).toEqual([]);
 		expect(parseJsonOrJsonp("  ")).toBeNull();

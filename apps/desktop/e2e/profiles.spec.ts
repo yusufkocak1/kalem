@@ -7,8 +7,8 @@ const shots = process.env.KALEM_SHOTS;
 
 async function seed(): Promise<{ userData: string; qr: string; pack: string; bws: string }> {
 	const root = await tempDir("profiles");
-	const qr = join(root, "quickres");
-	const pack = join(root, "quickpack");
+	const qr = join(root, "orion");
+	const pack = join(root, "nova");
 	const bws = join(root, "bws-api");
 	for (const [folder, file] of [
 		[qr, "analiz.md"],
@@ -33,17 +33,17 @@ async function seed(): Promise<{ userData: string; qr: string; pack: string; bws
 			},
 			welcomed: true,
 			workspaces: [qr, pack],
-			activeProfile: "quickres",
+			activeProfile: "orion",
 			profiles: [
 				{
-					id: "quickres",
-					name: "QuickRes",
+					id: "orion",
+					name: "Orion",
 					color: "#2563eb",
 					folders: [qr, pack],
 					overrides: {
 						jiraProject: "QR",
-						confluenceSpace: "QUICKRES",
-						assistantContext: "QuickRes ekibi.",
+						confluenceSpace: "ORION",
+						assistantContext: "Orion ekibi.",
 					},
 				},
 				{
@@ -64,12 +64,12 @@ test("switches between work profiles and shows both side by side", async () => {
 	const { app, page, errors } = await launch({ userData });
 
 	const chip = page.locator(".status-profile");
-	await expect(chip).toHaveText("QuickRes");
+	await expect(chip).toHaveText("Orion");
 	await showPane(page, "files");
 
 	const headers = page.locator(".files-profile");
 	await expect(headers).toHaveCount(2);
-	await expect(headers.nth(0)).toContainText("QuickRes");
+	await expect(headers.nth(0)).toContainText("Orion");
 	await expect(headers.nth(0)).toHaveClass(/is-active/);
 	await expect(headers.nth(1)).toContainText("BookinWS");
 	await expect(page.locator(".files-item", { hasText: "rezervasyon.md" })).toBeVisible();
@@ -89,16 +89,16 @@ test("switches between work profiles and shows both side by side", async () => {
 	await expect(page.locator(".files-profile").nth(0)).toContainText("BookinWS");
 
 	await page.keyboard.press("Control+Alt+KeyW");
-	await expect(chip).toHaveText("QuickRes");
+	await expect(chip).toHaveText("Orion");
 
 	await chip.click();
 	await expect(page.locator(".profile-menu-item")).toHaveCount(5);
 	await page.locator(".profile-menu-item", { hasText: "Manage Workspaces…" }).click();
 	const dialog = page.locator(".profiles-dialog");
 	await expect(dialog).toBeVisible();
-	await expect(dialog.locator("#profile-name")).toHaveValue("QuickRes");
+	await expect(dialog.locator("#profile-name")).toHaveValue("Orion");
 	await expect(dialog.locator("#profile-jira")).toHaveValue("QR");
-	await expect(dialog.locator("#profile-space")).toHaveValue("QUICKRES");
+	await expect(dialog.locator("#profile-space")).toHaveValue("ORION");
 	await expect(dialog.locator(".profile-folder-path")).toHaveCount(2);
 	if (shots) await page.screenshot({ path: join(shots, "3-manage.png") });
 
@@ -109,7 +109,7 @@ test("switches between work profiles and shows both side by side", async () => {
 	await expect(dialog).toBeHidden();
 
 	const stored = JSON.parse(await readFile(join(userData, "settings.json"), "utf8"));
-	expect(stored.activeProfile).toBe("quickres");
+	expect(stored.activeProfile).toBe("orion");
 	const bwsProfile = stored.profiles.find((profile: { id: string }) => profile.id === "bookinws");
 	expect(bwsProfile.overrides.assistantContext).toBe("BWS rezervasyon ekibi.");
 	expect(bwsProfile.folders).toEqual([bws]);
@@ -130,7 +130,7 @@ test("switches between work profiles and shows both side by side", async () => {
 			}),
 	);
 	expect(settings.jiraProject).toBe("QR");
-	expect(settings.confluenceSpace).toBe("QUICKRES");
+	expect(settings.confluenceSpace).toBe("ORION");
 
 	await clickMenu(app, "File", "Settings…");
 	const panel = page.locator(".settings-dialog");
@@ -138,7 +138,7 @@ test("switches between work profiles and shows both side by side", async () => {
 	const scope = panel.locator('.settings-row[data-key="assistantApprovals"] .settings-row-scope');
 	await expect(scope).toHaveText("Shared");
 	await scope.click();
-	await expect(scope).toHaveText("Only in QuickRes");
+	await expect(scope).toHaveText("Only in Orion");
 	if (shots) await page.screenshot({ path: join(shots, "4-setting-scope.png") });
 	await closeSettings(page);
 
@@ -148,7 +148,7 @@ test("switches between work profiles and shows both side by side", async () => {
 
 test("someone from before work profiles is offered one, made from what is set up now", async () => {
 	const root = await tempDir("profiles-legacy");
-	const qr = join(root, "quickres");
+	const qr = join(root, "orion");
 	await mkdir(qr, { recursive: true });
 	await writeFile(join(qr, "analiz.md"), "# Analiz\n");
 	const userData = join(root, "user");
@@ -161,7 +161,7 @@ test("someone from before work profiles is offered one, made from what is set up
 				theme: "light",
 				restoreSession: false,
 				kalemCatalog: false,
-				confluenceSpace: "QUICKRES",
+				confluenceSpace: "ORION",
 			},
 			welcomed: true,
 			workspaces: [qr],
@@ -180,20 +180,20 @@ test("someone from before work profiles is offered one, made from what is set up
 	await expect(dialog).toBeVisible();
 	await expect(dialog.locator("#profile-from-current")).toBeChecked();
 	await expect(dialog.locator(".profile-folder-path")).toHaveText([qr]);
-	await expect(dialog.locator("#profile-space")).toHaveValue("QUICKRES");
-	await dialog.locator("#profile-name").fill("QuickRes");
+	await expect(dialog.locator("#profile-space")).toHaveValue("ORION");
+	await dialog.locator("#profile-name").fill("Orion");
 	await dialog.locator("#profile-jira").fill("qr");
 	if (shots) await page.screenshot({ path: join(shots, "6-first-workspace.png") });
 	await dialog.locator(".dialog-button.primary").click();
 	await expect(dialog).toBeHidden();
-	await expect(chip).toHaveText("QuickRes");
+	await expect(chip).toHaveText("Orion");
 
 	let stored = JSON.parse(await readFile(join(userData, "settings.json"), "utf8"));
 	expect(stored.profilesOffered).toBe(true);
-	expect(stored.activeProfile).toBe("quickres");
+	expect(stored.activeProfile).toBe("orion");
 	expect(stored.profiles[0].folders).toEqual([qr]);
 	expect(stored.profiles[0].overrides).toMatchObject({
-		confluenceSpace: "QUICKRES",
+		confluenceSpace: "ORION",
 		jiraProject: "QR",
 	});
 
@@ -215,7 +215,7 @@ test("someone from before work profiles is offered one, made from what is set up
 	expect(stored.activeProfile).toBe("bookinws");
 	expect(stored.workspaces).toEqual([]);
 	expect(stored.profiles[1].overrides.confluenceSpace).toBe("BWS");
-	expect(stored.profiles[0].overrides.confluenceSpace).toBe("QUICKRES");
+	expect(stored.profiles[0].overrides.confluenceSpace).toBe("ORION");
 
 	expect(errors).toEqual([]);
 	await app.close();

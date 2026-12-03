@@ -91,7 +91,7 @@ describe("forms in the chat", () => {
 	it("asks for a Jira login with typed fields, and the token never reaches the model", async () => {
 		const { connections, logins } = fakeConnections();
 		const { ctx, asked, rendered } = context(
-			[sent({ site: "https://jira.thy.com", username: "veli", token: "s3cret" })],
+			[sent({ site: "https://jira.example.com", username: "veli", token: "s3cret" })],
 			connections,
 		);
 		const result = await runTool("app_form", { action: "jira_connection" }, ctx);
@@ -105,9 +105,9 @@ describe("forms in the chat", () => {
 		expect(asked[0]?.fields?.[0]?.value).toBe("https://old.example.com");
 		expect(asked[0]?.fields?.[2]?.value).toBeUndefined();
 		expect(logins).toEqual([
-			{ service: "jira", site: "https://jira.thy.com", username: "veli", token: "s3cret" },
+			{ service: "jira", site: "https://jira.example.com", username: "veli", token: "s3cret" },
 		]);
-		expect(result.text).toContain("Connected to Jira at https://jira.thy.com as veli");
+		expect(result.text).toContain("Connected to Jira at https://jira.example.com as veli");
 		expect(result.text).not.toContain("s3cret");
 		expect(rendered).toEqual(["accounts_changed"]);
 	});
@@ -116,8 +116,8 @@ describe("forms in the chat", () => {
 		const { connections } = fakeConnections(["HTTP 401"]);
 		const { ctx, asked } = context(
 			[
-				sent({ site: "https://jira.thy.com", username: "veli", token: "wrong" }),
-				sent({ site: "https://jira.thy.com", username: "veli", token: "right" }),
+				sent({ site: "https://jira.example.com", username: "veli", token: "wrong" }),
+				sent({ site: "https://jira.example.com", username: "veli", token: "right" }),
 			],
 			connections,
 		);

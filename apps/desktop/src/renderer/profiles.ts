@@ -246,7 +246,7 @@ function createProfilesDialog(
 			id: "profile-space",
 			type: "text",
 			maxlength: "255",
-			placeholder: "QUICKRES",
+			placeholder: "ORION",
 			spellcheck: "false",
 		},
 	});

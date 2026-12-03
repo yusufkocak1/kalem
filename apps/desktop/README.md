@@ -159,7 +159,7 @@ verir.
     sayfasında aktif alanda hangi sunucuların açık olduğu da seçilir.
   - **Çalışma Alanlarını Yönet…** (seçicinin menüsünde, ya da **Görünüm →
     Çalışma Alanları…**): ad, renk, klasörler, Jira projesi (ör. `QR`),
-    Confluence space'i (ör. `QUICKRES`), asistan notları ve MCP sunucuları.
+    Confluence space'i (ör. `ORION`), asistan notları ve MCP sunucuları.
   - **Önceki sürümden gelenler:** hiçbir şey kendiliğinden değişmez; çalışma
     alanı yokken her şey eskisi gibi ortaktır ve seçici "Çalışma alanı yok"
     der. Açık klasörü ya da Confluence/Jira bağlantısı olan kullanıcıya bir

@@ -115,15 +115,15 @@ export async function fakeJira() {
 		if (url.pathname === "/rest/api/2/user/assignable/search") {
 			return json(res, [
 				{ name: "ayse", displayName: "Ayşe Balcı" },
-				{ name: "yusuf", displayName: "YUSUF KOCAK - Quickres Gelistirme Takimi" },
+				{ name: "mert", displayName: "MERT YILDIZ - Orion Gelistirme Takimi" },
 			]);
 		}
 		if (url.pathname === "/rest/api/2/issue/QR-1/assignee" && req.method === "PUT") {
 			if (failing()) return;
 			const body = await record();
 			editable.assignee =
-				body?.name === "yusuf"
-					? { name: "yusuf", displayName: "YUSUF KOCAK - Quickres Gelistirme Takimi" }
+				body?.name === "mert"
+					? { name: "mert", displayName: "MERT YILDIZ - Orion Gelistirme Takimi" }
 					: null;
 			return noContent();
 		}
@@ -222,7 +222,7 @@ export async function fakeJira() {
 			]);
 		}
 		if (url.pathname === "/rest/tempo-rest/1.0/accounts/json/billingKeyList/QR-1") {
-			return json(res, { values: [{ key: "TKAO", value: "TKAO - Türk Hava Yolları A.O." }] });
+			return json(res, { values: [{ key: "ACME", value: "ACME - Acme Holding A.Ş." }] });
 		}
 		if (url.pathname === "/rest/scriptrunner/latest/custom/serviceList") {
 			// Jira's rate limit turns the first ask away; Kalem waits and asks again.
@@ -236,7 +236,7 @@ export async function fakeJira() {
 				`${url.searchParams.get("callback")}(${JSON.stringify({
 					values: [
 						{ key: "3350", value: "Sigorta Servisi" },
-						{ key: "3351", value: "Satış Kanalı (QuickRes) Uygulaması" },
+						{ key: "3351", value: "Satış Kanalı (Orion) Uygulaması" },
 						{ key: "3352", value: "Ana Sayfa Servisi" },
 					],
 				})});`,
@@ -431,7 +431,7 @@ export async function fakeJira() {
 					customfield_18:
 						"TimeInStatus(running=false, updateTime=1794560819397, timeInStatus=469176000)",
 					customfield_19: "TimeInStatus(running=false, updateTime=1794560819397, timeInStatus=0)",
-					customfield_20: { name: "kubra", displayName: "KUBRA DANIS - Quickres Analist Takimi" },
+					customfield_20: { name: "elif", displayName: "ELIF ARSLAN - Orion Analist Takimi" },
 					attachment: [
 						{
 							id: 501,
@@ -449,7 +449,7 @@ export async function fakeJira() {
 						total: 4 + addedComments.length,
 						comments: [
 							{
-								author: { name: "gulden", displayName: "GULDEN BAYKARA - Quickres Analist Takimi" },
+								author: { name: "selin", displayName: "SELIN AKTAS - Orion Analist Takimi" },
 								created: "2026-10-07T11:56:00.000+0300",
 								body: `<p>Merhaba <a href="${jiraSite()}/secure/ViewProfile.jspa?name=isil.sen" class="user-hover" rel="isil.sen">ISIL SEN (Gelir Yonetimi Bsk. (Dogrudan Dagitim Kanallari Md.) - Bassorumlu)</a> ,</p><p>&nbsp;</p><p>Analizi tamamladım. Kontrol edebilir misiniz?</p><p><br></p><p>Teşekkürler.</p><p><img src="/plugins/servlet/jeditor_file_provider?imgId=ckupload202611171326&amp;fileName=image-2026-11-17-13-26-00-000.png" /></p><p>&nbsp;</p><p>&nbsp;</p>`,
 							},
@@ -468,7 +468,7 @@ export async function fakeJira() {
 								body: "Bende de oluyor.",
 							},
 							{
-								author: { name: "yusuf", displayName: "YUSUF KOCAK - Quickres Gelistirme Takimi" },
+								author: { name: "mert", displayName: "MERT YILDIZ - Orion Gelistirme Takimi" },
 								created: "2026-11-09T17:45:00.000+0300",
 								body: "Geliştirme yaptım.\n\n!pastedImage_1.png!\n\n!kayip.png!\n\n[TK PNRı Olmayan Bilette - Doğrudan Satış - Confluence|https://wiki.example.com/pages/viewpage.action?pageId=77]",
 							},
