@@ -30,9 +30,8 @@ ikinci kez koşturmuyoruz; farklı olan kabuk ve onu geçiş testi yokluyor.
 :::note[Son iki sürüm ne demek]
 Kalem hiçbir tarayıcı sürümüne özel kod taşımıyor ve derleme hedefi
 yaygın olarak desteklenen modern sözdizimi. Kullanılan API'lerden en
-yenileri `ElementInternals` (form bütünleşmesi, yalnızca
-`@kalem-editor/wc` kullanıyorsa) ve `CompressionStream` (yalnızca playground'un
-paylaşma özelliğinde, yokluğunda kendiliğinden devre dışı kalıyor).
+yeni `ElementInternals` (form bütünleşmesi, yalnızca
+`@kalem-editor/wc` kullanıyorsa).
 :::
 
 ## Mobil

@@ -124,9 +124,7 @@ Details: [Next.js](/en/frameworkler/nextjs/).
 ```
 
 Plugins that want a panel (table of contents, word count) need a container
-that React renders. For the full pattern, see the
-[Kalem Notlar](https://github.com/yusufkocak1/kalem/blob/main/apps/notlar/src/Arayuz.tsx)
-app.
+that React renders.
 
 ## The Word-like UI
 

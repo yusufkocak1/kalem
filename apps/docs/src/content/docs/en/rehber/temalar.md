@@ -56,8 +56,7 @@ unacceptable. The variables are defined only on Kalem's own surfaces:
 :::caution[Your app's shell can't read these variables]
 If you try to use the `--kalem-*` values for your own buttons, the rule
 becomes **invalid** and the style silently disappears. The app should have
-its own palette. This is exactly what happened while writing
-[Kalem Notlar](https://github.com/yusufkocak1/kalem/tree/main/apps/notlar).
+its own palette.
 :::
 
 ## Dark theme

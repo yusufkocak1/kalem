@@ -123,6 +123,4 @@ Ayrıntı: [Next.js](/frameworkler/nextjs/).
 ```
 
 Panel isteyen eklentiler (içindekiler, kelime sayacı) React'in çizdiği bir
-kaba ihtiyaç duyuyor. Kalıbın tamamı için
-[Kalem Notlar](https://github.com/yusufkocak1/kalem/blob/main/apps/notlar/src/Arayuz.tsx)
-uygulamasına bakın.
+kaba ihtiyaç duyuyor.

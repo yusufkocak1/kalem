@@ -204,13 +204,11 @@ In short:
 ```bash
 pnpm install
 pnpm build
-pnpm --filter kalem-playground dev   # http://localhost:5173
+pnpm demo   # http://localhost:5173/editor.html
 ```
 
-The playground shows the Word-like UI, the live Markdown output, a round-trip
-check on whatever you type, a "paste from Word" demo and a 1,000-block
-document. Documents are shareable: the text is compressed into the URL's
-hash, which never reaches a server.
+`editor.html` shows the block editor with the live Markdown output next to
+it; `core.html`, `viewer.html` and `wc.html` show the other packages.
 
 ## Development
 

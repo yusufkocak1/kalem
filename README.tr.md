@@ -10,7 +10,7 @@ ise projelerine 0 bağımlılıkla gömebilmesi için tasarlanıyor.
 
 **Durum:** v1.0 yayın hazırlığında. Çekirdek, görüntüleyici, editör, Word
 benzeri arayüz, yedi eklenti ve üç sarmalayıcı (`@kalem-editor/react`,
-`@kalem-editor/vue`, `@kalem-editor/wc`) çalışıyor; doküman sitesi, playground ve duyuru
+`@kalem-editor/vue`, `@kalem-editor/wc`) çalışıyor; doküman sitesi ve duyuru
 materyalleri hazır. Henüz npm'de değil. Görev görev durum:
 [iş listesi](docs/01-is-listesi.md).
 
@@ -32,10 +32,8 @@ materyalleri hazır. Henüz npm'de değil. Görev görev durum:
 | [packages/react/](packages/react/) · [vue/](packages/vue/) · [wc/](packages/wc/) | Sarmalayıcılar — ve `<kalem-editor>` özel elemanı (sarmalayıcı gerektirmeyen yol) |
 | [packages/themes/](packages/themes/) | Saf CSS: görüntüleyici tipografisi ve editör katmanı |
 | [examples/](examples/) | Yedi çalışan uygulama: React, Next.js, Vue, Nuxt, Svelte, Angular, düz HTML — hepsi CI'da derleniyor |
-| [apps/notlar/](apps/notlar/) | **Kalem Notlar** — kütüphanenin kendi kullanım denemesi (dogfooding): yerel not defteri, altı eklenti bir arada |
-| [apps/playground/](apps/playground/) | **Playground** — ürünün vitrini: Word deneyimi, canlı Markdown çıktısı, Word'den yapıştırma, bin bloklu belge |
 | [apps/desktop/](apps/desktop/) | **Kalem Masaüstü** — Electron ile yazılmış, Word benzeri Markdown editörü: şerit, `.md` açma/kaydetme, Word (`.docx`) içe aktarma, yedi eklenti bir arada |
-| [apps/demo/](apps/demo/) | Beş canlı sayfa (aşağıda) + Faz 0 mimari prototipi |
+| [apps/demo/](apps/demo/) | Beş canlı sayfa (aşağıda) — tarayıcı testlerinin zemini |
 | [apps/docs/](apps/docs/) | Astro Starlight dokümantasyon sitesi — anlattığı her API'nin gerçekten var olduğunu `guard:docs` sınıyor |
 | [docs/02-faz0-sonuc.md](docs/02-faz0-sonuc.md) | Faz 0 sonuç raporu — ne kuruldu, ne doğrulandı, ne kapsanmadı |
 
@@ -93,7 +91,7 @@ Ayrıntı: [CONTRIBUTING.tr.md](CONTRIBUTING.tr.md)
 ## Denemek
 
 ```bash
-pnpm build && pnpm demo     # http://localhost:5173
+pnpm build && pnpm demo     # http://localhost:5173/editor.html
 ```
 
 | Sayfa | Ne gösterir |
@@ -103,19 +101,11 @@ pnpm build && pnpm demo     # http://localhost:5173
 | `/core.html` | **`@kalem-editor/core`** — Markdown → AST → Markdown, canlı gidiş-dönüş ve idempotans ölçümü. |
 | `/wc.html` | **`@kalem-editor/wc`** — `<kalem-editor>` özel elemanı: ışık DOM, gölge DOM ve `ElementInternals` ile form entegrasyonu yan yana. |
 | `/olcum.html` | **Performans ölçüm tezgâhı** — `pnpm olcum` buradan sürüyor: boyut boyut tuş gecikmesi, kuruluş süresi ve sızıntı döngüsü. |
-| `/` | Mimari doğrulama prototipi (`execCommand` ile; kütüphaneyi kullanmıyor) |
 
 İlk ikisi gerçek derlenmiş bundle'ı yükler — npm'e gidecek kodun aynısı.
 
 Aynı Wi-Fi'daki telefondan da açılır — mobil davranışı denemek için
 (F1.5-02 matrisi) sunucu `0.0.0.0`'ı dinliyor.
-
-`/` sayfası Faz 0'da yazılmış, kütüphaneyi kullanmayan bir prototip.
-Ürünün vitrini [`apps/playground`](apps/playground/):
-
-```bash
-pnpm build && pnpm --filter kalem-playground dev
-```
 
 ## Doküman sitesini çalıştırmak
 

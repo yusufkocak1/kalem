@@ -144,6 +144,12 @@ createServer((istek, yanit) => {
 		return;
 	}
 
+	if (yol === "/") {
+		yanit.writeHead(302, { Location: "/editor.html" });
+		yanit.end();
+		return;
+	}
+
 	// `..` sızıntısı normalize + KOK önek kontrolü ile kesiliyor (aşağıda).
 	let dosya = normalize(join(KOK, yol));
 	if (existsSync(dosya) && statSync(dosya).isDirectory()) dosya = join(dosya, "index.html");
@@ -158,5 +164,5 @@ createServer((istek, yanit) => {
 	});
 	createReadStream(dosya).pipe(yanit);
 }).listen(PORT, () => {
-	console.log(`Kalem demo → http://localhost:${PORT}/`);
+	console.log(`Kalem demo → http://localhost:${PORT}/editor.html`);
 });

@@ -57,9 +57,7 @@ yüzen parçalar.
 :::caution[Uygulamanızın kabuğu bu değişkenleri okuyamaz]
 `--kalem-*` değerlerini kendi düğmeleriniz için kullanmaya çalışırsanız
 kural **geçersiz** oluyor ve stil sessizce kayboluyor. Uygulamanın kendi
-paleti olmalı. Bu tam olarak
-[Kalem Notlar](https://github.com/yusufkocak1/kalem/tree/main/apps/notlar)
-yazılırken yaşandı.
+paleti olmalı.
 :::
 
 ## Koyu tema

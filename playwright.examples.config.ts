@@ -98,30 +98,11 @@ export default defineConfig({
 			stdout: "pipe",
 		},
 		{
-			// Örnek değil, **uygulama**: F5-05'in dogfooding not defteri.
-			// Aynı yapılandırmada duruyor çünkü ölçtüğü şey aynı — derlenmiş
-			// paketlerin gerçek bir uygulamada çalışması.
-			command: "node scripts/serve-static.mjs apps/notlar/dist 4178",
-			url: "http://localhost:4178",
-			reuseExistingServer: false,
-			timeout: 60_000,
-			stdout: "pipe",
-		},
-		{
 			// Doküman sitesi: `/canli/` sayfasında vanilla, React ve Vue
 			// örnekleri aynı anda çalışıyor (F6-03). Ölçülen şey yine aynı —
 			// derlenmiş paketlerin gerçek bir uygulamada çalışması.
 			command: "node scripts/serve-static.mjs apps/docs/dist 4179",
 			url: "http://localhost:4179",
-			reuseExistingServer: false,
-			timeout: 60_000,
-			stdout: "pipe",
-		},
-		{
-			// Playground (F6-06): ürünün vitrini. `apps/demo` test zemini
-			// olduğu için ayrı bir uygulama.
-			command: "node scripts/serve-static.mjs apps/playground/dist 4180",
-			url: "http://localhost:4180",
 			reuseExistingServer: false,
 			timeout: 60_000,
 			stdout: "pipe",
