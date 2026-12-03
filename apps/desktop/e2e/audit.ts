@@ -111,6 +111,8 @@ export async function auditPage(page: Page): Promise<string[]> {
 			(element) =>
 				visible(element) &&
 				!inDocument(element) &&
+				// The narrow settings' pages are a row that scrolls, as tabs do.
+				element.closest(".settings-nav") === null &&
 				// Out of view in the bottom stripe: its "more" button lists them.
 				!(
 					element.closest(".stripe-bottom") !== null &&
