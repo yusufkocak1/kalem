@@ -157,3 +157,48 @@ test("a pane is dragged by its button or header to another side, and the assista
 	await stubMessageBox(app, 1);
 	await app.close();
 });
+
+test("a pane's button dragged among the buttons on its edge changes their order, and the order is kept", async () => {
+	const folder = await tempDir("order-panes");
+	const doc = join(folder, "notlar.md");
+	await writeFile(doc, "# Notlar\n\nMetin.\n");
+	const { app, page, errors } = await launch({ args: [doc] });
+	const order = () =>
+		page
+			.locator(".stripe-left .stripe-button[data-pane]")
+			.evaluateAll((buttons) => buttons.map((button) => (button as HTMLElement).dataset.pane));
+	const before = await order();
+	expect(before.slice(0, 2)).toEqual(["outline", "files"]);
+
+	const files = await page.locator('.stripe-left .stripe-button[data-pane="files"]').boundingBox();
+	const outline = await page
+		.locator('.stripe-left .stripe-button[data-pane="outline"]')
+		.boundingBox();
+	if (files === null || outline === null) throw new Error("the buttons are not on the screen");
+	await page.mouse.move(files.x + files.width / 2, files.y + files.height / 2);
+	await page.mouse.down();
+	await page.mouse.move(outline.x + outline.width / 2, outline.y + 4, { steps: 8 });
+	await expect(page.locator(".dock-drop-marker")).toBeVisible();
+	await page.mouse.up();
+	await expect(page.locator(".dock-drop-marker")).toBeHidden();
+	await expect.poll(order).toEqual(["files", "outline", ...before.slice(2)]);
+	// Moved, not clicked: the headings pane stays open.
+	await expect(page.locator('.dock-left .dock-title h2[data-pane="outline"]')).toBeVisible();
+
+	// After the last one on the edge, by its header.
+	const last = page.locator(".stripe-left .stripe-button[data-pane]").last();
+	const lastBox = await last.boundingBox();
+	const title = await page.locator(".dock-left .dock-title").boundingBox();
+	if (lastBox === null || title === null) throw new Error("not on the screen");
+	await page.mouse.move(title.x + 20, title.y + title.height / 2);
+	await page.mouse.down();
+	await page.mouse.move(lastBox.x + lastBox.width / 2, lastBox.y + lastBox.height + 6, {
+		steps: 8,
+	});
+	await page.mouse.up();
+	await expect.poll(async () => (await order()).at(-1)).toBe("outline");
+
+	expect(errors).toEqual([]);
+	await stubMessageBox(app, 1);
+	await app.close();
+});

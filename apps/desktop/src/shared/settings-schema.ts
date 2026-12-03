@@ -28,7 +28,13 @@ import { liftModeServers, parseMcpServers } from "./mcp-servers.js";
 import { DEFAULT_MODE_SERVERS, isMode, parseModeSettings } from "./mode-config.js";
 /** The Settings window's categories, in its order. */
 import { PALETTE_IDS, parsePaletteCustom } from "./palette.js";
-import { isToolPane, MAX_DOCK_SIZE, MIN_DOCK_SIZE, parsePanePlaces } from "./panes.js";
+import {
+	isToolPane,
+	MAX_DOCK_SIZE,
+	MIN_DOCK_SIZE,
+	parsePaneOrder,
+	parsePanePlaces,
+} from "./panes.js";
 import { PROXY_MODES } from "./proxy.js";
 import { SPEC_PROFILE_CHOICES } from "./spec-export.js";
 import { parseToolPolicies } from "./tool-protocol.js";
@@ -562,6 +568,15 @@ export const SETTINGS_SCHEMA: Schema = {
 		parse: parsePanePlaces,
 		keywords: ["panel", "pane", "taşı", "move", "dock", "yerleşim", "layout", "jira", "confluence"],
 		assistant: "write",
+	},
+	paneOrder: {
+		key: "paneOrder",
+		category: "panels",
+		label: null,
+		type: "custom",
+		parse: parsePaneOrder,
+		keywords: [],
+		assistant: "hidden",
 	},
 	rightDock: {
 		key: "rightDock",
@@ -1303,13 +1318,13 @@ export function findSettings(
 	return found.sort((a, b) => named(a) - named(b));
 }
 
-/** The settings a category's "Reset" puts back: those the window shows on rows, and where the panes dock. */
+/** The settings a category's "Reset" puts back: those the window shows on rows, and where the panes dock and in what order. */
 export function resettable(category: SettingCategory): (keyof Settings)[] {
 	return SETTING_DEFS.filter(
 		(def) =>
 			def.category === category &&
-			def.assistant !== "hidden" &&
-			(def.label !== null || def.key === "panePlaces"),
+			((def.assistant !== "hidden" && (def.label !== null || def.key === "panePlaces")) ||
+				def.key === "paneOrder"),
 	).map((def) => def.key);
 }
 

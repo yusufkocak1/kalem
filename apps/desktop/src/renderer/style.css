@@ -6387,7 +6387,8 @@ body.dock-dragging * {
 
 .dock-drop[hidden],
 .dock-drop-zone[hidden],
-.dock-drag-ghost[hidden] {
+.dock-drag-ghost[hidden],
+.dock-drop-marker[hidden] {
 	display: none;
 }
 
@@ -6439,6 +6440,15 @@ body.dock-dragging * {
 	font-size: 13px;
 	font-weight: 600;
 	box-shadow: var(--app-shadow);
+}
+
+/* Where among an edge's buttons the dragged pane goes. */
+.dock-drop-marker {
+	position: fixed;
+	z-index: 46;
+	border-radius: 2px;
+	background: var(--app-accent);
+	pointer-events: none;
 }
 
 .dock-drag-ghost {

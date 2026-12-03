@@ -15,6 +15,7 @@ import {
 	movePane,
 	panesIn,
 	placeOf,
+	placePane,
 	placesFor,
 	shownPane,
 	togglePane,
@@ -198,13 +199,77 @@ export function createDocks(options: DocksOptions): Docks {
 		class: "dock-drag-ghost",
 		attrs: { hidden: "", "aria-hidden": "true" },
 	});
-	document.body.append(dropOverlay, ghost);
+	const marker = el("div", {
+		class: "dock-drop-marker",
+		attrs: { hidden: "", "aria-hidden": "true" },
+	});
+	document.body.append(dropOverlay, ghost, marker);
 
 	interface DragSource {
 		label(): string;
 		/** The docks it can go to; the one it is in now is left out. */
 		targets(): readonly Dock[];
 		drop(dock: Dock): void;
+		/** Dropped among the buttons on an edge: the docks it can go to so, and the drop. */
+		slots?(): readonly Dock[];
+		dropBefore?(dock: Dock, before: ToolPane | null): void;
+	}
+
+	interface Slot {
+		readonly dock: Dock;
+		readonly before: ToolPane | null;
+	}
+
+	/** The place among a stripe's buttons under the pointer, with the marker drawn there. */
+	function slotAt(x: number, y: number, docks: readonly Dock[]): Slot | null {
+		for (const dock of docks) {
+			const stripe = views[dock].stripe;
+			if (stripe.hidden) continue;
+			const box = stripe.getBoundingClientRect();
+			if (box.width === 0 && box.height === 0) continue;
+			const reach = 16;
+			if (
+				x < box.left - reach ||
+				x > box.right + reach ||
+				y < box.top - reach ||
+				y > box.bottom + reach
+			) {
+				continue;
+			}
+			const across = dock === "bottom";
+			const buttons = [...stripe.querySelectorAll<HTMLElement>(".stripe-button[data-pane]")];
+			const next = buttons.find((button) => {
+				const each = button.getBoundingClientRect();
+				return across ? x < each.left + each.width / 2 : y < each.top + each.height / 2;
+			});
+			const edge = next ?? buttons.at(-1);
+			const edgeBox = edge?.getBoundingClientRect();
+			const at =
+				edgeBox === undefined
+					? across
+						? box.left
+						: box.top
+					: next === undefined
+						? across
+							? edgeBox.right
+							: edgeBox.bottom
+						: across
+							? edgeBox.left
+							: edgeBox.top;
+			if (across) {
+				marker.style.left = `${at - 1}px`;
+				marker.style.top = `${box.top + 2}px`;
+				marker.style.width = "3px";
+				marker.style.height = `${box.height - 4}px`;
+			} else {
+				marker.style.left = `${box.left + 3}px`;
+				marker.style.top = `${at - 1}px`;
+				marker.style.width = `${box.width - 6}px`;
+				marker.style.height = "3px";
+			}
+			return { dock, before: (next?.dataset.pane as ToolPane | undefined) ?? null };
+		}
+		return null;
 	}
 
 	function draggable(handle: HTMLElement, source: () => DragSource | null): void {
@@ -213,8 +278,10 @@ export function createDocks(options: DocksOptions): Docks {
 			const what = source();
 			if (what === null) return;
 			const targets = what.targets();
+			const slots = what.slots?.() ?? [];
 			let dragging = false;
 			let target: Dock | null = null;
+			let slot: Slot | null = null;
 			const start = (): void => {
 				dragging = true;
 				closeMenu();
@@ -231,7 +298,12 @@ export function createDocks(options: DocksOptions): Docks {
 				}
 				ghost.style.left = `${moved.clientX + 12}px`;
 				ghost.style.top = `${moved.clientY + 12}px`;
-				const dock = dropDock(moved.clientX, moved.clientY, window.innerWidth, window.innerHeight);
+				slot = slotAt(moved.clientX, moved.clientY, slots);
+				marker.hidden = slot === null;
+				const dock =
+					slot === null
+						? dropDock(moved.clientX, moved.clientY, window.innerWidth, window.innerHeight)
+						: null;
 				target = dock !== null && targets.includes(dock) ? dock : null;
 				for (const [dock, zone] of zones) zone.classList.toggle("active", dock === target);
 			};
@@ -243,6 +315,7 @@ export function createDocks(options: DocksOptions): Docks {
 				if (!dragging) return;
 				dropOverlay.hidden = true;
 				ghost.hidden = true;
+				marker.hidden = true;
 				document.body.classList.remove("dock-dragging");
 				// The click that ends a drag does not also toggle the pane.
 				const swallow = (click: Event): void => {
@@ -251,7 +324,9 @@ export function createDocks(options: DocksOptions): Docks {
 				};
 				window.addEventListener("click", swallow, { capture: true, once: true });
 				setTimeout(() => window.removeEventListener("click", swallow, { capture: true }), 0);
-				if (drop && target !== null) what.drop(target);
+				if (!drop) return;
+				if (slot !== null) what.dropBefore?.(slot.dock, slot.before);
+				else if (target !== null) what.drop(target);
 			};
 			const up = (): void => end(true);
 			const cancel = (): void => end(false);
@@ -275,6 +350,8 @@ export function createDocks(options: DocksOptions): Docks {
 			return DOCKS.filter((dock) => dock !== place && placesFor(pane).includes(dock));
 		},
 		drop: (dock) => options.update(movePane(options.settings(), pane, dock)),
+		slots: () => DOCKS.filter((dock) => placesFor(pane).includes(dock)),
+		dropBefore: (dock, before) => options.update(placePane(options.settings(), pane, dock, before)),
 	});
 	if (options.side !== undefined) {
 		const side = options.side;

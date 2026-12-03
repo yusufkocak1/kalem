@@ -46,6 +46,19 @@ export const knownPanes = (places: PanePlaces): ToolPane[] => [
 	...Object.keys(places).filter(isExtensionPane),
 ];
 
+/** The panes' order the user dragged them to: known panes once each. */
+export function parsePaneOrder(value: unknown): ToolPane[] {
+	if (!Array.isArray(value)) return [];
+	return [...new Set(value.filter(isToolPane))].slice(0, 80);
+}
+
+/** Every pane the settings know of, in the order the user put them; those not ordered yet after, as Kalem has them. */
+export function orderedPanes(settings: Pick<Settings, "panePlaces" | "paneOrder">): ToolPane[] {
+	const known = knownPanes(settings.panePlaces);
+	const ordered = settings.paneOrder.filter((pane) => known.includes(pane));
+	return [...ordered, ...known.filter((pane) => !ordered.includes(pane))];
+}
+
 export const DEFAULT_PANE_PLACES: PanePlaces = {
 	outline: "left",
 	files: "left",
@@ -128,7 +141,7 @@ export function panesIn(
 	dock: Dock,
 	available: (pane: ToolPane) => boolean,
 ): ToolPane[] {
-	return knownPanes(settings.panePlaces).filter(
+	return orderedPanes(settings).filter(
 		(pane) => placeOf(settings.panePlaces, pane) === dock && available(pane),
 	);
 }
@@ -171,6 +184,32 @@ export function movePane(settings: Settings, pane: ToolPane, place: PanePlace): 
 	const panePlaces = { ...settings.panePlaces, [pane]: place };
 	if (place === "hidden") return { panePlaces };
 	return { panePlaces, ...dockPatch(place, { open: true, pane }) };
+}
+
+/**
+ * The settings that put a pane in a dock before another pane there, or
+ * last when `before` is `null`; moved from another dock, it is shown there.
+ */
+export function placePane(
+	settings: Settings,
+	pane: ToolPane,
+	dock: Dock,
+	before: ToolPane | null,
+): Partial<Settings> {
+	if (!placesFor(pane).includes(dock) || before === pane) return {};
+	const order = orderedPanes(settings).filter((each) => each !== pane);
+	const inDock = order.filter((each) => placeOf(settings.panePlaces, each) === dock);
+	const anchor = before !== null && inDock.includes(before) ? before : null;
+	const last = inDock.at(-1);
+	const at =
+		anchor !== null
+			? order.indexOf(anchor)
+			: last === undefined
+				? order.length
+				: order.indexOf(last) + 1;
+	order.splice(at, 0, pane);
+	const moved = placeOf(settings.panePlaces, pane) === dock ? {} : movePane(settings, pane, dock);
+	return { ...moved, paneOrder: order };
 }
 
 /** A stripe button's click: shows the pane, or closes its dock when it already shows it. */
