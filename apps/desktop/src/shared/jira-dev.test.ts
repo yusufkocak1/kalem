@@ -143,23 +143,23 @@ describe("development", () => {
 						{
 							name: "feature/QR-28278-offload",
 							url: "https://git.example.com/b/1",
-							repository: { name: "quickres-web" },
+							repository: { name: "orion-web" },
 							lastCommit: {
 								authorTimestamp: 1762500000000,
-								author: { name: "Yusuf" },
+								author: { name: "Mert" },
 								message: "fix",
 							},
 						},
 					],
 					repositories: [
 						{
-							name: "quickres-web",
+							name: "orion-web",
 							commits: [
 								{
 									displayId: "a1b2c3d",
 									message: "QR-28278 first\n\nbody",
 									authorTimestamp: 1762000000000,
-									author: { name: "Yusuf" },
+									author: { name: "Mert" },
 									url: "u1",
 								},
 								{
@@ -177,8 +177,8 @@ describe("development", () => {
 							name: "QR-28278 Acente offload",
 							url: "https://git.example.com/pr/9",
 							status: "MERGED",
-							author: { name: "Yusuf" },
-							source: { branch: "feature/QR-28278", repository: { name: "quickres-web" } },
+							author: { name: "Mert" },
+							source: { branch: "feature/QR-28278", repository: { name: "orion-web" } },
 							destination: { branch: "develop" },
 							lastUpdate: "2026-11-07T11:00:00.000+0300",
 						},
@@ -189,12 +189,12 @@ describe("development", () => {
 		expect(developmentItemsOf(detail, "commits").map((c) => [c.title, c.detail, c.author])).toEqual(
 			[
 				["fffffffffff", "QR-28278 second", "Cendel"],
-				["a1b2c3d", "QR-28278 first", "Yusuf"],
+				["a1b2c3d", "QR-28278 first", "Mert"],
 			],
 		);
 		expect(developmentItemsOf(detail, "branches")[0]).toMatchObject({
 			title: "feature/QR-28278-offload",
-			repository: "quickres-web",
+			repository: "orion-web",
 			url: "https://git.example.com/b/1",
 		});
 		expect(developmentItemsOf(detail, "pullRequests")[0]).toMatchObject({

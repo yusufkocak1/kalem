@@ -884,7 +884,7 @@ describe("ConfluenceClient", () => {
 							version: {
 								number: 3,
 								when: "2026-10-01T10:00:00.000Z",
-								by: { displayName: "Yusuf Koçak" },
+								by: { displayName: "Deniz Aydın" },
 							},
 						},
 					],
@@ -903,7 +903,7 @@ describe("ConfluenceClient", () => {
 				size: 2048,
 				mediaType: "application/pdf",
 				modified: Date.parse("2026-10-01T10:00:00.000Z"),
-				author: "Yusuf Koçak",
+				author: "Deniz Aydın",
 				version: 3,
 			},
 			{

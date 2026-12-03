@@ -7,7 +7,7 @@ describe("parseProfiles", () => {
 		const profiles = parseProfiles([
 			{
 				id: "qr",
-				name: " QuickRes ",
+				name: " Orion ",
 				folders: ["/a", "relative", "/a"],
 				overrides: { jiraProject: "qr", theme: "dark" },
 			},
@@ -18,7 +18,7 @@ describe("parseProfiles", () => {
 		expect(profiles).toEqual([
 			{
 				id: "qr",
-				name: "QuickRes",
+				name: "Orion",
 				color: "#0f766e",
 				folders: ["/a"],
 				overrides: { jiraProject: "QR" },
@@ -29,8 +29,8 @@ describe("parseProfiles", () => {
 
 describe("profileId", () => {
 	it("makes a unique slug", () => {
-		expect(profileId("Quick Res", [])).toBe("quick-res");
-		expect(profileId("Quick Res", ["quick-res"])).toBe("quick-res-2");
+		expect(profileId("Orion Web", [])).toBe("orion-web");
+		expect(profileId("Orion Web", ["orion-web"])).toBe("orion-web-2");
 		expect(profileId("Işık Şirketi", [])).toBe("isik-sirketi");
 	});
 });
@@ -61,15 +61,15 @@ describe("workContextPrompt", () => {
 	});
 
 	it("names the profile, its project, its space and the user's notes", () => {
-		const text = workContextPrompt("QuickRes", {
+		const text = workContextPrompt("Orion", {
 			...DEFAULT_SETTINGS,
 			jiraProject: "QR",
-			confluenceSpace: "QUICKRES",
+			confluenceSpace: "ORION",
 			assistantContext: "Analyses follow the QR template.",
 		});
-		expect(text).toContain('"QuickRes"');
+		expect(text).toContain('"Orion"');
 		expect(text).toContain("project = QR");
-		expect(text).toContain('space = "QUICKRES"');
+		expect(text).toContain('space = "ORION"');
 		expect(text).toContain("Analyses follow the QR template.");
 	});
 });

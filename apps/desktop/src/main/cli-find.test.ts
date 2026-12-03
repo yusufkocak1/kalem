@@ -442,8 +442,8 @@ describe("what Windows itself knows", () => {
 	it("reads paths printed as character codes", () => {
 		const codes = (text: string): string =>
 			[...text].map((letter) => letter.charCodeAt(0)).join(" ");
-		expect(fromCodes(`${codes("C:\\Users\\Koçak\\claude.exe")}\r\n\r\nnot numbers\r\n`)).toEqual([
-			"C:\\Users\\Koçak\\claude.exe",
+		expect(fromCodes(`${codes("C:\\Users\\Deniz\\claude.exe")}\r\n\r\nnot numbers\r\n`)).toEqual([
+			"C:\\Users\\Deniz\\claude.exe",
 		]);
 	});
 

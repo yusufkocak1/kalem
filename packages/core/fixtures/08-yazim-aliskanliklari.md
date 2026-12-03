@@ -32,5 +32,5 @@ Başlık metni
 Satır sonunda üç boşlukla sert satır sonu   
 sonraki satır.
 
-Windows yolu C:\Users\yusuf\belgeler ve under_score_ ve ***kalın italik***.
+Windows yolu C:\Users\mert\belgeler ve under_score_ ve ***kalın italik***.
 

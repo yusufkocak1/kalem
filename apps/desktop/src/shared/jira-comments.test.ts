@@ -21,10 +21,10 @@ import {
 
 describe("parsePersonName", () => {
 	it("splits a name and its team after a dash", () => {
-		expect(parsePersonName("GULDEN BAYKARA - Quickres Analist Takimi")).toEqual({
-			name: "Gulden Baykara",
-			team: "Quickres Analist Takimi",
-			full: "GULDEN BAYKARA - Quickres Analist Takimi",
+		expect(parsePersonName("SELIN AKTAS - Orion Analist Takimi")).toEqual({
+			name: "Selin Aktas",
+			team: "Orion Analist Takimi",
+			full: "SELIN AKTAS - Orion Analist Takimi",
 		});
 	});
 
@@ -122,15 +122,15 @@ describe("dates and durations", () => {
 describe("filters", () => {
 	const comments = [
 		{
-			author: "GULDEN BAYKARA - Quickres Analist Takimi",
-			authorId: "gulden",
+			author: "SELIN AKTAS - Orion Analist Takimi",
+			authorId: "selin",
 			body: "Analiz",
 			html: null,
 		},
 		{ author: "Ao.jiraadmin", authorId: "ao.jiraadmin", body: "Otomatik", html: null },
 		{
-			author: "YUSUF KOCAK - Quickres Gelistirme Takimi",
-			authorId: "yusuf",
+			author: "MERT YILDIZ - Orion Gelistirme Takimi",
+			authorId: "mert",
 			body: "!shot.png!",
 			html: null,
 		},
@@ -145,16 +145,16 @@ describe("filters", () => {
 	it("keeps people, attachments, a person or a team", () => {
 		const pick = (filter: Partial<CommentFilter>) =>
 			filterComments(comments, { ...NO_COMMENT_FILTER, ...filter }).map((c) => c.authorId);
-		expect(pick({ humansOnly: true })).toEqual(["gulden", "yusuf", "can"]);
-		expect(pick({ attachmentsOnly: true })).toEqual(["yusuf", "can"]);
-		expect(pick({ person: "Gulden Baykara" })).toEqual(["gulden"]);
-		expect(pick({ team: "Quickres Gelistirme Takimi" })).toEqual(["yusuf"]);
+		expect(pick({ humansOnly: true })).toEqual(["selin", "mert", "can"]);
+		expect(pick({ attachmentsOnly: true })).toEqual(["mert", "can"]);
+		expect(pick({ person: "Selin Aktas" })).toEqual(["selin"]);
+		expect(pick({ team: "Orion Gelistirme Takimi" })).toEqual(["mert"]);
 	});
 
 	it("lists the people and teams", () => {
 		expect(commentPeople(comments).teams).toEqual([
-			"Quickres Analist Takimi",
-			"Quickres Gelistirme Takimi",
+			"Orion Analist Takimi",
+			"Orion Gelistirme Takimi",
 		]);
 		expect(isBotAuthor("Automation for Jira", "")).toBe(true);
 		expect(isBotAuthor("Işıl Şen", "isil.sen")).toBe(false);

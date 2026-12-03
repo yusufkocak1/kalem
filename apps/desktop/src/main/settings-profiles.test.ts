@@ -23,10 +23,10 @@ describe("SettingsStore with work profiles", () => {
 		store.update({ workspaces: ["/code/notes"] });
 		store.updateSettings({ theme: "dark" });
 		store.saveProfile({
-			name: "QuickRes",
+			name: "Orion",
 			color: "#2563eb",
-			folders: ["/code/quickres", "/code/quickpack"],
-			overrides: { jiraProject: "QR", confluenceSpace: "QUICKRES" },
+			folders: ["/code/orion", "/code/nova"],
+			overrides: { jiraProject: "QR", confluenceSpace: "ORION" },
 		});
 		store.saveProfile({
 			name: "BookinWS",
@@ -40,11 +40,11 @@ describe("SettingsStore with work profiles", () => {
 	it("lays the active profile's own settings over the shared ones", () => {
 		const store = twoProfiles();
 		expect(store.settings.jiraProject).toBe("");
-		store.switchProfile("quickres");
+		store.switchProfile("orion");
 		expect(store.settings).toMatchObject({
 			theme: "dark",
 			jiraProject: "QR",
-			confluenceSpace: "QUICKRES",
+			confluenceSpace: "ORION",
 		});
 		store.switchProfile("bookinws");
 		expect(store.settings).toMatchObject({
@@ -56,20 +56,20 @@ describe("SettingsStore with work profiles", () => {
 
 	it("opens the profile's folders and brings the loose ones back after", () => {
 		const store = twoProfiles();
-		store.switchProfile("quickres");
-		expect(store.state.workspaces).toEqual(["/code/quickres", "/code/quickpack"]);
-		store.update({ workspaces: ["/code/quickres"] });
+		store.switchProfile("orion");
+		expect(store.state.workspaces).toEqual(["/code/orion", "/code/nova"]);
+		store.update({ workspaces: ["/code/orion"] });
 		store.switchProfile("bookinws");
 		expect(store.state.workspaces).toEqual(["/code/bws"]);
-		store.switchProfile("quickres");
-		expect(store.state.workspaces).toEqual(["/code/quickres"]);
+		store.switchProfile("orion");
+		expect(store.state.workspaces).toEqual(["/code/orion"]);
 		store.switchProfile(null);
 		expect(store.state.workspaces).toEqual(["/code/notes"]);
 	});
 
 	it("writes a profile's own setting to it and a shared one to all", () => {
 		const store = twoProfiles();
-		store.switchProfile("quickres");
+		store.switchProfile("orion");
 		store.updateSettings({ confluenceSpace: "QR2", theme: "light" });
 		store.switchProfile("bookinws");
 		expect(store.settings.confluenceSpace).toBe("BWS");
@@ -78,12 +78,12 @@ describe("SettingsStore with work profiles", () => {
 
 	it("takes a setting in and lets it go", () => {
 		const store = twoProfiles();
-		store.switchProfile("quickres");
+		store.switchProfile("orion");
 		store.updateSettings({ assistantApprovals: "all" });
 		store.setOwn("assistantApprovals", true);
 		store.switchProfile("bookinws");
 		store.updateSettings({ assistantApprovals: "ask" });
-		store.switchProfile("quickres");
+		store.switchProfile("orion");
 		expect(store.settings.assistantApprovals).toBe("all");
 		store.setOwn("assistantApprovals", false);
 		expect(store.settings.assistantApprovals).toBe("ask");
@@ -96,8 +96,8 @@ describe("SettingsStore with work profiles", () => {
 		store.switchProfile("bookinws");
 		expect(store.shownFolders).toEqual([
 			{ path: "/code/bws", profile: "bookinws" },
-			{ path: "/code/quickres", profile: "quickres" },
-			{ path: "/code/quickpack", profile: "quickres" },
+			{ path: "/code/orion", profile: "orion" },
+			{ path: "/code/nova", profile: "orion" },
 		]);
 		store.updateSettings({ profilesSideBySide: false });
 		expect(store.shownFolders).toEqual([{ path: "/code/bws", profile: "bookinws" }]);
@@ -105,9 +105,9 @@ describe("SettingsStore with work profiles", () => {
 
 	it("keeps it all across a restart", async () => {
 		const store = twoProfiles();
-		store.switchProfile("quickres");
+		store.switchProfile("orion");
 		const again = new SettingsStore(file);
-		expect(again.activeProfile?.name).toBe("QuickRes");
+		expect(again.activeProfile?.name).toBe("Orion");
 		expect(again.settings.jiraProject).toBe("QR");
 		expect(JSON.parse(await readFile(file, "utf8")).settings.jiraProject).toBe(
 			DEFAULT_SETTINGS.jiraProject,
@@ -116,16 +116,16 @@ describe("SettingsStore with work profiles", () => {
 
 	it("saves the active profile's name, folders and own settings together", () => {
 		const store = twoProfiles();
-		store.switchProfile("quickres");
+		store.switchProfile("orion");
 		store.saveProfile({
-			id: "quickres",
-			name: "QuickRes Team",
+			id: "orion",
+			name: "Orion Team",
 			color: "#16a34a",
-			folders: ["/code/quickres"],
+			folders: ["/code/orion"],
 			overrides: { assistantContext: "Analyses follow the QR template." },
 		});
-		expect(store.activeProfile).toMatchObject({ name: "QuickRes Team", color: "#16a34a" });
-		expect(store.state.workspaces).toEqual(["/code/quickres"]);
+		expect(store.activeProfile).toMatchObject({ name: "Orion Team", color: "#16a34a" });
+		expect(store.state.workspaces).toEqual(["/code/orion"]);
 		expect(store.settings).toMatchObject({
 			jiraProject: "QR",
 			assistantContext: "Analyses follow the QR template.",
@@ -134,8 +134,8 @@ describe("SettingsStore with work profiles", () => {
 
 	it("goes back to no profile when the active one is deleted", () => {
 		const store = twoProfiles();
-		store.switchProfile("quickres");
-		store.deleteProfile("quickres");
+		store.switchProfile("orion");
+		store.deleteProfile("orion");
 		expect(store.activeProfile).toBeNull();
 		expect(store.state.workspaces).toEqual(["/code/notes"]);
 		expect(store.state.profiles.map((profile) => profile.id)).toEqual(["bookinws"]);

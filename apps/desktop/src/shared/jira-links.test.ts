@@ -5,7 +5,7 @@ describe("linkCardOf", () => {
 	it("takes a Confluence page's title from the link text, without the site's name", () => {
 		expect(
 			linkCardOf(
-				"https://wiki.thy.com/pages/viewpage.action?pageId=123",
+				"https://wiki.example.com/pages/viewpage.action?pageId=123",
 				"TK PNRı Olmayan Bilette PNR Alanının Dolu Gelmesi - Doğrudan Satış ve Çağrı Merkezi Çözümleri Müdürlüğü - Confluence",
 			),
 		).toEqual({
@@ -33,11 +33,8 @@ describe("linkCardOf", () => {
 
 	it("knows pull requests and commits", () => {
 		expect(
-			linkCardOf(
-				"https://bitbucket.x.com/projects/QR/repos/quickres/pull-requests/12/overview",
-				"",
-			),
-		).toMatchObject({ kind: "pullRequest", title: "#12", subtitle: "QR/quickres" });
+			linkCardOf("https://bitbucket.x.com/projects/QR/repos/orion/pull-requests/12/overview", ""),
+		).toMatchObject({ kind: "pullRequest", title: "#12", subtitle: "QR/orion" });
 		expect(linkCardOf("https://github.com/a/b/commit/0123456789abcdef", "")).toMatchObject({
 			kind: "commit",
 			title: "0123456789",

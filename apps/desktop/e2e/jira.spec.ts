@@ -115,7 +115,7 @@ test("opens a Jira issue named on a Confluence page in Kalem, and docks the pane
 	await expect(all).toContainText("Story OriginBusiness Requirement");
 	await expect(all).toContainText("TeamKırmızı");
 	await expect(all).toContainText("ReporterMehmet");
-	await expect(all).toContainText("AnalistKubra Danis");
+	await expect(all).toContainText("AnalistElif Arslan");
 	await expect(all).toContainText("Time In Open5d 10h");
 	await expect(all).not.toContainText("Time In Test");
 	await expect(all).not.toContainText("TimeInStatus");
@@ -155,15 +155,15 @@ test("opens a Jira issue named on a Confluence page in Kalem, and docks the pane
 	// The chips save at once; a failed save puts the old value back.
 	await jira.locator('.jira-field-chip[aria-label="Assignee"]').click();
 	await jira
-		.locator(".jira-picker:not([hidden]) .jira-picker-item", { hasText: "Yusuf Kocak" })
+		.locator(".jira-picker:not([hidden]) .jira-picker-item", { hasText: "Mert Yildiz" })
 		.click();
-	await expect(jira.locator('.jira-field-chip[aria-label="Assignee"]')).toHaveText("Yusuf Kocak");
+	await expect(jira.locator('.jira-field-chip[aria-label="Assignee"]')).toHaveText("Mert Yildiz");
 	await expect
 		.poll(() => jiraServer.edits.at(-1))
 		.toEqual({
 			method: "PUT",
 			path: "/rest/api/2/issue/QR-1/assignee",
-			body: { name: "yusuf" },
+			body: { name: "mert" },
 		});
 	await jira.locator('.jira-field-chip[aria-label="Sprint"]').click();
 	await expect(
@@ -235,8 +235,8 @@ test("opens a Jira issue named on a Confluence page in Kalem, and docks the pane
 	await expect(jira.locator(".jira-description-editor")).toHaveCount(0);
 	await jira.locator('.jira-tab[data-tab="comments"]').click();
 	const comments = jira.locator(".jira-comment");
-	await expect(comments.nth(0).locator(".jira-comment-author")).toHaveText("Gulden Baykara");
-	await expect(comments.nth(0).locator(".jira-team-badge")).toHaveText("Quickres Analist Takimi");
+	await expect(comments.nth(0).locator(".jira-comment-author")).toHaveText("Selin Aktas");
+	await expect(comments.nth(0).locator(".jira-team-badge")).toHaveText("Orion Analist Takimi");
 	await expect(comments.nth(0).locator(".jira-mention")).toHaveText("@Isil Sen");
 	await expect(comments.nth(0).locator(".jira-markdown p")).toHaveCount(4);
 	// A picture pasted into JEditor comes from its servlet, signed in, and shows as a picture.
@@ -267,7 +267,7 @@ test("opens a Jira issue named on a Confluence page in Kalem, and docks the pane
 	await jira.locator(".jira-filter-chip", { hasText: "With attachments" }).click();
 	await expect(comments).toHaveCount(2);
 	await jira.locator(".jira-filter-chip", { hasText: "With attachments" }).click();
-	await jira.getByLabel("Filter by person or team").selectOption("team:Quickres Analist Takimi");
+	await jira.getByLabel("Filter by person or team").selectOption("team:Orion Analist Takimi");
 	await expect(comments).toHaveCount(1);
 	await jira.getByLabel("Filter by person or team").selectOption("");
 	await expect(comments).toHaveCount(4);
@@ -340,7 +340,7 @@ test("opens a Jira issue named on a Confluence page in Kalem, and docks the pane
 	const choices = worklog.locator(".combo-list:not([hidden]) .combo-option");
 	await expect(servis).toHaveAttribute("placeholder", "Choose…");
 	await sirket.click();
-	await expect(choices).toHaveText(["TKAO - Türk Hava Yolları A.O."]);
+	await expect(choices).toHaveText(["ACME - Acme Holding A.Ş."]);
 	await page.keyboard.press("Escape");
 	await expect(worklog.locator(".jira-worklog-diagnostics")).toBeHidden();
 	await worklog.locator('.jira-worklog-chip[data-hours="5"]').click();
@@ -356,18 +356,18 @@ test("opens a Jira issue named on a Confluence page in Kalem, and docks the pane
 	await page.keyboard.type("s");
 	await expect(choices).toHaveText([
 		"Sigorta Servisi",
-		"Satış Kanalı (QuickRes) Uygulaması",
+		"Satış Kanalı (Orion) Uygulaması",
 		"Ana Sayfa Servisi",
 	]);
 	await page.keyboard.type("a");
-	await expect(choices).toHaveText(["Satış Kanalı (QuickRes) Uygulaması", "Ana Sayfa Servisi"]);
+	await expect(choices).toHaveText(["Satış Kanalı (Orion) Uygulaması", "Ana Sayfa Servisi"]);
 	await page.keyboard.press("Enter");
-	await expect(servis).toHaveValue("Satış Kanalı (QuickRes) Uygulaması");
+	await expect(servis).toHaveValue("Satış Kanalı (Orion) Uygulaması");
 	await sirket.click();
-	await page.keyboard.type("türk");
-	await expect(choices).toHaveText(["TKAO - Türk Hava Yolları A.O."]);
+	await page.keyboard.type("acme");
+	await expect(choices).toHaveText(["ACME - Acme Holding A.Ş."]);
 	await page.keyboard.press("Enter");
-	await expect(sirket).toHaveValue("TKAO - Türk Hava Yolları A.O.");
+	await expect(sirket).toHaveValue("ACME - Acme Holding A.Ş.");
 	await worklog.locator(".jira-worklog-submit").click();
 	await expect(worklog.locator(".jira-worklog-status")).toHaveText("5h logged on QR-1.");
 	expect(jiraServer.worklogs[0]).toMatchObject({
@@ -381,7 +381,7 @@ test("opens a Jira issue named on a Confluence page in Kalem, and docks the pane
 		comment: "Working on issue QR-1",
 		attributes: {
 			_Servis_: { name: "Servis", workAttributeId: 102, value: "3351" },
-			_Sirket_: { name: "Faturalandırılacak Şirket", workAttributeId: 21, value: "TKAO" },
+			_Sirket_: { name: "Faturalandırılacak Şirket", workAttributeId: 21, value: "ACME" },
 		},
 	});
 	await expect(worklog.locator(".jira-worklog-summary")).toHaveText("Spent 17h · Remaining 8h");
@@ -390,7 +390,7 @@ test("opens a Jira issue named on a Confluence page in Kalem, and docks the pane
 		.poll(async () =>
 			JSON.parse(await readFile(join(userData, "jira-worklog.json"), "utf8").catch(() => "{}")),
 		)
-		.toEqual({ [jiraServer.site]: { _Sirket_: "TKAO", _Servis_: "3351" } });
+		.toEqual({ [jiraServer.site]: { _Sirket_: "ACME", _Servis_: "3351" } });
 	// A sub-task opens in the same dialog, and Back returns.
 	await jira.locator('.jira-tab[data-tab="subtasks"]').click();
 	await jira.locator('.jira-row[data-key="QR-2"]').click();
@@ -479,7 +479,7 @@ test("opens a Jira issue named on a Confluence page in Kalem, and docks the pane
 		originTaskId: "10001",
 		timeSpentSeconds: 3 * 3600,
 		comment: "Working on issue QR-1",
-		attributes: { _Servis_: { value: "3351" }, _Sirket_: { value: "TKAO" } },
+		attributes: { _Servis_: { value: "3351" }, _Sirket_: { value: "ACME" } },
 	});
 	await expect(page.locator(".jira-dialog")).toBeHidden();
 
