@@ -9,7 +9,7 @@ import { randomUUID } from "node:crypto";
 import { readFile, stat } from "node:fs/promises";
 import { join } from "node:path";
 import type { IpcMainInvokeEvent, Session, WebContents } from "electron";
-import { BrowserWindow, dialog, ipcMain, net, session, shell, WebContentsView } from "electron";
+import { BrowserWindow, dialog, ipcMain, session, shell, WebContentsView } from "electron";
 import type { ExtensionEditorTab, ExtensionStatusItem } from "../shared/bridge.js";
 import type {
 	ExtensionCall,
@@ -39,6 +39,7 @@ import { fileCall } from "./extension-files.js";
 import { ExtensionProcesses, parseSpawnRequest } from "./extension-process.js";
 import type { ExtensionStore } from "./extension-store.js";
 import UI_STYLE from "./extension-ui-kit.kit.css";
+import { fetchWithoutRedirects } from "./net-manual.js";
 import { networkLog } from "./network-log.js";
 import { EXTENSION_SCHEME } from "./protocol.js";
 
@@ -100,7 +101,7 @@ const MAX_LOG_LINES = 200;
 const TOOL_TIMEOUT = 5 * 60_000;
 
 const fetchTraced = networkLog.trace("extensions", (url: string, init?: RequestInit) =>
-	net.fetch(url, init),
+	fetchWithoutRedirects(url, init),
 );
 
 const partitionOf = (id: string): string => `persist:kalem-ext-${id}`;
@@ -650,6 +651,8 @@ export class ExtensionHost {
 	): Promise<ExtensionHttpResponse> {
 		const request = parseHttpRequest(rawInit);
 		let url = typeof rawUrl === "string" ? rawUrl : "";
+		let method = request.method;
+		let payload = request.body;
 		const values = await this.#options.store.settingsOf(running.manifest.id);
 		const hosts = [
 			...running.granted.http,
@@ -662,9 +665,9 @@ export class ExtensionHost {
 				);
 			}
 			const response = await fetchTraced(url, {
-				method: request.method,
+				method,
 				headers: request.headers,
-				...(request.body === null ? {} : { body: request.body }),
+				...(payload === null ? {} : { body: payload }),
 				redirect: "manual",
 				signal: AbortSignal.timeout(request.timeoutMs),
 			});
@@ -672,6 +675,10 @@ export class ExtensionHost {
 			if (response.status >= 300 && response.status < 400 && location !== null) {
 				await response.body?.cancel().catch(() => {});
 				url = new URL(location, url).toString();
+				if (response.status === 303 || (method === "POST" && response.status <= 302)) {
+					method = "GET";
+					payload = null;
+				}
 				continue;
 			}
 			const length = Number(response.headers.get("content-length") ?? 0);
