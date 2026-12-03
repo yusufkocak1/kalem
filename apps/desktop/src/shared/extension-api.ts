@@ -142,6 +142,13 @@ export const UI_SCRIPT = `(() => {
 	let hasEditorData = false;
 	let next = 0;
 	const params = new URLSearchParams(location.search);
+	// Kalem says when the pane is out of sight: a hidden pane's page is otherwise "visible".
+	let outOfSight = false;
+	const native = (name) => Object.getOwnPropertyDescriptor(Document.prototype, name).get.call(document);
+	try {
+		Object.defineProperty(document, "visibilityState", { configurable: true, get: () => (outOfSight ? "hidden" : native("visibilityState")) });
+		Object.defineProperty(document, "hidden", { configurable: true, get: () => outOfSight || native("hidden") });
+	} catch {}
 	window.addEventListener("message", (event) => {
 		if (event.source !== window.parent) return;
 		const data = event.data;
@@ -162,6 +169,10 @@ export const UI_SCRIPT = `(() => {
 			for (const listener of settingsListeners) listener();
 		} else if (data.kalem === "workspace") {
 			for (const listener of workspaceListeners) listener(data.workspace);
+		} else if (data.kalem === "visibility") {
+			if (outOfSight === !data.visible) return;
+			outOfSight = !data.visible;
+			document.dispatchEvent(new Event("visibilitychange"));
 		} else if (data.kalem === "theme") {
 			for (const [name, value] of Object.entries(data.vars)) document.documentElement.style.setProperty(name, value);
 			document.documentElement.dataset.theme = data.dark ? "dark" : "light";

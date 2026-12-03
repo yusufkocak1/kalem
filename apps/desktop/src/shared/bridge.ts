@@ -965,7 +965,7 @@ export interface ExtensionInfo {
 	readonly installedAt: number;
 	readonly registry: string | null;
 	readonly blocked: string | null;
-	readonly status: "stopped" | "starting" | "running" | "failed";
+	readonly status: "stopped" | "idle" | "starting" | "running" | "failed";
 	readonly error: string | null;
 	readonly log: readonly string[];
 	readonly settings: Readonly<Record<string, SettingValue>>;

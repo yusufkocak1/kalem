@@ -205,7 +205,7 @@ export function registerExtensionIpc(ctx: ExtensionIpcContext): () => Promise<vo
 
 	ipcMain.handle(CHANNEL.extensionSetEnabled, async (_event, id: unknown, enabled: unknown) => {
 		await store.setEnabled(text(id), enabled === true);
-		if (enabled === true) await host.start(text(id));
+		if (enabled === true) await host.enable(text(id));
 		else host.stop(text(id));
 		ctx.broadcast();
 	});
