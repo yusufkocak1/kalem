@@ -272,7 +272,7 @@ test.describe("destroy sonrası sızıntı", () => {
 
 	test("söküp yeniden kurmak DOM'u büyütmüyor", async ({ page }) => {
 		/*
-		 * Playground ve `apps/notlar` editörü **aynı elemanın üstünde**
+		 * Uygulamalar editörü **aynı elemanın üstünde**
 		 * yeniden kuruyor (tema ya da araç çubuğu kipi değişince). Sökme
 		 * eksik kalırsa DOM her turda büyür.
 		 */

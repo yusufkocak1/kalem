@@ -29,10 +29,8 @@ test twice; what's different is the shell, and the smoke test covers that.
 
 :::note[What "the last two versions" means]
 Kalem carries no code specific to any browser version, and the build target
-is widely supported modern syntax. The newest APIs it uses are
-`ElementInternals` (form integration, only if you use `@kalem-editor/wc`) and
-`CompressionStream` (only in the playground's share feature, which turns
-itself off when it's missing).
+is widely supported modern syntax. The newest API it uses is
+`ElementInternals` (form integration, only if you use `@kalem-editor/wc`).
 :::
 
 ## Mobile

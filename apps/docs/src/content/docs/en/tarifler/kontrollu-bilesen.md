@@ -81,6 +81,4 @@ usually more correct than `setValue`:
 ```
 
 `setValue` resets history anyway, so it wouldn't gain anything; re-mounting
-also ties autosave's recovery key to the document. The full pattern is in
-the [Kalem Notlar](https://github.com/yusufkocak1/kalem/tree/main/apps/notlar)
-app.
+also ties autosave's recovery key to the document.

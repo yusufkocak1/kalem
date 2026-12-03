@@ -15,7 +15,6 @@
       "!**/.output",
       "!examples/*/next-env.d.ts",
       "!**/.astro",
-      "!apps/demo/index.html",
       "!pnpm-lock.yaml",
       "!**/.angular",
       "!**/out-tsc",

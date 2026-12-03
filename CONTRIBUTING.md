@@ -23,8 +23,6 @@ Node ≥ 20 (22 recommended for development, `.nvmrc`), pnpm 10.
 |---|---|---|
 | `packages/*` | The library itself | **Yes** — to npm |
 | `apps/docs` | Astro Starlight documentation site (English and Turkish) | No |
-| `apps/playground` | The playground | No |
-| `apps/notlar` | A notes app built on the library (dogfooding) | No |
 | `apps/demo` | Test fixtures for the browser tests | No |
 | `examples/*` | React, Next.js, Vue, Nuxt, Svelte, Angular and plain HTML apps | No |
 | `docs/` | Analysis and roadmap (Turkish) | No |

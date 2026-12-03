@@ -318,113 +318,6 @@ importers:
         specifier: ^5.9.0
         version: 5.9.3
 
-  apps/notlar:
-    dependencies:
-      '@kalem-editor/core':
-        specifier: workspace:^
-        version: link:../../packages/core
-      '@kalem-editor/editor':
-        specifier: workspace:^
-        version: link:../../packages/editor
-      '@kalem-editor/plugin-autosave':
-        specifier: workspace:^
-        version: link:../../packages/plugin-autosave
-      '@kalem-editor/plugin-code-highlight':
-        specifier: workspace:^
-        version: link:../../packages/plugin-code-highlight
-      '@kalem-editor/plugin-find-replace':
-        specifier: workspace:^
-        version: link:../../packages/plugin-find-replace
-      '@kalem-editor/plugin-outline':
-        specifier: workspace:^
-        version: link:../../packages/plugin-outline
-      '@kalem-editor/plugin-source-mode':
-        specifier: workspace:^
-        version: link:../../packages/plugin-source-mode
-      '@kalem-editor/plugin-word-count':
-        specifier: workspace:^
-        version: link:../../packages/plugin-word-count
-      '@kalem-editor/react':
-        specifier: workspace:^
-        version: link:../../packages/react
-      '@kalem-editor/themes':
-        specifier: workspace:^
-        version: link:../../packages/themes
-      '@kalem-editor/ui':
-        specifier: workspace:^
-        version: link:../../packages/ui
-      react:
-        specifier: 'catalog:'
-        version: 19.3.0
-      react-dom:
-        specifier: 'catalog:'
-        version: 19.3.0(react@19.3.0)
-    devDependencies:
-      '@types/react':
-        specifier: 'catalog:'
-        version: 19.3.0
-      '@types/react-dom':
-        specifier: 'catalog:'
-        version: 19.3.0(@types/react@19.3.0)
-      '@vitejs/plugin-react':
-        specifier: 'catalog:'
-        version: 5.2.0(vite@6.4.3(@types/node@26.6.4)(jiti@2.7.0)(lightningcss@1.33.0)(sass@1.101.0)(terser@5.51.2)(yaml@2.9.0))
-      typescript:
-        specifier: 'catalog:'
-        version: 7.0.2
-      vite:
-        specifier: 'catalog:'
-        version: 6.4.3(@types/node@26.6.4)(jiti@2.7.0)(lightningcss@1.33.0)(sass@1.101.0)(terser@5.51.2)(yaml@2.9.0)
-      vitest:
-        specifier: 'catalog:'
-        version: 5.0.0(@opentelemetry/api@1.9.1)(@types/node@26.6.4)(@vitest/coverage-v8@5.0.0)(vite@6.4.3(@types/node@26.6.4)(jiti@2.7.0)(lightningcss@1.33.0)(sass@1.101.0)(terser@5.51.2)(yaml@2.9.0))
-
-  apps/playground:
-    dependencies:
-      '@kalem-editor/core':
-        specifier: workspace:^
-        version: link:../../packages/core
-      '@kalem-editor/editor':
-        specifier: workspace:^
-        version: link:../../packages/editor
-      '@kalem-editor/plugin-autosave':
-        specifier: workspace:^
-        version: link:../../packages/plugin-autosave
-      '@kalem-editor/plugin-code-highlight':
-        specifier: workspace:^
-        version: link:../../packages/plugin-code-highlight
-      '@kalem-editor/plugin-find-replace':
-        specifier: workspace:^
-        version: link:../../packages/plugin-find-replace
-      '@kalem-editor/plugin-image-upload':
-        specifier: workspace:^
-        version: link:../../packages/plugin-image-upload
-      '@kalem-editor/plugin-outline':
-        specifier: workspace:^
-        version: link:../../packages/plugin-outline
-      '@kalem-editor/plugin-source-mode':
-        specifier: workspace:^
-        version: link:../../packages/plugin-source-mode
-      '@kalem-editor/plugin-word-count':
-        specifier: workspace:^
-        version: link:../../packages/plugin-word-count
-      '@kalem-editor/themes':
-        specifier: workspace:^
-        version: link:../../packages/themes
-      '@kalem-editor/ui':
-        specifier: workspace:^
-        version: link:../../packages/ui
-    devDependencies:
-      typescript:
-        specifier: 'catalog:'
-        version: 7.0.2
-      vite:
-        specifier: 'catalog:'
-        version: 6.4.3(@types/node@26.6.4)(jiti@2.7.0)(lightningcss@1.33.0)(sass@1.101.0)(terser@5.51.2)(yaml@2.9.0)
-      vitest:
-        specifier: 'catalog:'
-        version: 5.0.0(@opentelemetry/api@1.9.1)(@types/node@26.6.4)(@vitest/coverage-v8@5.0.0)(vite@6.4.3(@types/node@26.6.4)(jiti@2.7.0)(lightningcss@1.33.0)(sass@1.101.0)(terser@5.51.2)(yaml@2.9.0))
-
   examples/angular:
     dependencies:
       '@angular/common':
@@ -12398,15 +12291,6 @@ snapshots:
     optionalDependencies:
       vite: 6.4.3(@types/node@22.20.1)(jiti@2.7.0)(lightningcss@1.33.0)(sass@1.101.0)(terser@5.51.2)(yaml@2.9.0)
 
-  '@vitest/mocker@5.0.0(vite@6.4.3(@types/node@26.6.4)(jiti@2.7.0)(lightningcss@1.33.0)(sass@1.101.0)(terser@5.51.2)(yaml@2.9.0))':
-    dependencies:
-      '@jridgewell/trace-mapping': 0.3.31
-      '@vitest/spy': 5.0.0
-      estree-walker: 3.0.3
-      magic-string: 1.2.3
-    optionalDependencies:
-      vite: 6.4.3(@types/node@26.6.4)(jiti@2.7.0)(lightningcss@1.33.0)(sass@1.101.0)(terser@5.51.2)(yaml@2.9.0)
-
   '@vitest/mocker@5.0.0(vite@8.3.0(@types/node@22.20.1)(esbuild@0.28.2)(jiti@2.7.0)(sass@1.101.0)(terser@5.51.2)(yaml@2.9.0))':
     dependencies:
       '@jridgewell/trace-mapping': 0.3.31
@@ -17959,29 +17843,6 @@ snapshots:
     optionalDependencies:
       '@opentelemetry/api': 1.9.1
       '@types/node': 22.20.1
-      '@vitest/coverage-v8': 5.0.0(vitest@5.0.0)
-    transitivePeerDependencies:
-      - msw
-
-  vitest@5.0.0(@opentelemetry/api@1.9.1)(@types/node@26.6.4)(@vitest/coverage-v8@5.0.0)(vite@6.4.3(@types/node@26.6.4)(jiti@2.7.0)(lightningcss@1.33.0)(sass@1.101.0)(terser@5.51.2)(yaml@2.9.0)):
-    dependencies:
-      '@types/chai': 5.2.3
-      '@vitest/mocker': 5.0.0(vite@6.4.3(@types/node@26.6.4)(jiti@2.7.0)(lightningcss@1.33.0)(sass@1.101.0)(terser@5.51.2)(yaml@2.9.0))
-      chai: 6.2.2
-      es-module-lexer: 2.3.2
-      expect-type: 1.4.0
-      magic-string: 1.2.3
-      obug: 2.1.4
-      picomatch: 4.0.7
-      std-env: 4.2.0
-      tinybench: 6.1.4
-      tinyexec: 1.3.0
-      tinyglobby: 0.2.17
-      vite: 6.4.3(@types/node@26.6.4)(jiti@2.7.0)(lightningcss@1.33.0)(sass@1.101.0)(terser@5.51.2)(yaml@2.9.0)
-      why-is-node-running: 2.3.0
-    optionalDependencies:
-      '@opentelemetry/api': 1.9.1
-      '@types/node': 26.6.4
       '@vitest/coverage-v8': 5.0.0(vitest@5.0.0)
     transitivePeerDependencies:
       - msw
