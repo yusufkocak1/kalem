@@ -87,7 +87,7 @@ export async function auditPage(page: Page): Promise<string[]> {
 			if (!visible(element) || inDocument(element)) continue;
 			if (
 				element.matches(
-					"pre, textarea, input, .tabstrip, .doc-tabs, .changes-body, .ribbon-groups, .ribbon-body, .desk",
+					"pre, textarea, input, .tabstrip, .doc-tabs, .changes-body, .ribbon-groups, .ribbon-body, .desk, .settings-nav, .stripe-bottom",
 				)
 			)
 				continue;
@@ -107,7 +107,16 @@ export async function auditPage(page: Page): Promise<string[]> {
 			...scope.querySelectorAll<HTMLElement>(
 				"button, input, select, textarea, a[href], [role='menuitem'], [role='option'], [role='tab'], [role='treeitem'] > .confluence-row-main",
 			),
-		].filter((element) => visible(element) && !inDocument(element));
+		].filter(
+			(element) =>
+				visible(element) &&
+				!inDocument(element) &&
+				// Out of view in the bottom stripe: its "more" button lists them.
+				!(
+					element.closest(".stripe-bottom") !== null &&
+					document.querySelector(".stripe-more:not([hidden])") !== null
+				),
+		);
 		for (const control of controls) {
 			const box = control.getBoundingClientRect();
 			// Scrolled out of its list, up or down: fine. Sideways: not.

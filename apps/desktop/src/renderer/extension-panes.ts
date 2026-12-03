@@ -166,7 +166,13 @@ export function createExtensionPanes(options: ExtensionPanesOptions): ExtensionP
 			extension: manifest.id,
 			key,
 			iframe,
-			pane: { id, label: title, icon: "extension", element },
+			pane: {
+				id,
+				label: title,
+				icon: "extension",
+				...(manifest.icon === null ? {} : { image: `${originOf(manifest.id)}/${manifest.icon}` }),
+				element,
+			},
 		};
 		iframe.addEventListener("load", () => post(frame, themeMessage()));
 		return frame;
