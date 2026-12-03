@@ -72,6 +72,16 @@ ui.html         optional: the page of its panes
   the user moves it as Kalem's own panes.
 - `editors`: pages of `ui.html` that open as tabs in the documents' place
   (a diff, a record's detail), as many as the host code opens.
+- `activation`: when the host code starts. Left out, it starts the first time
+  one of its panes, editors, commands or assistant tools is used: Kalem
+  remembers the tools a version registered and offers them before it runs
+  (a new version starts once with the app to be learned). `"startup"` starts
+  it with the app, for one that shows a status bar item or works in the
+  background (fetching, watching).
+- `backgroundTimers`: `true` keeps the host code's timers on time. Its page
+  is never on the screen, so they otherwise slow down to once a second, and
+  to once a minute after a while: set it when it follows builds or programs
+  by timers.
 
 ## The host code: `activate(kalem)`
 
@@ -121,6 +131,9 @@ ui.html         optional: the page of its panes
 | `kalem.pane`, `kalem.language` | the pane's id (an editor's id in an editor tab), the app's language |
 | `kalem.editor`, `kalem.onEditorData(listener)` | in an editor tab: `{ id, key }`, and the `data` it was opened with (again on each `openEditor` with its key) |
 | `var(--app-text)`, `var(--app-accent)`… | the app's colours, kept up to date |
+| `document.visibilityState`, `visibilitychange` | `"hidden"` while its pane is not shown (another pane, a tab in the background): stop refreshing then |
+
+A pane's page loads the first time it is shown, not when the app starts.
 
 `/__kalem/ui.css` is a small kit in Kalem's look, light and dark: `k-app`,
 `k-toolbar`, `k-input`, `k-select`, `k-textarea`, `k-group` (a request line),

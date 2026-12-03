@@ -237,6 +237,7 @@ export function createExtensionsSection(options: ExtensionsSectionOptions): Exte
 		const stateLabel: Record<ExtensionInfo["status"], string> = {
 			running: t.extensionRunning,
 			starting: t.extensionStarting,
+			idle: t.extensionIdle,
 			failed: t.extensionFailed,
 			stopped: info.enabled && manifest.host === null ? t.extensionActive : t.extensionStopped,
 		};

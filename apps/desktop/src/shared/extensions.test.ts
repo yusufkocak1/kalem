@@ -20,6 +20,15 @@ const base = {
 };
 
 describe("parseManifest", () => {
+	it("starts on demand unless it asks to start with the app", () => {
+		const lazy = parseManifest(base);
+		const eager = parseManifest({ ...base, activation: "startup", backgroundTimers: true });
+		expect(lazy.ok && lazy.manifest.activation).toBe("onDemand");
+		expect(lazy.ok && lazy.manifest.backgroundTimers).toBe(false);
+		expect(eager.ok && eager.manifest.activation).toBe("startup");
+		expect(eager.ok && eager.manifest.backgroundTimers).toBe(true);
+	});
+
 	it("reads a full manifest", () => {
 		const result = parseManifest({
 			...base,

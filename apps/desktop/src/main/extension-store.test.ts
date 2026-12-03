@@ -127,4 +127,47 @@ describe("ExtensionStore", () => {
 		]);
 		expect(await new ExtensionStore(root, box).data("acme.hello")).toEqual({});
 	});
+
+	it("keeps the size limit by the changed value and writes the latest data", async () => {
+		root = await mkdtemp(join(tmpdir(), "kalem-ext-"));
+		const store = new ExtensionStore(root, box);
+		const pkg = await readPackage(
+			await zip({ "manifest.json": JSON.stringify(manifest), "host.js": "export {}" }),
+			"3.32.0",
+		);
+		await store.install(pkg, "file");
+		const big = "x".repeat(3 * 1024 * 1024);
+		await store.setData("acme.hello", "a", big);
+		await expect(store.setData("acme.hello", "b", big)).rejects.toThrow(/at most 5 MB/);
+		await store.setData("acme.hello", "a", big);
+		await store.setData("acme.hello", "a", null);
+		await store.setData("acme.hello", "b", big);
+		const writes = Array.from({ length: 30 }, (_, index) =>
+			store.setData("acme.hello", "n", index),
+		);
+		await Promise.all(writes);
+		const saved = JSON.parse(await readFile(join(root, "data", "acme.hello.json"), "utf8"));
+		expect(saved.n).toBe(29);
+		expect(saved.a).toBeUndefined();
+		expect(saved.b).toHaveLength(big.length);
+	});
+
+	it("remembers the tools a version gave the assistant, until another version is installed", async () => {
+		root = await mkdtemp(join(tmpdir(), "kalem-ext-"));
+		const store = new ExtensionStore(root, box);
+		const pkg = await readPackage(
+			await zip({ "manifest.json": JSON.stringify(manifest), "host.js": "export {}" }),
+			"3.32.0",
+		);
+		await store.install(pkg, "file");
+		expect(await store.learned("acme.hello", "1.0.0")).toBeNull();
+		const tools = [{ name: "hello_greet", description: "Greets", writes: true }];
+		await store.setLearned("acme.hello", { version: "1.0.0", tools });
+
+		const again = new ExtensionStore(root, box);
+		expect(await again.learned("acme.hello", "1.0.0")).toEqual(tools);
+		expect(await again.learned("acme.hello", "1.1.0")).toBeNull();
+		await again.install(pkg, "file");
+		expect(await again.learned("acme.hello", "1.0.0")).toBeNull();
+	});
 });

@@ -2,6 +2,9 @@
  * The extensions' panes: each an iframe of the extension's own `ui` page,
  * docked as Kalem's panes are. The page talks only to its host code, by
  * messages that pass through here; it is sent the app's colours.
+ *
+ * A page loads the first time it is shown, and is told when it is hidden
+ * (its `document.visibilityState`), so that it stops refreshing what no one sees.
  */
 import type { ExtensionEditorTab, ExtensionInfo, KalemBridge } from "../shared/bridge.js";
 import type { ExtensionPaneId, PanePlace, PanePlaces } from "../shared/panes.js";
@@ -108,21 +111,52 @@ export function createExtensionPanes(options: ExtensionPanesOptions): ExtensionP
 		frame.iframe.contentWindow?.postMessage(message, originOf(frame.extension));
 	};
 
+	const sources = new WeakMap<HTMLIFrameElement, string>();
+	const shown = new WeakMap<HTMLIFrameElement, boolean>();
+	const visibility = (frame: Messaged) => ({
+		kalem: "visibility",
+		visible: shown.get(frame.iframe) === true,
+	});
+	// A hidden pane or a tab in the background is not on the screen: its frame does not intersect it.
+	const watcher = new IntersectionObserver((entries) => {
+		for (const entry of entries) {
+			const iframe = entry.target as HTMLIFrameElement;
+			const visible = entry.isIntersecting;
+			const src = sources.get(iframe);
+			if (visible && src !== undefined) {
+				sources.delete(iframe);
+				iframe.src = src;
+			}
+			if (shown.get(iframe) === visible) continue;
+			shown.set(iframe, visible);
+			const frame = everyFrame().find((each) => each.iframe === iframe);
+			if (frame !== undefined) post(frame, visibility(frame));
+		}
+	});
+	const lazyFrame = (src: string, title: string): HTMLIFrameElement => {
+		const iframe = el("iframe", {
+			class: "ext-pane-frame",
+			attrs: {
+				sandbox: "allow-scripts allow-same-origin allow-forms",
+				title,
+				referrerpolicy: "no-referrer",
+			},
+		});
+		sources.set(iframe, src);
+		watcher.observe(iframe);
+		return iframe;
+	};
+
 	function frameFor(info: ExtensionInfo, paneId: string, title: string): Frame {
 		const { manifest } = info;
 		const id = extensionPaneId(manifest.id, paneId);
 		const key = `${manifest.version}:${info.installedAt}`;
 		const known = frames.get(id);
 		if (known !== undefined && known.key === key) return known;
-		const iframe = el("iframe", {
-			class: "ext-pane-frame",
-			attrs: {
-				src: `${originOf(manifest.id)}/${manifest.ui}?pane=${encodeURIComponent(paneId)}&lang=${options.language}`,
-				sandbox: "allow-scripts allow-same-origin allow-forms",
-				title,
-				referrerpolicy: "no-referrer",
-			},
-		});
+		const iframe = lazyFrame(
+			`${originOf(manifest.id)}/${manifest.ui}?pane=${encodeURIComponent(paneId)}&lang=${options.language}`,
+			title,
+		);
 		const element = el("div", {
 			class: "ext-pane",
 			attrs: { "data-extension-pane": id },
@@ -150,6 +184,7 @@ export function createExtensionPanes(options: ExtensionPanesOptions): ExtensionP
 		if (data === null || typeof data !== "object") return;
 		if (data.kalem === "ready") {
 			post(frame, themeMessage());
+			post(frame, visibility(frame));
 			if ("data" in frame) {
 				const editor = frame as EditorFrame;
 				editor.ready = true;
@@ -212,6 +247,9 @@ export function createExtensionPanes(options: ExtensionPanesOptions): ExtensionP
 					unplaced[id] = pane.dock;
 			}
 		}
+		for (const [id, frame] of frames) {
+			if (next.get(id) !== frame) watcher.unobserve(frame.iframe);
+		}
 		frames.clear();
 		for (const [id, frame] of next) frames.set(id, frame);
 		options.changed([...frames.values()].map((frame) => frame.pane));
@@ -252,15 +290,10 @@ export function createExtensionPanes(options: ExtensionPanesOptions): ExtensionP
 			key: tab.key,
 			lang: options.language,
 		});
-		const iframe = el("iframe", {
-			class: "ext-pane-frame",
-			attrs: {
-				src: `${originOf(tab.extension)}/${info.manifest.ui}?${query.toString()}`,
-				sandbox: "allow-scripts allow-same-origin allow-forms",
-				title: tab.title,
-				referrerpolicy: "no-referrer",
-			},
-		});
+		const iframe = lazyFrame(
+			`${originOf(tab.extension)}/${info.manifest.ui}?${query.toString()}`,
+			tab.title,
+		);
 		const frame: EditorFrame = { extension: tab.extension, iframe, data: tab.data, ready: false };
 		editors.set(id, frame);
 		iframe.addEventListener("load", () => {
@@ -285,7 +318,9 @@ export function createExtensionPanes(options: ExtensionPanesOptions): ExtensionP
 	return {
 		openEditor,
 		closeEditor: (id) => {
-			editors.get(id)?.iframe.parentElement?.remove();
+			const editor = editors.get(id);
+			if (editor !== undefined) watcher.unobserve(editor.iframe);
+			editor?.iframe.parentElement?.remove();
 			editors.delete(id);
 		},
 		editorId,
