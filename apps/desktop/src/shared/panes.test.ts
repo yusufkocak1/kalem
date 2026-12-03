@@ -4,6 +4,7 @@ import { DEFAULT_SETTINGS } from "./bridge.js";
 import {
 	clampDockSize,
 	dockState,
+	dropDock,
 	isExtensionPane,
 	isPaneShown,
 	isToolPane,
@@ -194,5 +195,18 @@ describe("an extension's panes", () => {
 		const other = "ext:acme.graylog/other" as const;
 		expect(isPaneShown(settings, other, () => true)).toBe(false);
 		expect(revealPane(settings, other).panePlaces?.[other]).toBe("left");
+	});
+});
+
+describe("a pane dragged to a dock", () => {
+	it("goes to the side or the bottom it is dropped near", () => {
+		expect(dropDock(50, 300, 1000, 800)).toBe("left");
+		expect(dropDock(950, 700, 1000, 800)).toBe("right");
+		expect(dropDock(500, 700, 1000, 800)).toBe("bottom");
+	});
+
+	it("stays where it was when dropped in the middle", () => {
+		expect(dropDock(500, 300, 1000, 800)).toBeNull();
+		expect(dropDock(10, 10, 0, 0)).toBeNull();
 	});
 });

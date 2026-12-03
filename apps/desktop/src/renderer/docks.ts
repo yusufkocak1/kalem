@@ -7,6 +7,7 @@ import {
 	DOCKS,
 	dockPatch,
 	dockState,
+	dropDock,
 	isExtensionPane,
 	isPaneShown,
 	knownPanes,
@@ -178,6 +179,112 @@ export function createDocks(options: DocksOptions): Docks {
 		});
 	};
 
+	// --- Dragging: a pane's button or header dropped on another side moves it there --
+	const zones = new Map<Dock, HTMLElement>(
+		DOCKS.map((dock) => [
+			dock,
+			el("div", {
+				class: `dock-drop-zone drop-${dock}`,
+				children: [el("span", { class: "dock-drop-label", text: placeName(dock) })],
+			}),
+		]),
+	);
+	const dropOverlay = el("div", {
+		class: "dock-drop",
+		attrs: { hidden: "", "aria-hidden": "true" },
+		children: [...zones.values()],
+	});
+	const ghost = el("div", {
+		class: "dock-drag-ghost",
+		attrs: { hidden: "", "aria-hidden": "true" },
+	});
+	document.body.append(dropOverlay, ghost);
+
+	interface DragSource {
+		label(): string;
+		/** The docks it can go to; the one it is in now is left out. */
+		targets(): readonly Dock[];
+		drop(dock: Dock): void;
+	}
+
+	function draggable(handle: HTMLElement, source: () => DragSource | null): void {
+		handle.addEventListener("pointerdown", (down) => {
+			if (down.button !== 0) return;
+			const what = source();
+			if (what === null) return;
+			const targets = what.targets();
+			let dragging = false;
+			let target: Dock | null = null;
+			const start = (): void => {
+				dragging = true;
+				closeMenu();
+				for (const [dock, zone] of zones) zone.hidden = !targets.includes(dock);
+				ghost.textContent = what.label();
+				ghost.hidden = false;
+				dropOverlay.hidden = false;
+				document.body.classList.add("dock-dragging");
+			};
+			const move = (moved: PointerEvent): void => {
+				if (!dragging) {
+					if (Math.hypot(moved.clientX - down.clientX, moved.clientY - down.clientY) < 6) return;
+					start();
+				}
+				ghost.style.left = `${moved.clientX + 12}px`;
+				ghost.style.top = `${moved.clientY + 12}px`;
+				const dock = dropDock(moved.clientX, moved.clientY, window.innerWidth, window.innerHeight);
+				target = dock !== null && targets.includes(dock) ? dock : null;
+				for (const [dock, zone] of zones) zone.classList.toggle("active", dock === target);
+			};
+			const end = (drop: boolean): void => {
+				window.removeEventListener("pointermove", move);
+				window.removeEventListener("pointerup", up);
+				window.removeEventListener("pointercancel", cancel);
+				window.removeEventListener("keydown", onEscape, true);
+				if (!dragging) return;
+				dropOverlay.hidden = true;
+				ghost.hidden = true;
+				document.body.classList.remove("dock-dragging");
+				// The click that ends a drag does not also toggle the pane.
+				const swallow = (click: Event): void => {
+					click.stopPropagation();
+					click.preventDefault();
+				};
+				window.addEventListener("click", swallow, { capture: true, once: true });
+				setTimeout(() => window.removeEventListener("click", swallow, { capture: true }), 0);
+				if (drop && target !== null) what.drop(target);
+			};
+			const up = (): void => end(true);
+			const cancel = (): void => end(false);
+			const onEscape = (key: KeyboardEvent): void => {
+				if (key.key !== "Escape" || !dragging) return;
+				key.preventDefault();
+				key.stopPropagation();
+				end(false);
+			};
+			window.addEventListener("pointermove", move);
+			window.addEventListener("pointerup", up);
+			window.addEventListener("pointercancel", cancel);
+			window.addEventListener("keydown", onEscape, true);
+		});
+	}
+
+	const paneSource = (pane: ToolPane): DragSource => ({
+		label: () => entries.get(pane)?.label ?? pane,
+		targets: () => {
+			const place = placeOf(options.settings().panePlaces, pane);
+			return DOCKS.filter((dock) => dock !== place && placesFor(pane).includes(dock));
+		},
+		drop: (dock) => options.update(movePane(options.settings(), pane, dock)),
+	});
+	if (options.side !== undefined) {
+		const side = options.side;
+		draggable(side.button, () => ({
+			label: () => side.button.getAttribute("aria-label") ?? "",
+			targets: () => DOCKS.filter((dock) => dock !== side.place()),
+			drop: (dock) => side.move(dock),
+		}));
+	}
+
 	// --- The docks ----------------------------------------------------------------
 	interface DockView {
 		readonly element: HTMLElement;
@@ -190,6 +297,10 @@ export function createDocks(options: DocksOptions): Docks {
 	function makeDock(dock: Dock): DockView {
 		// The shown pane's icon and name, as the assistant's panel has its own.
 		const title = el("div", { class: "dock-title" });
+		draggable(title, () => {
+			const shown = shownPane(options.settings(), dock, options.available);
+			return shown === null ? null : paneSource(shown);
+		});
 		title.addEventListener("contextmenu", (event) => {
 			const shown = shownPane(options.settings(), dock, options.available);
 			if (shown === null) return;
@@ -380,6 +491,7 @@ export function createDocks(options: DocksOptions): Docks {
 			options.update(togglePane(options.settings(), pane.id, options.available));
 		});
 		menuOn(button, pane.id);
+		draggable(button, () => paneSource(pane.id));
 		return button;
 	}
 

@@ -186,6 +186,21 @@ export function togglePane(
 	return revealPane(settings, pane);
 }
 
+/**
+ * The dock a pane dragged to a point of the window goes to: the side the
+ * pointer is near, or the bottom under the page; `null` in the middle,
+ * where the drop does nothing.
+ */
+export function dropDock(x: number, y: number, width: number, height: number): Dock | null {
+	if (width <= 0 || height <= 0) return null;
+	const fromLeft = x / width;
+	const fromTop = y / height;
+	if (fromLeft < 0.25) return "left";
+	if (fromLeft > 0.75) return "right";
+	if (fromTop > 0.65) return "bottom";
+	return null;
+}
+
 export const MIN_DOCK_SIZE = 160;
 export const MAX_DOCK_SIZE = 900;
 
