@@ -6,6 +6,7 @@ import { randomUUID } from "node:crypto";
 import { mkdir, readFile, rename, rm, writeFile } from "node:fs/promises";
 import { dirname, join } from "node:path";
 import JSZip from "jszip";
+import type { ExtensionToolSpec } from "../shared/extension-api.js";
 import type {
 	ExtensionManifest,
 	ExtensionPermissions,
@@ -44,6 +45,13 @@ interface StoredEntry {
 	granted: ExtensionPermissions;
 	installedAt: number;
 	settings: Record<string, SettingValue>;
+	/** The tools its host code gave the assistant when it last ran, so it can wait to start until one is used. */
+	learned?: LearnedTools;
+}
+
+export interface LearnedTools {
+	readonly version: string;
+	readonly tools: readonly ExtensionToolSpec[];
 }
 
 /** A package read and checked, waiting for the user to allow it. */
@@ -113,6 +121,9 @@ export async function readPackage(
 	return { token: randomUUID(), manifest, files };
 }
 
+const sizeOf = (key: string, value: unknown): number =>
+	key.length + (JSON.stringify(value)?.length ?? 0) + 4;
+
 export class ExtensionStore {
 	readonly #root: string;
 	readonly #box: SecretBox;
@@ -121,7 +132,13 @@ export class ExtensionStore {
 	#secrets: Promise<Record<string, Record<string, string>>> | null = null;
 	readonly #memorySecrets = new Map<string, string>();
 	readonly #data = new Map<string, Promise<Record<string, unknown>>>();
+	/** The same once read: changes are made on it without waiting, so two never start from the same copy. */
+	readonly #values = new Map<string, Record<string, unknown>>();
 	readonly #queues = new Map<string, Promise<unknown>>();
+	/** The size of each key of an extension's data, as JSON. */
+	readonly #sizes = new Map<string, Map<string, number>>();
+	/** A write of an extension's data that has not started yet: later changes go with it. */
+	readonly #queuedWrites = new Map<string, Promise<void>>();
 
 	constructor(root: string, box: SecretBox) {
 		this.#root = root;
@@ -201,6 +218,8 @@ export class ExtensionStore {
 		await rm(this.folderOf(id), { recursive: true, force: true });
 		await this.#serial(`data:${id}`, async () => {
 			this.#data.delete(id);
+			this.#values.delete(id);
+			this.#sizes.delete(id);
 			await rm(this.#dataFile(id), { force: true });
 		});
 		const secrets = await this.#loadSecrets();
@@ -236,7 +255,10 @@ export class ExtensionStore {
 	data(id: string): Promise<Record<string, unknown>> {
 		let known = this.#data.get(id);
 		if (known === undefined) {
-			known = this.#readData(id);
+			known = this.#readData(id).then((value) => {
+				if (!this.#values.has(id)) this.#values.set(id, value);
+				return this.#values.get(id) as Record<string, unknown>;
+			});
 			this.#data.set(id, known);
 		}
 		return known;
@@ -252,21 +274,65 @@ export class ExtensionStore {
 		return {};
 	}
 
-	setData(id: string, key: string, value: unknown): Promise<void> {
-		return this.#serial(`data:${id}`, async () => {
-			if ((await this.#load())[id] === undefined) throw new Error("Not installed.");
-			const data = { ...(await this.data(id)) };
-			if (value === undefined || value === null) delete data[key];
-			else data[key] = value;
-			const text = JSON.stringify(data);
-			if (text.length > MAX_DATA_BYTES)
-				throw new Error("The extension keeps too much: at most 5 MB.");
-			this.#data.set(id, Promise.resolve(data));
+	/**
+	 * Keeps one key. Only the changed value is measured here; the file is written once for
+	 * the changes that come in while an earlier write runs (a console saved as it is typed).
+	 */
+	async setData(id: string, key: string, value: unknown): Promise<void> {
+		if ((await this.#load())[id] === undefined) throw new Error("Not installed.");
+		await this.data(id);
+		const data = { ...this.#values.get(id) };
+		let sizes = this.#sizes.get(id);
+		if (sizes === undefined) {
+			sizes = new Map(Object.entries(data).map(([name, each]) => [name, sizeOf(name, each)]));
+			this.#sizes.set(id, sizes);
+		}
+		const removed = value === undefined || value === null;
+		const size = removed ? 0 : sizeOf(key, value);
+		let total = size;
+		for (const [name, each] of sizes) if (name !== key) total += each;
+		if (total > MAX_DATA_BYTES) throw new Error("The extension keeps too much: at most 5 MB.");
+		if (removed) {
+			delete data[key];
+			sizes.delete(key);
+		} else {
+			data[key] = value;
+			sizes.set(key, size);
+		}
+		this.#values.set(id, data);
+		this.#data.set(id, Promise.resolve(data));
+		await this.#persist(id);
+	}
+
+	#persist(id: string): Promise<void> {
+		const queued = this.#queuedWrites.get(id);
+		if (queued !== undefined) return queued;
+		const write = this.#serial(`data:${id}`, async () => {
+			this.#queuedWrites.delete(id);
+			const known = this.#values.get(id);
+			if (known === undefined) return;
+			const text = JSON.stringify(known);
 			await mkdir(join(this.#root, "data"), { recursive: true });
 			const file = this.#dataFile(id);
 			await writeFile(`${file}.tmp`, text);
 			await rename(`${file}.tmp`, file);
 		});
+		this.#queuedWrites.set(id, write);
+		return write;
+	}
+
+	/** The tools it gave the assistant when this version last ran. */
+	async learned(id: string, version: string): Promise<readonly ExtensionToolSpec[] | null> {
+		const learned = (await this.#load())[id]?.learned;
+		return learned !== undefined && learned.version === version ? learned.tools : null;
+	}
+
+	async setLearned(id: string, learned: LearnedTools): Promise<void> {
+		const entry = (await this.#load())[id];
+		if (entry === undefined) return;
+		if (JSON.stringify(entry.learned) === JSON.stringify(learned)) return;
+		entry.learned = learned;
+		await this.#save();
 	}
 
 	#dataFile(id: string): string {
@@ -379,6 +445,9 @@ export class ExtensionStore {
 						typeof entry.settings === "object" && entry.settings !== null
 							? { ...entry.settings }
 							: {},
+					...(typeof entry.learned?.version === "string" && Array.isArray(entry.learned.tools)
+						? { learned: { version: entry.learned.version, tools: entry.learned.tools } }
+						: {}),
 				};
 			}
 		} catch {

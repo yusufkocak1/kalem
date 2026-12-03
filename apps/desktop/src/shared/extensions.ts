@@ -92,6 +92,13 @@ export interface ExtensionManifest {
 	readonly secrets: readonly ExtensionSecret[];
 	readonly panes: readonly ExtensionPane[];
 	readonly editors: readonly ExtensionEditor[];
+	/**
+	 * When its host code starts: `startup` with the app, for one that shows something in the status
+	 * bar or works in the background; `onDemand` when one of its panes, commands or tools is first used.
+	 */
+	readonly activation: "startup" | "onDemand";
+	/** Its host code's timers run on time although its page is never shown (it follows builds, programs). */
+	readonly backgroundTimers: boolean;
 }
 
 export type ManifestResult =
@@ -357,6 +364,8 @@ export function parseManifest(raw: unknown): ManifestResult {
 			secrets,
 			panes,
 			editors,
+			activation: source.activation === "startup" ? "startup" : "onDemand",
+			backgroundTimers: source.backgroundTimers === true,
 		},
 	};
 }

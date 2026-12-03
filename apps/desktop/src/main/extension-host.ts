@@ -43,7 +43,7 @@ import { fetchWithoutRedirects } from "./net-manual.js";
 import { networkLog } from "./network-log.js";
 import { EXTENSION_SCHEME } from "./protocol.js";
 
-export type ExtensionStatus = "stopped" | "starting" | "running" | "failed";
+export type ExtensionStatus = "stopped" | "idle" | "starting" | "running" | "failed";
 
 export interface ExtensionRuntimeState {
 	readonly status: ExtensionStatus;
@@ -59,6 +59,7 @@ interface Running {
 	status: ExtensionStatus;
 	error: string | null;
 	readonly tools: Set<string>;
+	readonly specs: Map<string, ExtensionToolSpec>;
 	readonly commands: Set<string>;
 	readonly uiHandlers: Set<string>;
 }
@@ -99,6 +100,7 @@ export interface ExtensionHostOptions {
 
 const MAX_LOG_LINES = 200;
 const TOOL_TIMEOUT = 5 * 60_000;
+const START_TIMEOUT = 30_000;
 
 const fetchTraced = networkLog.trace("extensions", (url: string, init?: RequestInit) =>
 	fetchWithoutRedirects(url, init),
@@ -116,6 +118,9 @@ export class ExtensionHost {
 	readonly #stopped = new Map<string, string | null>();
 	readonly #processes = new ExtensionProcesses();
 	readonly #statusItems = new Map<string, ExtensionStatusItem>();
+	/** Extensions waiting to be used, with the tools offered for them until their host code starts. */
+	readonly #idle = new Map<string, { manifest: ExtensionManifest; tools: string[] }>();
+	readonly #activating = new Map<string, Promise<void>>();
 
 	constructor(options: ExtensionHostOptions) {
 		this.#options = options;
@@ -129,8 +134,87 @@ export class ExtensionHost {
 
 	async startAll(): Promise<void> {
 		for (const extension of await this.#options.store.list()) {
-			if (extension.enabled) await this.start(extension.manifest.id).catch(() => {});
+			if (extension.enabled) await this.enable(extension.manifest.id).catch(() => {});
 		}
+	}
+
+	/**
+	 * Gets a turned-on extension ready: its host code starts now when it asks to start with the app
+	 * or its tools are not known yet; otherwise when one of its panes, commands or tools is used.
+	 */
+	async enable(id: string): Promise<void> {
+		const extension = await this.#options.store.get(id);
+		if (extension === null || !extension.enabled) return;
+		const { manifest } = extension;
+		const learned =
+			manifest.host === null || manifest.activation === "startup"
+				? null
+				: await this.#options.store.learned(id, manifest.version);
+		if (learned === null) {
+			await this.start(id);
+			return;
+		}
+		this.stop(id);
+		this.#stopped.delete(id);
+		const tools = extension.granted.assistantTools
+			? learned.flatMap((spec) => {
+					const tool = this.#waitingTool(id, manifest, spec);
+					return tool === null ? [] : [tool];
+				})
+			: [];
+		registerTools(tools);
+		this.#idle.set(id, { manifest, tools: tools.map((tool) => tool.definition.name) });
+		this.#options.changed();
+	}
+
+	/** A tool offered for an extension whose host code has not started: using it starts it. */
+	#waitingTool(id: string, manifest: ExtensionManifest, spec: ExtensionToolSpec): KalemTool | null {
+		if (!isToolName(spec.name) || toolNamed(spec.name) !== undefined) return null;
+		const tool: KalemTool = {
+			definition: {
+				name: spec.name,
+				description: `[${manifest.name}] ${String(spec.description).slice(0, 4000)}`,
+				parameters:
+					typeof spec.parameters === "object" && spec.parameters !== null
+						? (spec.parameters as KalemTool["definition"]["parameters"])
+						: { type: "object" as const, properties: {}, required: [] },
+			},
+			risk: spec.writes === true ? "external" : "read",
+			extension: { id, name: manifest.name },
+			available: () => this.#idle.has(id) || this.#running.get(id)?.status === "running",
+			run: async (input, ctx) => {
+				await this.activate(id);
+				const started = toolNamed(spec.name);
+				if (started === undefined || started === tool)
+					return `${manifest.name} no longer gives the tool ${spec.name}.`;
+				return started.run(input, ctx);
+			},
+		};
+		return tool;
+	}
+
+	#dropIdle(id: string): void {
+		const idle = this.#idle.get(id);
+		if (idle === undefined) return;
+		this.#idle.delete(id);
+		unregisterTools(idle.tools);
+	}
+
+	/** Starts the extension's host code if it is not running, and waits until it is ready. */
+	activate(id: string): Promise<void> {
+		if (this.#running.get(id)?.status === "running") return Promise.resolve();
+		let activating = this.#activating.get(id);
+		if (activating === undefined) {
+			activating = (async () => {
+				if (!this.#running.has(id)) await this.start(id);
+				const until = Date.now() + START_TIMEOUT;
+				while (this.#running.get(id)?.status === "starting" && Date.now() < until) {
+					await new Promise((resolve) => setTimeout(resolve, 50));
+				}
+			})().finally(() => this.#activating.delete(id));
+			this.#activating.set(id, activating);
+		}
+		return activating;
 	}
 
 	async start(id: string): Promise<void> {
@@ -153,8 +237,9 @@ export class ExtensionHost {
 				nodeIntegration: false,
 				webSecurity: true,
 				spellcheck: false,
-				// A hidden page's timers would slow to once a minute: builds and programs are watched by them.
-				backgroundThrottling: false,
+				// A hidden page's timers slow down, to once a minute after a while: an extension that
+				// follows builds and programs by them asks to keep them on time.
+				backgroundThrottling: !manifest.backgroundTimers,
 			},
 		});
 		const contents = view.webContents;
@@ -169,6 +254,7 @@ export class ExtensionHost {
 			status: "starting",
 			error: null,
 			tools: new Set(),
+			specs: new Map(),
 			commands: new Set(),
 			uiHandlers: new Set(),
 		};
@@ -192,6 +278,10 @@ export class ExtensionHost {
 	}
 
 	stop(id: string): void {
+		if (this.#idle.has(id)) {
+			this.#dropIdle(id);
+			this.#options.changed();
+		}
 		const running = this.#running.get(id);
 		if (running === undefined) return;
 		this.#running.delete(id);
@@ -298,6 +388,7 @@ export class ExtensionHost {
 	state(id: string): ExtensionRuntimeState {
 		const running = this.#running.get(id);
 		const log = this.#logs.get(id) ?? [];
+		if (this.#idle.has(id)) return { status: "idle", error: null, log };
 		if (running === undefined) {
 			const error = this.#stopped.get(id) ?? null;
 			return { status: error === null ? "stopped" : "failed", error, log };
@@ -319,11 +410,15 @@ export class ExtensionHost {
 	/** The extensions' commands, as the menu lists them. */
 	menuCommands(): { extension: string; name: string; command: string; title: string }[] {
 		const found: { extension: string; name: string; command: string; title: string }[] = [];
-		for (const [id, running] of this.#running) {
-			for (const command of running.manifest.commands) {
+		const manifests = [
+			...[...this.#running].map(([id, running]) => [id, running.manifest] as const),
+			...[...this.#idle].map(([id, idle]) => [id, idle.manifest] as const),
+		];
+		for (const [id, manifest] of manifests) {
+			for (const command of manifest.commands) {
 				found.push({
 					extension: id,
-					name: running.manifest.name,
+					name: manifest.name,
 					command: command.id,
 					title: command.title,
 				});
@@ -334,6 +429,7 @@ export class ExtensionHost {
 
 	async runCommand(id: string, command: string): Promise<void> {
 		const t = this.#options.strings();
+		if (this.#idle.has(id)) await this.activate(id).catch(() => {});
 		const running = this.#running.get(id);
 		try {
 			if (running === undefined || running.status !== "running") {
@@ -437,10 +533,7 @@ export class ExtensionHost {
 
 	/** A call from one of the extension's panes to its host code (`kalem.ui.handle`). */
 	async uiCall(id: string, name: string, input: unknown): Promise<unknown> {
-		const until = Date.now() + 15_000;
-		while (this.#running.get(id)?.status === "starting" && Date.now() < until) {
-			await new Promise((resolve) => setTimeout(resolve, 50));
-		}
+		if (this.#idle.has(id) || this.#running.get(id)?.status === "starting") await this.activate(id);
 		const running = this.#running.get(id);
 		if (running === undefined || running.status !== "running") {
 			throw new Error(
@@ -634,6 +727,7 @@ export class ExtensionHost {
 			case "host.ready":
 				running.status = "running";
 				this.#append(id, "Started");
+				this.#learn(id, running);
 				this.#options.changed();
 				return null;
 			case "host.failed":
@@ -748,8 +842,22 @@ export class ExtensionHost {
 			},
 		};
 		running.tools.add(name);
+		running.specs.set(name, {
+			name,
+			description,
+			parameters,
+			...(writes ? { writes: true } : {}),
+		});
 		registerTools([tool]);
+		if (running.status === "running") this.#learn(id, running);
 		return null;
+	}
+
+	/** Keeps the tools it gave, to offer them next time before its host code starts. */
+	#learn(id: string, running: Running): void {
+		void this.#options.store
+			.setLearned(id, { version: running.manifest.version, tools: [...running.specs.values()] })
+			.catch(() => {});
 	}
 
 	#call(

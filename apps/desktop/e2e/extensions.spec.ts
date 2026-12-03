@@ -118,7 +118,7 @@ test("an extension is installed after the user sees its permissions, keeps its t
 	expect(errors).toEqual([]);
 });
 
-test("an installed extension starts with the app and keeps its settings", async () => {
+test("an installed extension is ready with the app, starts when used and keeps its settings", async () => {
 	const folder = await tempDir("extension-again");
 	const packagePath = join(folder, "hello.kalem-ext");
 	execFileSync(process.execPath, [PACK, SAMPLE, packagePath]);
@@ -154,10 +154,91 @@ test("an installed extension starts with the app and keeps its settings", async 
 		.toContain("Hello API");
 	await clickMenu(app, "Extensions", "Manage Extensions…");
 	const card = page.locator('.ext-card[data-extension="kalem.hello-api"]');
-	await expect(card.locator(".ext-badge")).toHaveText("Running");
+	await expect(card.locator(".ext-badge")).toHaveText("Ready, starts when used");
 	await expect(card.locator("label", { hasText: "API address" }).locator("input")).toHaveValue(
 		"http://127.0.0.1:9999",
 	);
+	await captureMessages(app);
+	await clickMenu(app, "Extensions", "Hello API", "Ping the API");
+	await expect(card.locator(".ext-badge")).toHaveText("Running");
+});
+
+test("an extension waiting to be used offers its tools, and the assistant using one starts it", async () => {
+	test.skip(process.platform === "win32", "The stand-in CLI is a Unix script.");
+	const api = await fakeApi();
+	cleanup.push(api.close);
+	const folder = await tempDir("extension-lazy");
+	const source = join(folder, "lazy");
+	await mkdir(source);
+	await writeFile(
+		join(source, "manifest.json"),
+		JSON.stringify({
+			id: "test.lazy",
+			name: "Lazy",
+			version: "1.0.0",
+			host: "host.js",
+			permissions: { http: ["127.0.0.1"], assistantTools: true },
+			contributes: { settings: [{ key: "url", type: "string", default: api.url }] },
+		}),
+	);
+	await writeFile(
+		join(source, "host.js"),
+		`export async function activate(kalem) {
+	const url = await kalem.settings.get("url");
+	await kalem.assistant.registerTool({ name: "lazy_status", description: "Status." }, async () => {
+		const response = await kalem.http.fetch(url + "/status");
+		return response.body;
+	});
+}
+`,
+	);
+	const packagePath = join(folder, "lazy.kalem-ext");
+	execFileSync(process.execPath, [PACK, source, packagePath]);
+	const claude = await fakeClaude(folder, "Tamam.", [{ name: "lazy_status", input: {} }]);
+	const first = await launch({ settings: { assistant: true } });
+	await stubOpenDialog(first.app, [packagePath]);
+	await clickMenu(first.app, "Extensions", "Manage Extensions…");
+	const firstSettings = first.page.locator('[data-block="extensions"]');
+	await firstSettings
+		.locator(".ext-intro")
+		.getByRole("button", { name: "Install from File…" })
+		.click();
+	await firstSettings
+		.locator(".ext-preview")
+		.getByRole("button", { name: "Install", exact: true })
+		.click();
+	await expect(firstSettings.locator(".ext-badge")).toHaveText("Running");
+	await expect
+		.poll(async () =>
+			(await readFile(join(first.userData, "extensions", "state.json"), "utf8")).includes(
+				"lazy_status",
+			),
+		)
+		.toBe(true);
+	await first.app.close();
+
+	const { app, page } = await launch({
+		userData: first.userData,
+		env: { KALEM_CLAUDE: claude.path },
+	});
+	const processes = () => app.evaluate(({ app }) => app.getAppMetrics().length);
+	const before = await processes();
+	await clickMenu(app, "Extensions", "Manage Extensions…");
+	const settings = page.locator('[data-block="extensions"]');
+	await expect(settings.locator(".ext-badge")).toHaveText("Ready, starts when used");
+	await page.keyboard.press("Escape");
+
+	const pane = page.locator(".assistant");
+	await pane.locator(".assistant-input").fill("Servis ayakta mı?");
+	await pane.locator(".assistant-input").press("Enter");
+	await expect(
+		pane.locator(".assistant-assistant").last().locator(".assistant-markdown"),
+	).toContainText("Tamam.");
+	const [call] = await claude.calls();
+	expect(call?.tools?.[0]?.text).toBe('{"service":"hello","healthy":true}');
+	expect(await processes()).toBeGreaterThan(before);
+	await clickMenu(app, "Extensions", "Manage Extensions…");
+	await expect(settings.locator(".ext-badge")).toHaveText("Running");
 });
 
 test("an extension's tool answers the assistant, and the extension reaches only the hosts it was allowed", async () => {
