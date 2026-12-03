@@ -14,9 +14,12 @@ export async function packFolder(folder) {
 			if (entry.startsWith(".") || entry === "node_modules") continue;
 			const path = join(dir, entry);
 			if ((await stat(path)).isDirectory()) await add(path);
+			// No folder entries: JSZip would date them now, and the same folder would pack to
+			// other bytes each time (the catalog refuses a version whose bytes changed).
 			else
 				zip.file(relative(root, path).split("\\").join("/"), await readFile(path), {
 					date: new Date(0),
+					createFolders: false,
 				});
 		}
 	}
