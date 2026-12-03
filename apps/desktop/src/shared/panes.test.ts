@@ -4,6 +4,7 @@ import { DEFAULT_SETTINGS } from "./bridge.js";
 import {
 	clampDockSize,
 	dockState,
+	dropDock,
 	isExtensionPane,
 	isPaneShown,
 	isToolPane,
@@ -11,7 +12,9 @@ import {
 	movePane,
 	oneOnEachSide,
 	panesIn,
+	parsePaneOrder,
 	parsePanePlaces,
+	placePane,
 	placesFor,
 	revealPane,
 	shownPane,
@@ -194,5 +197,54 @@ describe("an extension's panes", () => {
 		const other = "ext:acme.graylog/other" as const;
 		expect(isPaneShown(settings, other, () => true)).toBe(false);
 		expect(revealPane(settings, other).panePlaces?.[other]).toBe("left");
+	});
+});
+
+describe("a pane dragged to a dock", () => {
+	it("goes to the side or the bottom it is dropped near", () => {
+		expect(dropDock(50, 300, 1000, 800)).toBe("left");
+		expect(dropDock(950, 700, 1000, 800)).toBe("right");
+		expect(dropDock(500, 700, 1000, 800)).toBe("bottom");
+	});
+
+	it("stays where it was when dropped in the middle", () => {
+		expect(dropDock(500, 300, 1000, 800)).toBeNull();
+		expect(dropDock(10, 10, 0, 0)).toBeNull();
+	});
+});
+
+describe("the panes' order on an edge", () => {
+	const left = (settings: Settings) => panesIn(settings, "left", all);
+
+	it("is Kalem's own until the user drags one", () => {
+		expect(left(DEFAULT_SETTINGS)).toEqual(["outline", "files", "confluence", "jira"]);
+	});
+
+	it("puts a pane before another on the same edge, or last", () => {
+		const first = apply(DEFAULT_SETTINGS, placePane(DEFAULT_SETTINGS, "jira", "left", "outline"));
+		expect(left(first)).toEqual(["jira", "outline", "files", "confluence"]);
+		const last = apply(first, placePane(first, "jira", "left", null));
+		expect(left(last)).toEqual(["outline", "files", "confluence", "jira"]);
+		expect(last.panePlaces.jira).toBe("left");
+	});
+
+	it("moves a pane dropped among another edge's buttons there, and shows it", () => {
+		const moved = apply(DEFAULT_SETTINGS, placePane(DEFAULT_SETTINGS, "files", "right", "notes"));
+		expect(panesIn(moved, "right", all)).toEqual(["files", "notes"]);
+		expect(moved.rightDock).toBe(true);
+		expect(moved.rightPane).toBe("files");
+	});
+
+	it("does nothing where the pane cannot go, or dropped before itself", () => {
+		expect(placePane(DEFAULT_SETTINGS, "notes", "bottom", null)).toEqual({});
+		expect(placePane(DEFAULT_SETTINGS, "files", "left", "files")).toEqual({});
+	});
+
+	it("keeps only panes it knows, once each", () => {
+		expect(parsePaneOrder(["jira", "jira", "nothing", 3, "ext:demo.ext/pane"])).toEqual([
+			"jira",
+			"ext:demo.ext/pane",
+		]);
+		expect(parsePaneOrder("jira")).toEqual([]);
 	});
 });

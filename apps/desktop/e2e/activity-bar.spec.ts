@@ -97,3 +97,108 @@ test("the assistant takes a side as the panes do: its button on that edge, one p
 	await stubMessageBox(app, 1);
 	await app.close();
 });
+
+test("a pane is dragged by its button or header to another side, and the assistant too", async () => {
+	const folder = await tempDir("drag-panes");
+	const doc = join(folder, "notlar.md");
+	await writeFile(doc, "# Notlar\n\nMetin.\n");
+	const { app, page, errors } = await launch({
+		args: [doc],
+		env: { KALEM_CLAUDE: join(folder, "nothing-here") },
+	});
+	const size =
+		page.viewportSize() ??
+		(await page.evaluate(() => ({ width: innerWidth, height: innerHeight })));
+	const drag = async (from: string, x: number, y: number): Promise<void> => {
+		const box = await page.locator(from).boundingBox();
+		if (box === null) throw new Error(`${from} is not on the screen`);
+		await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+		await page.mouse.down();
+		await page.mouse.move(box.x + box.width / 2 + 20, box.y + box.height / 2 + 20, { steps: 3 });
+		await page.mouse.move(x, y, { steps: 8 });
+		await expect(page.locator(".dock-drop")).toBeVisible();
+		await page.mouse.up();
+		await expect(page.locator(".dock-drop")).toBeHidden();
+	};
+
+	// The files' button dropped at the right edge: its button and pane go there, shown.
+	await drag('.stripe-left .stripe-button[data-pane="files"]', size.width - 40, size.height / 2);
+	await expect(page.locator('.stripe-right .stripe-button[data-pane="files"]')).toBeVisible();
+	await expect(page.locator('.stripe-left .stripe-button[data-pane="files"]')).toHaveCount(0);
+	await expect(page.locator(".dock-right")).toBeVisible();
+	await expect(page.locator('.dock-right .dock-title h2[data-pane="files"]')).toBeVisible();
+
+	// By its header, under the page.
+	await drag(".dock-right .dock-title", size.width / 2, size.height - 40);
+	await expect(page.locator('.stripe-bottom .stripe-button[data-pane="files"]')).toBeVisible();
+	await expect(page.locator(".dock-bottom")).toBeVisible();
+
+	// Dropped in the middle: it stays where it was.
+	await drag('.stripe-bottom .stripe-button[data-pane="files"]', size.width / 2, size.height / 3);
+	await expect(page.locator('.stripe-bottom .stripe-button[data-pane="files"]')).toBeVisible();
+
+	// My Notes cannot go under the page: there is no place for it to drop there.
+	const notes = await page.locator('.stripe-button[data-pane="notes"]').boundingBox();
+	if (notes === null) throw new Error("My Notes' button is not on the screen");
+	await page.mouse.move(notes.x + notes.width / 2, notes.y + notes.height / 2);
+	await page.mouse.down();
+	await page.mouse.move(size.width / 2, size.height - 40, { steps: 8 });
+	await expect(page.locator(".dock-drop .drop-bottom")).toBeHidden();
+	await page.keyboard.press("Escape");
+	await page.mouse.up();
+	await expect(page.locator(".dock-drop")).toBeHidden();
+	await expect(page.locator('.stripe-right .stripe-button[data-pane="notes"]')).toBeVisible();
+
+	// The assistant's button dropped on the left.
+	await drag(".assistant-rail-button", 40, size.height / 2);
+	await expect(page.locator(".stripe-left .assistant-rail-button")).toBeVisible();
+
+	expect(errors).toEqual([]);
+	await stubMessageBox(app, 1);
+	await app.close();
+});
+
+test("a pane's button dragged among the buttons on its edge changes their order, and the order is kept", async () => {
+	const folder = await tempDir("order-panes");
+	const doc = join(folder, "notlar.md");
+	await writeFile(doc, "# Notlar\n\nMetin.\n");
+	const { app, page, errors } = await launch({ args: [doc] });
+	const order = () =>
+		page
+			.locator(".stripe-left .stripe-button[data-pane]")
+			.evaluateAll((buttons) => buttons.map((button) => (button as HTMLElement).dataset.pane));
+	const before = await order();
+	expect(before.slice(0, 2)).toEqual(["outline", "files"]);
+
+	const files = await page.locator('.stripe-left .stripe-button[data-pane="files"]').boundingBox();
+	const outline = await page
+		.locator('.stripe-left .stripe-button[data-pane="outline"]')
+		.boundingBox();
+	if (files === null || outline === null) throw new Error("the buttons are not on the screen");
+	await page.mouse.move(files.x + files.width / 2, files.y + files.height / 2);
+	await page.mouse.down();
+	await page.mouse.move(outline.x + outline.width / 2, outline.y + 4, { steps: 8 });
+	await expect(page.locator(".dock-drop-marker")).toBeVisible();
+	await page.mouse.up();
+	await expect(page.locator(".dock-drop-marker")).toBeHidden();
+	await expect.poll(order).toEqual(["files", "outline", ...before.slice(2)]);
+	// Moved, not clicked: the headings pane stays open.
+	await expect(page.locator('.dock-left .dock-title h2[data-pane="outline"]')).toBeVisible();
+
+	// After the last one on the edge, by its header.
+	const last = page.locator(".stripe-left .stripe-button[data-pane]").last();
+	const lastBox = await last.boundingBox();
+	const title = await page.locator(".dock-left .dock-title").boundingBox();
+	if (lastBox === null || title === null) throw new Error("not on the screen");
+	await page.mouse.move(title.x + 20, title.y + title.height / 2);
+	await page.mouse.down();
+	await page.mouse.move(lastBox.x + lastBox.width / 2, lastBox.y + lastBox.height + 6, {
+		steps: 8,
+	});
+	await page.mouse.up();
+	await expect.poll(async () => (await order()).at(-1)).toBe("outline");
+
+	expect(errors).toEqual([]);
+	await stubMessageBox(app, 1);
+	await app.close();
+});

@@ -6367,6 +6367,110 @@ pre[data-confluence-kind="layout"]::before {
 	border-top: 1px solid var(--app-border);
 }
 
+/* A pane dragged by its button or header: where it can go, the one under the pointer lit. */
+.dock-title {
+	cursor: grab;
+}
+
+body.dock-dragging,
+body.dock-dragging * {
+	cursor: grabbing !important;
+	user-select: none;
+}
+
+.dock-drop {
+	position: fixed;
+	z-index: 45;
+	inset: 0;
+	pointer-events: none;
+}
+
+.dock-drop[hidden],
+.dock-drop-zone[hidden],
+.dock-drag-ghost[hidden],
+.dock-drop-marker[hidden] {
+	display: none;
+}
+
+.dock-drop-zone {
+	position: absolute;
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	margin: 6px;
+	border: 2px dashed color-mix(in srgb, var(--app-accent) 45%, transparent);
+	border-radius: 10px;
+	background: color-mix(in srgb, var(--app-accent) 6%, transparent);
+	transition:
+		background 120ms ease,
+		border-color 120ms ease;
+}
+
+.dock-drop-zone.active {
+	border-color: var(--app-accent);
+	background: color-mix(in srgb, var(--app-accent) 20%, transparent);
+}
+
+.drop-left {
+	top: 0;
+	bottom: 0;
+	left: 0;
+	width: calc(25% - 12px);
+}
+
+.drop-right {
+	top: 0;
+	right: 0;
+	bottom: 0;
+	width: calc(25% - 12px);
+}
+
+.drop-bottom {
+	right: 25%;
+	bottom: 0;
+	left: 25%;
+	height: calc(35% - 12px);
+}
+
+.dock-drop-label {
+	padding: 4px 10px;
+	border-radius: 6px;
+	background: var(--app-raised);
+	color: var(--app-accent);
+	font-size: 13px;
+	font-weight: 600;
+	box-shadow: var(--app-shadow);
+}
+
+/* Where among an edge's buttons the dragged pane goes. */
+.dock-drop-marker {
+	position: fixed;
+	z-index: 46;
+	border-radius: 2px;
+	background: var(--app-accent);
+	pointer-events: none;
+}
+
+.dock-drag-ghost {
+	position: fixed;
+	z-index: 46;
+	padding: 4px 10px;
+	border: 1px solid var(--app-border);
+	border-radius: 6px;
+	background: var(--app-raised);
+	color: var(--app-text);
+	font-size: 13px;
+	font-weight: 600;
+	box-shadow: var(--app-shadow);
+	pointer-events: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+	.dock-drop-zone {
+		transition: none;
+	}
+}
+
 /* --- Settings ------------------------------------------------------------------ */
 
 /* Settings as a tab: its page takes the documents' place, the panes stay. */

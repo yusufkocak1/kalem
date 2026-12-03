@@ -139,6 +139,8 @@ export interface Settings extends Typography {
 	readonly sidePane: SidePane;
 	/** Where each tool pane is: the left, right or bottom dock, or hidden. */
 	readonly panePlaces: PanePlaces;
+	/** The panes' order on their edges, as the user dragged them; empty for Kalem's own. */
+	readonly paneOrder: readonly ToolPane[];
 	/** The right dock: open or not, what it shows, its width. */
 	readonly rightDock: boolean;
 	readonly rightPane: ToolPane;
@@ -322,6 +324,7 @@ export const DEFAULT_SETTINGS: Settings = {
 	pageNumbers: false,
 	sidePane: "outline",
 	panePlaces: DEFAULT_PANE_PLACES,
+	paneOrder: [],
 	rightDock: false,
 	rightPane: "outline",
 	rightWidth: 280,
