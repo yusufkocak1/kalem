@@ -2662,6 +2662,12 @@ button {
 .statusbar {
 	container-type: inline-size;
 	min-width: 0;
+	/* One line: an item that wrapped was cut by the bar's height. */
+	white-space: nowrap;
+}
+
+.statusbar > :not(.status-counts) {
+	flex-shrink: 0;
 }
 
 .status-counts {
@@ -6263,6 +6269,71 @@ pre[data-confluence-kind="layout"]::before {
 .stripe-bottom {
 	align-items: center;
 	margin-right: 8px;
+	/* Too many to fit even as icons: it scrolls, and its "more" button lists the rest (fitBottomStripe in docks.ts). */
+	overflow-x: auto;
+	scrollbar-width: none;
+}
+
+.stripe-bottom[data-scroll] {
+	flex-shrink: 1;
+	min-width: 64px;
+}
+
+.stripe-bottom > * {
+	flex: none;
+}
+
+.stripe-bottom[data-compact] .stripe-button {
+	position: relative;
+	padding-inline: 5px;
+}
+
+.stripe-bottom[data-compact] .stripe-label {
+	position: absolute;
+	width: 1px;
+	height: 1px;
+	overflow: hidden;
+	clip-path: inset(50%);
+	white-space: nowrap;
+}
+
+.stripe-more {
+	display: flex;
+	flex: none;
+	align-items: center;
+	margin: 0 8px 0 -6px;
+	padding: 2px 4px;
+	border: 0;
+	border-radius: 6px;
+	background: none;
+	color: var(--app-muted);
+	cursor: pointer;
+}
+
+.stripe-more[hidden] {
+	display: none;
+}
+
+.stripe-more:hover {
+	background: var(--app-hover);
+	color: var(--app-accent);
+}
+
+.stripe-more:focus-visible {
+	outline: var(--app-focus-ring);
+	outline-offset: -2px;
+}
+
+.stripe-more .icon {
+	width: 14px;
+	height: 14px;
+	transform: rotate(-90deg);
+}
+
+/* An extension's own icon, drawn as it is. */
+img.icon-image {
+	object-fit: contain;
+	border-radius: 4px;
 }
 
 .stripe-button {
@@ -6531,19 +6602,29 @@ body.dock-dragging * {
 		gap: 12px;
 	}
 
+	/* One row that scrolls, as tabs do: wrapped, the pages' names took the height the settings need. */
 	.settings-dialog[data-docked] .settings-nav {
 		flex-direction: row;
-		flex-wrap: wrap;
+		flex-wrap: nowrap;
 		gap: 2px 8px;
-		padding: 0 0 8px;
+		padding: 0 0 6px;
 		border-inline-end: 0;
 		border-bottom: 1px solid var(--app-border);
+		overflow-x: auto;
+		overflow-y: hidden;
+		scrollbar-width: thin;
 	}
 
 	.settings-dialog[data-docked] .settings-nav-group {
+		flex: none;
 		flex-direction: row;
-		flex-wrap: wrap;
+		flex-wrap: nowrap;
 		align-items: center;
+	}
+
+	.settings-dialog[data-docked] .settings-nav-item {
+		flex: none;
+		white-space: nowrap;
 	}
 
 	.settings-dialog[data-docked] .settings-nav-group:not(:has(.settings-nav-heading)) {
@@ -15451,6 +15532,18 @@ dialog {
 
 .files-home-summary[hidden] {
 	display: none;
+}
+
+/* No workspace: no colour to show, and the hint is a sentence, read on two lines rather than cut. */
+.files-home.is-none .profile-dot {
+	display: none;
+}
+
+.files-home.is-none .files-home-summary:not([hidden]) {
+	display: -webkit-box;
+	-webkit-box-orient: vertical;
+	-webkit-line-clamp: 2;
+	white-space: normal;
 }
 
 .settings-block-scope {

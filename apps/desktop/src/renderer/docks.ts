@@ -29,6 +29,8 @@ export interface DockPane {
 	readonly id: ToolPane;
 	readonly label: string;
 	readonly icon: IconName;
+	/** An extension's own icon, in place of `icon` once it has loaded. */
+	readonly image?: string;
 	readonly element: HTMLElement;
 }
 
@@ -136,7 +138,12 @@ export function createDocks(options: DocksOptions): Docks {
 			y,
 		);
 	}
-	function openMenu(moves: readonly (readonly [string, () => void])[], x: number, y: number): void {
+	function openMenu(
+		moves: readonly (readonly [string, () => void])[],
+		x: number,
+		y: number,
+		layout = true,
+	): void {
 		const item = (label: string, run: () => void): HTMLButtonElement => {
 			const button = el("button", {
 				class: "dock-menu-item",
@@ -151,8 +158,12 @@ export function createDocks(options: DocksOptions): Docks {
 		};
 		menu.replaceChildren(
 			...moves.map(([label, run]) => item(label, run)),
-			el("hr", { class: "dock-menu-separator" }),
-			item(t.panelLayout, () => options.openLayout()),
+			...(layout
+				? [
+						el("hr", { class: "dock-menu-separator" }),
+						item(t.panelLayout, () => options.openLayout()),
+					]
+				: []),
 		);
 		menu.hidden = false;
 		const box = menu.getBoundingClientRect();
@@ -543,6 +554,17 @@ export function createDocks(options: DocksOptions): Docks {
 		button.setAttribute("aria-label", `${pane.label} (${count})`);
 	}
 
+	function paneIcon(pane: DockPane): Element {
+		const generic = icon(pane.icon);
+		if (pane.image === undefined) return generic;
+		const image = el("img", {
+			class: "icon icon-image",
+			attrs: { src: pane.image, alt: "", draggable: "false" },
+		});
+		image.addEventListener("error", () => image.replaceWith(generic), { once: true });
+		return image;
+	}
+
 	function stripeButton(pane: DockPane, pressed: boolean, dock: Dock): HTMLButtonElement {
 		const button = el("button", {
 			class: "stripe-button",
@@ -552,7 +574,7 @@ export function createDocks(options: DocksOptions): Docks {
 				"aria-pressed": String(pressed),
 				"data-pane": pane.id,
 			},
-			children: [icon(pane.icon), el("span", { class: "stripe-label", text: pane.label })],
+			children: [paneIcon(pane), el("span", { class: "stripe-label", text: pane.label })],
 		});
 		// On the side edges the button is its icon; its name shows beside it.
 		if (dock === "bottom") button.title = pane.label;
@@ -572,6 +594,84 @@ export function createDocks(options: DocksOptions): Docks {
 		return button;
 	}
 
+	/**
+	 * The bottom stripe shares the status bar: when its buttons do not fit,
+	 * they show their icons only (their names stay in their tips), and past
+	 * that the stripe scrolls rather than push the bar's end out of the window.
+	 */
+	let watchedBar: Element | null = null;
+	const barWatcher = new ResizeObserver(() => fitBottomStripe());
+	/** What does not fit even so: a menu of the buttons out of view. */
+	const more = el("button", {
+		class: "stripe-more",
+		attrs: {
+			type: "button",
+			"aria-label": t.morePanes,
+			title: t.morePanes,
+			"aria-haspopup": "menu",
+			hidden: "",
+		},
+		children: [icon("chevron")],
+	});
+	more.addEventListener("click", () => {
+		const stripe = views.bottom.stripe;
+		const box = stripe.getBoundingClientRect();
+		const hidden = [...stripe.querySelectorAll<HTMLButtonElement>(".stripe-button")].filter(
+			(button) => {
+				const each = button.getBoundingClientRect();
+				return each.left < box.left - 1 || each.right > box.right + 1;
+			},
+		);
+		const at = more.getBoundingClientRect();
+		openMenu(
+			hidden.map((button) => [
+				button.getAttribute("aria-label") ?? "",
+				() => {
+					button.scrollIntoView({ block: "nearest", inline: "nearest" });
+					button.click();
+				},
+			]),
+			at.left,
+			at.top - 4 - 30 * hidden.length,
+			false,
+		);
+	});
+	views.bottom.stripe.addEventListener(
+		"wheel",
+		(event) => {
+			const stripe = views.bottom.stripe;
+			if (stripe.scrollWidth <= stripe.clientWidth || event.deltaY === 0) return;
+			stripe.scrollLeft += event.deltaY;
+			event.preventDefault();
+		},
+		{ passive: false },
+	);
+	function fitBottomStripe(): void {
+		const stripe = views.bottom.stripe;
+		const bar = stripe.parentElement;
+		if (bar !== watchedBar) {
+			if (watchedBar !== null) barWatcher.unobserve(watchedBar);
+			if (bar !== null) barWatcher.observe(bar);
+			watchedBar = bar;
+		}
+		delete stripe.dataset.compact;
+		delete stripe.dataset.scroll;
+		more.hidden = true;
+		if (stripe.hidden || bar === null) return;
+		if (more.parentElement !== bar) stripe.after(more);
+		// The word counts give way by being cut; the buttons' names before them.
+		const tight = (): boolean =>
+			bar.scrollWidth > bar.clientWidth + 1 ||
+			[...bar.querySelectorAll<HTMLElement>(".status-counts")].some(
+				(counts) => counts.scrollWidth > counts.clientWidth + 1,
+			);
+		if (!tight()) return;
+		stripe.dataset.compact = "";
+		if (!tight()) return;
+		stripe.dataset.scroll = "";
+		more.hidden = stripe.scrollWidth <= stripe.clientWidth + 1;
+	}
+
 	function apply(): void {
 		const settings = options.settings();
 		for (const dock of DOCKS) {
@@ -585,7 +685,7 @@ export function createDocks(options: DocksOptions): Docks {
 			view.title.replaceChildren(
 				...(shown === undefined
 					? []
-					: [icon(shown.icon), el("h2", { text: shown.label, attrs: { "data-pane": shown.id } })]),
+					: [paneIcon(shown), el("h2", { text: shown.label, attrs: { "data-pane": shown.id } })]),
 			);
 			for (const id of panes) {
 				const pane = entries.get(id) as DockPane;
@@ -602,6 +702,8 @@ export function createDocks(options: DocksOptions): Docks {
 			);
 			view.stripe.hidden = panes.length === 0 && side === null;
 		}
+		// Once the stripe is in the status bar, at the first layout.
+		requestAnimationFrame(fitBottomStripe);
 		// What is not in a dock (hidden, or not set up) is not shown anywhere.
 		for (const id of entries.keys()) {
 			const place = placeOf(settings.panePlaces, id);

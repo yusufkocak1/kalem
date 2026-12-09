@@ -1,6 +1,7 @@
 import { writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { expect, test } from "@playwright/test";
+import { installFolder } from "./extension-install.js";
 import { fakeClaude } from "./fake-claude.js";
 import { launch, stubMessageBox, tempDir } from "./launch.js";
 
@@ -71,5 +72,65 @@ test("the status bar counts the selection, keeps a word goal, offers the usual z
 	await expect(chip).toBeHidden({ timeout: 15000 });
 	expect(errors).toEqual([]);
 	await stubMessageBox(app, 1);
+	await app.close();
+});
+
+test("many panes on the bottom edge show their icons only, and the status bar keeps its end in the window", async () => {
+	const folder = await tempDir("many-panes");
+	const titles = ["Deployments", "Pipelines", "Containers", "Messages", "Dashboards"];
+	await writeFile(
+		join(folder, "manifest.json"),
+		JSON.stringify({
+			id: "kalem.many-panes",
+			name: "Many Panes",
+			version: "1.0.0",
+			description: "A test fixture: five panes on the bottom edge.",
+			publisher: "Kalem",
+			icon: "icon.svg",
+			engines: { kalem: ">=3.37.0" },
+			host: "host.js",
+			ui: "ui.html",
+			permissions: {},
+			contributes: {
+				panes: titles.map((title, index) => ({ id: `p${index}`, title, dock: "bottom" })),
+			},
+		}),
+	);
+	await writeFile(join(folder, "host.js"), "export async function activate() {}\n");
+	await writeFile(join(folder, "ui.html"), "<!doctype html><title>pane</title><p>pane</p>\n");
+	await writeFile(
+		join(folder, "icon.svg"),
+		'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16"><rect width="16" height="16" rx="3" fill="#0f4e4a"/></svg>\n',
+	);
+	const { app, page, errors } = await launch();
+	await installFolder(app, page, folder, "p0", "Deployments");
+	await page.locator('.doc-tab[data-page="settings"] .doc-tab-close').click();
+	await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0]?.setSize(1400, 900));
+	const stripe = page.locator(".stripe-bottom");
+	const button = stripe.locator('[data-pane="ext:kalem.many-panes/p0"]');
+	// The extension's own icon, not the same one for every extension.
+	await expect(button.locator("img.icon-image")).toHaveAttribute(
+		"src",
+		"kalem-ext://kalem.many-panes/icon.svg",
+	);
+	await expect
+		.poll(() => button.locator("img").evaluate((image: HTMLImageElement) => image.naturalWidth))
+		.toBeGreaterThan(0);
+	await expect(stripe).not.toHaveAttribute("data-compact");
+
+	await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0]?.setSize(700, 600));
+	await expect(stripe).toHaveAttribute("data-compact", "");
+	await expect(button.locator(".stripe-label")).toHaveCSS("position", "absolute");
+	await expect(button).toHaveAttribute("title", "Deployments");
+	const overflow = await page.evaluate(
+		() => document.documentElement.scrollWidth - window.innerWidth,
+	);
+	expect(overflow).toBeLessThanOrEqual(0);
+	const zoom = await page.locator(".statusbar .zoom-value").boundingBox();
+	expect((zoom?.x ?? 0) + (zoom?.width ?? 0)).toBeLessThanOrEqual(700);
+
+	await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0]?.setSize(1400, 900));
+	await expect(stripe).not.toHaveAttribute("data-compact");
+	expect(errors).toEqual([]);
 	await app.close();
 });

@@ -1467,8 +1467,11 @@ export function createSettingsDialog(options: SettingsDialogOptions): SettingsDi
 			const button = navButtons.get(page) as HTMLButtonElement;
 			button.classList.toggle("settings-nav-current", !searching && page === current);
 			button.classList.toggle("settings-nav-dim", searching && shown === 0);
-			if (!searching && page === current) button.setAttribute("aria-current", "true");
-			else button.removeAttribute("aria-current");
+			if (!searching && page === current) {
+				button.setAttribute("aria-current", "true");
+				// In a narrow tab the pages are a row that scrolls: the current one is in view.
+				if (button.isConnected) button.scrollIntoView({ block: "nearest", inline: "nearest" });
+			} else button.removeAttribute("aria-current");
 		}
 		empty.hidden = !searching || found > 0;
 		empty.textContent = !searching

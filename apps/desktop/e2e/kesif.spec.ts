@@ -9,7 +9,7 @@ import type { ElectronApplication } from "@playwright/test";
 import { expect, test } from "@playwright/test";
 import { PNG_1X1 } from "../src/main/sample-docx.test-helper.js";
 import { fakeClaude } from "./fake-claude.js";
-import { clickMenu, launch, stubOpenDialog, tempDir } from "./launch.js";
+import { clickMenu, launch, showPane, stubOpenDialog, tempDir } from "./launch.js";
 
 /** Answers every message box and keeps what each said, its detail too. */
 async function recordBoxes(app: ElectronApplication): Promise<() => Promise<string[]>> {
@@ -176,6 +176,51 @@ test("K-16: a reply with a diagram stays scrolled to its end once the picture ha
 	await expect(pane.locator(".assistant-jump")).toBeVisible();
 	await page.waitForTimeout(300);
 	expect(await log.evaluate((box) => box.scrollTop)).toBe(0);
+	expect(errors).toEqual([]);
+	await app.close();
+});
+
+test("K-17: a match far into a long line is shown in search in files, not cut off after it", async () => {
+	const folder = await tempDir("kesif-hit");
+	await writeFile(
+		join(folder, "uzun.md"),
+		`${"Kullanıcı deneyimi açısından akış en fazla iki adımda tamamlanmalı ve ".repeat(3)}iptal onaylanır.\n`,
+	);
+	const { app, page, errors } = await launch();
+	await stubOpenDialog(app, [folder]);
+	await clickMenu(app, "File", "Open Folder…");
+	await showPane(page, "files");
+	await page.locator(".files-search").fill("iptal");
+	const text = page.locator(".search-hit-text").first();
+	await expect(text).toHaveText(/^…tamamlanmalı ve iptal onaylanır\.$/);
+	const mark = await text.locator("mark").boundingBox();
+	const box = await text.boundingBox();
+	expect((mark?.x ?? 0) + (mark?.width ?? 0)).toBeLessThanOrEqual(
+		(box?.x ?? 0) + (box?.width ?? 0),
+	);
+	expect(errors).toEqual([]);
+	await app.close();
+});
+
+test("K-18: in a narrow settings tab the pages are one row, and the settings keep the height", async () => {
+	const { app, page, errors } = await launch();
+	await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0]?.setSize(700, 600));
+	await clickMenu(app, "File", "Settings…");
+	const settings = page.locator(".settings-dialog");
+	const nav = settings.locator(".settings-nav");
+	await expect(nav).toBeVisible();
+	await showPane(page, "files");
+	// The pages' names took five wrapped rows, and the settings themselves a strip under them.
+	await expect.poll(async () => (await nav.boundingBox())?.height ?? 0).toBeLessThan(60);
+	const last = settings.locator(".settings-nav-item[data-category]").last();
+	await last.evaluate((button: HTMLElement) => button.click());
+	await expect(last).toBeInViewport();
+	const body = settings.locator(".settings-main");
+	await expect.poll(async () => (await body.boundingBox())?.height ?? 0).toBeGreaterThan(200);
+	const overflow = await page.evaluate(
+		() => document.documentElement.scrollWidth - window.innerWidth,
+	);
+	expect(overflow).toBeLessThanOrEqual(0);
 	expect(errors).toEqual([]);
 	await app.close();
 });

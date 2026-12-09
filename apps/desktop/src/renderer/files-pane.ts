@@ -63,6 +63,9 @@ function iconButton(name: Parameters<typeof icon>[0], label: string): HTMLButton
 	});
 }
 
+/** How much of a line is kept before its match. */
+const HIT_CONTEXT = 18;
+
 /** The line with the first match marked. */
 function hitLine(hit: SearchHit, query: string, lang: string): HTMLElement {
 	const line = el("span", { class: "search-hit-text" });
@@ -70,8 +73,15 @@ function hitLine(hit: SearchHit, query: string, lang: string): HTMLElement {
 		0,
 		hit.text.toLocaleLowerCase(lang).indexOf(query.toLocaleLowerCase(lang)),
 	);
+	// Far into a long line the match would be past the ellipsis: the line starts a few words before it.
+	let before = hit.text.slice(0, start).trimStart();
+	if (before.length > HIT_CONTEXT) {
+		const cut = before.slice(-HIT_CONTEXT);
+		const space = cut.indexOf(" ");
+		before = `…${space > 0 && space < HIT_CONTEXT - 4 ? cut.slice(space + 1) : cut}`;
+	}
 	line.append(
-		hit.text.slice(0, start).trimStart(),
+		before,
 		el("mark", { text: hit.text.slice(start, start + query.length) }),
 		hit.text.slice(start + query.length),
 	);
@@ -247,6 +257,7 @@ export function createFilesPane(options: FilesPaneOptions): FilesPane {
 		homeSettings.setAttribute("aria-label", homeSettings.title);
 		if (active === undefined) {
 			homeSummary.textContent = state.profiles.length === 0 ? t.workspaceNoneHint : "";
+			homeSummary.title = homeSummary.textContent;
 			homeSummary.hidden = state.profiles.length > 0;
 			return;
 		}
