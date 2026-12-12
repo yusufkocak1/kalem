@@ -94,6 +94,7 @@ jobs:
         with:
           name: windows
           if-no-files-found: error
+          retention-days: 3
           path: |
             apps/desktop/release/Kalem-Setup-${{ needs.surum.outputs.surum }}.exe
             apps/desktop/release/Kalem-Setup-${{ needs.surum.outputs.surum }}.exe.blockmap
@@ -128,6 +129,7 @@ jobs:
         with:
           name: macos
           if-no-files-found: error
+          retention-days: 3
           path: |
             apps/desktop/release/Kalem-${{ needs.surum.outputs.surum }}-arm64.dmg
             apps/desktop/release/Kalem-${{ needs.surum.outputs.surum }}-x64.dmg
