@@ -1,6 +1,6 @@
 import { readFile, writeFile } from "node:fs/promises";
 import { join } from "node:path";
-import { expect, test } from "@playwright/test";
+import { expect, type Locator, test } from "@playwright/test";
 import { PNG_1X1 } from "../src/main/sample-docx.test-helper.js";
 import { parseDiagram } from "../src/shared/diagram.js";
 import { readPngText } from "../src/shared/png-text.js";
@@ -17,6 +17,12 @@ import {
 } from "./launch.js";
 
 let cleanup: (() => void)[] = [];
+
+/** The space box lists the spaces whose name or key has what is typed. */
+async function chooseSpace(pane: Locator, typed: string, name: string): Promise<void> {
+	await pane.locator(".confluence-pane-space").fill(typed);
+	await pane.getByRole("option", { name, exact: true }).click();
+}
 test.afterEach(() => {
 	for (const close of cleanup) close();
 	cleanup = [];
@@ -35,7 +41,14 @@ test("edits a Confluence page and saves it back as a new version", async () => {
 
 	const item = dialog.locator(".quick-open-item", { hasText: "Sprint Planı" });
 	await expect(item).toContainText("Geliştirme");
-	await expect(dialog.locator("select option")).toHaveCount(2);
+	// The space box narrows its list as you type; "All spaces" is the empty box.
+	const spaceBox = dialog.locator(".confluence-space");
+	await spaceBox.fill("gel");
+	await expect(dialog.getByRole("option", { name: "Geliştirme (DEV)" })).toBeVisible();
+	await expect(dialog.locator(".combo-option")).toHaveCount(1);
+	await spaceBox.press("Enter");
+	await expect(spaceBox).toHaveValue("Geliştirme (DEV)");
+	await expect(item).toBeVisible();
 	await item.click();
 	await expect(dialog).not.toBeVisible();
 
@@ -190,7 +203,7 @@ test("browses a space's page tree in the side pane and stars a page", async () =
 	await expect(child).not.toHaveAttribute("aria-expanded");
 
 	// One space: its top-level pages are the roots; the choice is the default from now on.
-	await pane.locator("select").selectOption("DEV");
+	await chooseSpace(pane, "dev", "Geliştirme (DEV)");
 	await expect(pane.locator(".confluence-page-item").first()).toHaveAttribute("data-page", "41");
 
 	await child.locator(".confluence-row-main").click();
@@ -251,7 +264,7 @@ test("searches inside pages with filters and more results, and finds the open pa
 	await expect(dialog.locator(".quick-open-item")).toHaveCount(1);
 	await page.keyboard.press("Escape");
 	await showPane(page, "confluence");
-	await pane.locator("select").selectOption("DEV");
+	await chooseSpace(pane, "dev", "Geliştirme (DEV)");
 
 	// Contents: every word inside the pages, with the text around it and where each page is.
 	await pane.getByRole("button", { name: "Contents" }).click();
@@ -337,7 +350,7 @@ test("lists a level that fails with an error 500 another way, retries it, and wi
 	await expect(dialog.locator(".quick-open-item")).toHaveCount(1);
 	await page.keyboard.press("Escape");
 	await showPane(page, "confluence");
-	await pane.locator("select").selectOption("DEV");
+	await chooseSpace(pane, "dev", "Geliştirme (DEV)");
 	const root = pane.locator('[data-page="41"]');
 
 	// Every way of asking fails: the error says so, without its type, and offers to try again.
@@ -407,7 +420,7 @@ test("adds a child page from the tree and opens it", async () => {
 	await page.keyboard.press("Escape");
 	await showPane(page, "confluence");
 
-	await pane.locator("select").selectOption("DEV");
+	await chooseSpace(pane, "dev", "Geliştirme (DEV)");
 	const root = pane.locator('[data-page="41"]');
 	await root.hover();
 	await root.getByRole("button", { name: "Add child page" }).click();
@@ -450,7 +463,7 @@ test("copies a tree page's id and address from its menu, and moves pages by menu
 	await expect(dialog.locator(".quick-open-item")).toHaveCount(1);
 	await page.keyboard.press("Escape");
 	await showPane(page, "confluence");
-	await pane.locator("select").selectOption("DEV");
+	await chooseSpace(pane, "dev", "Geliştirme (DEV)");
 
 	// A second child of page 41, to move around.
 	const root = pane.locator('[data-page="41"]');
@@ -1324,6 +1337,7 @@ test("publishes a local Markdown file as a new page where the user chooses, with
 	await expect(dialog.locator(".publish-files")).toHaveText(
 		"2 pictures and files of the document go with it as attachments.",
 	);
+	await expect(dialog.locator(".publish-space input")).toHaveValue("Geliştirme (DEV)");
 	// The space's tree: the page goes under a page opened in it.
 	await expect(dialog.locator(".publish-where")).toHaveText("The new page goes to: Geliştirme");
 	await dialog.locator('.publish-node-label[data-page="41"]').click();

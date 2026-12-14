@@ -27,6 +27,7 @@ import {
 } from "../shared/favorites.js";
 import type { Strings } from "../shared/i18n.js";
 import { format } from "../shared/i18n.js";
+import { createComboBox } from "./combo-box.js";
 import { el } from "./dom.js";
 import type { IconName } from "./icons.js";
 import { icon } from "./icons.js";
@@ -150,10 +151,19 @@ export function createConfluencePane(options: ConfluencePaneOptions): Confluence
 		render();
 	});
 
-	const space = el("select", {
-		class: "confluence-pane-space",
-		attrs: { "aria-label": t.confluencePickSpace, title: t.confluencePickSpace },
+	const allSpaces = { value: "", name: t.confluenceAllSpaces };
+	const space = createComboBox({
+		options: [allSpaces],
+		value: "",
+		placeholder: t.confluenceAllSpaces,
+		empty: t.confluenceNoSpaceMatch,
+		lang: options.lang,
+		inputClass: "confluence-pane-space",
+		onChange: () => spaceChanged(),
 	});
+	space.element.classList.add("confluence-pane-space-combo");
+	space.input.setAttribute("aria-label", t.confluencePickSpace);
+	space.input.title = t.confluencePickSpace;
 
 	// --- Search box, mode and filters -------------------------------------------
 
@@ -412,7 +422,7 @@ export function createConfluencePane(options: ConfluencePaneOptions): Confluence
 				class: "confluence-pane-toolbar",
 				children: [title, locateButton, collapseButton, newPageButton, refreshButton],
 			}),
-			space,
+			space.element,
 			searchArea,
 			message,
 			connectButton,
@@ -440,7 +450,7 @@ export function createConfluencePane(options: ConfluencePaneOptions): Confluence
 
 	function showSignedIn(signedIn: boolean): void {
 		connectButton.hidden = signedIn;
-		space.hidden = !signedIn;
+		space.element.hidden = !signedIn;
 		searchArea.hidden = !signedIn;
 		refreshButton.hidden = !signedIn;
 		collapseButton.hidden = !signedIn;
@@ -1589,7 +1599,7 @@ export function createConfluencePane(options: ConfluencePaneOptions): Confluence
 			const above = await bridge.confluenceAncestors(id);
 			// The page's space: the one shown, or a branch of all spaces.
 			if (space.value !== "" && spaceKey !== null && spaceKey !== space.value) {
-				space.value = spaces.some((item) => item.key === spaceKey) ? spaceKey : "";
+				space.setValue(spaces.some((item) => item.key === spaceKey) ? spaceKey : "");
 				options.setSpace(space.value);
 				newPageButton.hidden = space.value === "";
 			}
@@ -1625,14 +1635,12 @@ export function createConfluencePane(options: ConfluencePaneOptions): Confluence
 	function fillSpaces(list: readonly ConfluenceSpace[]): void {
 		spaces = list;
 		const chosen = options.space();
-		space.replaceChildren(
-			el("option", { text: t.confluenceAllSpaces, attrs: { value: "" } }),
-			...list.map((item) =>
-				el("option", { text: `${item.name} (${item.key})`, attrs: { value: item.key } }),
-			),
-		);
+		space.setOptions([
+			allSpaces,
+			...list.map((item) => ({ value: item.key, name: `${item.name} (${item.key})` })),
+		]);
 		// A default space that is gone (or not visible to this login) falls back to all spaces.
-		space.value = list.some((item) => item.key === chosen) ? chosen : "";
+		space.setValue(list.some((item) => item.key === chosen) ? chosen : "");
 	}
 
 	// --- Search --------------------------------------------------------------
@@ -1747,12 +1755,12 @@ export function createConfluencePane(options: ConfluencePaneOptions): Confluence
 		await runSearch();
 	}
 
-	space.addEventListener("change", () => {
+	function spaceChanged(): void {
 		options.setSpace(space.value);
 		creating = null;
 		newPageButton.hidden = space.value === "";
 		void runSearch();
-	});
+	}
 	search.addEventListener("input", () => {
 		clearTimeout(searchTimer);
 		searchTimer = setTimeout(() => void runSearch(), SEARCH_DELAY);
