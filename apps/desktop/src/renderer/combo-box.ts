@@ -15,6 +15,8 @@ export interface ComboBoxOptions {
 	readonly lang: string;
 	/** The input's class, so it looks like the form's other fields. */
 	readonly inputClass: string;
+	/** An emptied box keeps the chosen name instead of choosing nothing. */
+	readonly required?: boolean;
 	readonly onChange?: (value: string) => void;
 }
 
@@ -23,6 +25,10 @@ export interface ComboBox {
 	/** The text box: it takes the focus, and `data-*` set on it. */
 	readonly input: HTMLInputElement;
 	readonly value: string;
+	/** Replaces the names to choose from; the chosen one stays if it is still there. */
+	setOptions(list: readonly ComboOption[]): void;
+	/** Chooses without calling `onChange`. */
+	setValue(next: string): void;
 }
 
 let nextId = 0;
@@ -40,8 +46,9 @@ export function createComboBox(options: ComboBoxOptions): ComboBox {
 	const fold = (text: string): string =>
 		text.toLocaleLowerCase(options.lang).normalize("NFD").replace(/\p{M}/gu, "");
 	let value = options.value;
+	let all: readonly ComboOption[] = options.options;
 	const nameOf = (chosen: string): string =>
-		options.options.find((option) => option.value === chosen)?.name ?? "";
+		all.find((option) => option.value === chosen)?.name ?? "";
 
 	const input = el("input", {
 		class: `${options.inputClass} combo-input`,
@@ -65,9 +72,9 @@ export function createComboBox(options: ComboBoxOptions): ComboBox {
 
 	function matches(query: string): ComboOption[] {
 		const q = fold(query.trim());
-		if (q === "") return [...options.options];
+		if (q === "") return [...all];
 		const ranked: { option: ComboOption; rank: number }[] = [];
-		for (const option of options.options) {
+		for (const option of all) {
 			const name = fold(option.name);
 			const rank = name.startsWith(q)
 				? 0
@@ -131,7 +138,7 @@ export function createComboBox(options: ComboBoxOptions): ComboBox {
 
 	function choose(option: ComboOption | null): void {
 		const next = option?.value ?? "";
-		input.value = option?.name ?? "";
+		input.value = option?.name ?? nameOf("");
 		close();
 		if (next !== value) {
 			value = next;
@@ -177,9 +184,9 @@ export function createComboBox(options: ComboBoxOptions): ComboBox {
 	});
 	input.addEventListener("blur", () => {
 		const text = fold(input.value.trim());
-		if (text === "") choose(null);
+		if (text === "" && options.required !== true) choose(null);
 		else {
-			const exact = options.options.find((option) => fold(option.name) === text);
+			const exact = all.find((option) => fold(option.name) === text);
 			if (exact !== undefined) choose(exact);
 			else {
 				input.value = nameOf(value);
@@ -193,6 +200,16 @@ export function createComboBox(options: ComboBoxOptions): ComboBox {
 		input,
 		get value() {
 			return value;
+		},
+		setOptions(next) {
+			all = next;
+			if (!all.some((option) => option.value === value)) value = "";
+			if (document.activeElement !== input) input.value = nameOf(value);
+			if (!list.hidden) open(input.value);
+		},
+		setValue(next) {
+			value = next;
+			input.value = nameOf(value);
 		},
 	};
 }

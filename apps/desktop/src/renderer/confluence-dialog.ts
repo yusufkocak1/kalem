@@ -1,6 +1,7 @@
 import type { ConfluenceAccount, ConfluencePageSummary, KalemBridge } from "../shared/bridge.js";
 import type { Strings } from "../shared/i18n.js";
 import { format } from "../shared/i18n.js";
+import { createComboBox } from "./combo-box.js";
 import { el } from "./dom.js";
 
 export interface ConfluenceDialogOptions {
@@ -66,17 +67,25 @@ export function createConfluenceDialog(options: ConfluenceDialogOptions): {
 			"aria-label": t.confluenceSearchPlaceholder,
 		},
 	});
-	const space = el("select", {
-		class: "confluence-space",
-		attrs: { "aria-label": t.confluenceAllSpaces },
+	const allSpaces = { value: "", name: t.confluenceAllSpaces };
+	const space = createComboBox({
+		options: [allSpaces],
+		value: "",
+		placeholder: t.confluenceAllSpaces,
+		empty: t.confluenceNoSpaceMatch,
+		lang: options.lang,
+		inputClass: "confluence-space",
+		onChange: () => void search(),
 	});
+	space.element.classList.add("confluence-space-combo");
+	space.input.setAttribute("aria-label", t.confluencePickSpace);
 	const empty = el("p", { class: "quick-open-empty" });
 	const list = el("ul", { class: "quick-open-list", attrs: { role: "listbox" } });
 	const browser = el("div", {
 		class: "confluence-browser",
 		children: [
 			el("div", { class: "confluence-header", children: [siteLabel, disconnect] }),
-			el("div", { class: "confluence-filters", children: [query, space] }),
+			el("div", { class: "confluence-filters", children: [query, space.element] }),
 			empty,
 			list,
 		],
@@ -169,15 +178,15 @@ export function createConfluenceDialog(options: ConfluenceDialogOptions): {
 		pages = [];
 		render();
 		query.focus();
-		space.replaceChildren(el("option", { text: t.confluenceAllSpaces, attrs: { value: "" } }));
+		space.setOptions([allSpaces]);
+		space.setValue("");
 		void bridge
 			.confluenceSpaces()
 			.then((spaces) => {
-				space.append(
-					...spaces.map((item) =>
-						el("option", { text: `${item.name} (${item.key})`, attrs: { value: item.key } }),
-					),
-				);
+				space.setOptions([
+					allSpaces,
+					...spaces.map((item) => ({ value: item.key, name: `${item.name} (${item.key})` })),
+				]);
 			})
 			.catch(() => {});
 		await search();
@@ -227,7 +236,6 @@ export function createConfluenceDialog(options: ConfluenceDialogOptions): {
 		clearTimeout(searchTimer);
 		searchTimer = setTimeout(() => void search(), SEARCH_DELAY);
 	});
-	space.addEventListener("change", () => void search());
 	query.addEventListener("keydown", (event) => {
 		if (event.key === "ArrowDown" || event.key === "ArrowUp") {
 			event.preventDefault();

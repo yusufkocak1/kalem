@@ -1932,9 +1932,13 @@ button {
 	min-width: 0;
 }
 
-.confluence-space {
-	flex: none;
+.confluence-space-combo {
+	flex: 0 1 40%;
 	max-width: 40%;
+}
+
+.confluence-space-combo > .confluence-space {
+	width: 100%;
 }
 
 .confluence-dialog .quick-open-item {
@@ -4594,6 +4598,20 @@ pre[data-preview="error"]::after {
 	background: var(--app-raised);
 	color: var(--app-text);
 	font: inherit;
+}
+
+.confluence-pane-space-combo {
+	flex: none;
+	max-width: none;
+	margin: 0 8px 6px;
+}
+
+.confluence-pane-space-combo[hidden] {
+	display: none;
+}
+
+.confluence-pane-space-combo > .confluence-pane-space {
+	margin: 0;
 }
 
 .confluence-pane-space:focus {
@@ -9040,6 +9058,10 @@ textarea.jira-worklog-input {
 
 .publish-tree[hidden] {
 	display: none;
+}
+
+.publish-space {
+	max-width: none;
 }
 
 .publish-field > .publish-tree {

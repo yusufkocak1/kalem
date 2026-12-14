@@ -7,6 +7,7 @@ import type {
 import { proposedTitle, publishPlan } from "../shared/confluence-publish.js";
 import type { Strings } from "../shared/i18n.js";
 import { format } from "../shared/i18n.js";
+import { createComboBox } from "./combo-box.js";
 import { el } from "./dom.js";
 import { icon } from "./icons.js";
 
@@ -73,7 +74,21 @@ export function createPublishDialog(options: PublishDialogOptions): {
 		class: "publish-check",
 		children: [dropHeading, el("span", { text: t.publishDropHeading })],
 	});
-	const space = el("select", { class: "publish-input", attrs: { "aria-label": t.publishSpace } });
+	const space = createComboBox({
+		options: [],
+		value: "",
+		placeholder: t.publishSpace,
+		empty: t.confluenceNoSpaceMatch,
+		lang: document.documentElement.lang || navigator.language,
+		inputClass: "publish-input",
+		required: true,
+		onChange: () => {
+			find.value = "";
+			void loadTree();
+		},
+	});
+	space.element.classList.add("publish-space");
+	space.input.setAttribute("aria-label", t.publishSpace);
 	const find = el("input", {
 		class: "publish-input",
 		attrs: { type: "search", placeholder: t.publishFindParent, "aria-label": t.publishFindParent },
@@ -106,7 +121,7 @@ export function createPublishDialog(options: PublishDialogOptions): {
 		attrs: { novalidate: "" },
 		children: [
 			field(t.publishTitle, title, dropHeadingRow),
-			field(t.publishSpace, space),
+			field(t.publishSpace, space.element),
 			field(t.publishLocation, find, tree, where),
 			files,
 			el("label", {
@@ -287,10 +302,6 @@ export function createPublishDialog(options: PublishDialogOptions): {
 			void (query === "" ? loadTree() : search(query));
 		}, SEARCH_DELAY);
 	});
-	space.addEventListener("change", () => {
-		find.value = "";
-		void loadTree();
-	});
 
 	function drawFiles(): void {
 		if (source === null) return;
@@ -423,20 +434,20 @@ export function createPublishDialog(options: PublishDialogOptions): {
 			drawFiles();
 			title.focus();
 			title.select();
-			space.replaceChildren(el("option", { text: t.confluenceLoading, attrs: { value: "" } }));
+			space.setOptions([]);
+			space.input.placeholder = t.confluenceLoading;
 			try {
 				spaces = await bridge.confluenceSpaces();
 			} catch (error) {
 				say(format(t.publishFailed, errorText(error)), "error");
 				return;
 			}
-			space.replaceChildren(
-				...spaces.map((each) =>
-					el("option", { text: `${each.name} (${each.key})`, attrs: { value: each.key } }),
-				),
+			space.input.placeholder = t.publishSpace;
+			space.setOptions(
+				spaces.map((each) => ({ value: each.key, name: `${each.name} (${each.key})` })),
 			);
 			const chosen = options.space();
-			space.value = spaces.some((each) => each.key === chosen) ? chosen : (spaces[0]?.key ?? "");
+			space.setValue(spaces.some((each) => each.key === chosen) ? chosen : (spaces[0]?.key ?? ""));
 			await loadTree();
 		},
 	};
