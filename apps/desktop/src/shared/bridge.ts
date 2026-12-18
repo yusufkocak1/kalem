@@ -486,6 +486,8 @@ export interface ConfluencePageContent {
 	readonly page: RemotePage;
 	/** Storage format (XHTML). */
 	readonly storage: string;
+	/** The names of the people the page mentions, by account id, user key or user name. */
+	readonly users?: Readonly<Record<string, string>>;
 }
 
 export interface ConfluenceAccount {
@@ -605,6 +607,8 @@ export interface Draft {
 	readonly remote?: RemotePage;
 	/** The page's storage the text was made from; unchanged parts are written back from it. */
 	readonly storage?: string;
+	/** See `ConfluencePageContent.users`. */
+	readonly users?: Readonly<Record<string, string>>;
 }
 
 export type DocumentPayload =

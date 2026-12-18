@@ -85,12 +85,17 @@ interface ImportState {
 	readonly atoms: boolean;
 	/** Read for the assistant: what is not text (macros, people) is described, not dropped. */
 	readonly reading?: ReadingOptions;
+	/** Mentioned people's names by account id, user key or user name. */
+	readonly users?: PeopleNames;
 }
+
+/** People's names by account id, user key or user name. */
+export type PeopleNames = ReadonlyMap<string, string> | Readonly<Record<string, string>>;
 
 /** How a page is read for the assistant. */
 export interface ReadingOptions {
 	/** People's names by account id, user key or user name. */
-	readonly users?: ReadonlyMap<string, string>;
+	readonly users?: PeopleNames;
 }
 
 /** FNV-1a of the text: the same key for the same XML on every import. */
@@ -355,10 +360,7 @@ function link(node: MarkupElement, state: ImportState): HtmlNode[] {
 				? [text(textOf(plainBody))]
 				: [];
 	if (body.length === 0) {
-		const named =
-			user === undefined || state.reading === undefined
-				? undefined
-				: personName(user, state.reading);
+		const named = user === undefined ? undefined : personName(user, state.users);
 		const fallback = user
 			? `@${named ?? user.attrs.get("ri:username") ?? user.attrs.get("ri:userkey") ?? user.attrs.get("ri:account-id") ?? ""}`
 			: (page?.attrs.get("ri:content-title") ?? file ?? url ?? anchor ?? "");
@@ -375,11 +377,19 @@ function link(node: MarkupElement, state: ImportState): HtmlNode[] {
 	return href === null ? [element("span", body)] : [element("a", body, { href })];
 }
 
-/** A mentioned person's name, when the reading knows it. */
-function personName(user: MarkupElement, reading: ReadingOptions): string | undefined {
+/** A mentioned person's name, when it is known. */
+function personName(user: MarkupElement, users: PeopleNames | undefined): string | undefined {
+	if (users === undefined) return undefined;
 	for (const attribute of ["ri:account-id", "ri:userkey", "ri:username"]) {
 		const id = user.attrs.get(attribute);
-		const name = id === undefined ? undefined : reading.users?.get(id);
+		const name =
+			id === undefined
+				? undefined
+				: users instanceof Map
+					? users.get(id)
+					: Object.hasOwn(users, id)
+						? (users as Readonly<Record<string, string>>)[id]
+						: undefined;
 		if (name !== undefined && name !== "") return name;
 	}
 	return undefined;
@@ -507,13 +517,15 @@ function codeBlocks(doc: Root): Code[] {
  */
 export function storageToMarkdown(
 	source: string,
-	options: { atoms?: boolean; reading?: ReadingOptions } = {},
+	options: { atoms?: boolean; reading?: ReadingOptions; users?: PeopleNames } = {},
 ): string {
+	const users = options.users ?? options.reading?.users;
 	const state: ImportState = {
 		languages: [],
 		source,
 		atoms: options.atoms === true,
 		...(options.reading === undefined ? {} : { reading: options.reading }),
+		...(users === undefined ? {} : { users }),
 	};
 	const root = parseMarkup(source);
 	const body = childElements(root, "html")[0]?.children.find(

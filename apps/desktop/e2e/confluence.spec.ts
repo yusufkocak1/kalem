@@ -666,7 +666,7 @@ test("keeps mentions and inline macros in a paragraph that is edited", async () 
 	await expect(dialog).not.toBeVisible();
 
 	const atoms = page.locator('#editor a[href^="#confluence-keep-"]');
-	await expect(atoms).toHaveText(["@u1", "TAMAM"]);
+	await expect(atoms).toHaveText(["@Ayşe Balcı Polat", "TAMAM"]);
 	// What they are shows in a card when pointed at, not in a tooltip.
 	await expect(atoms.first()).not.toHaveAttribute("title");
 	// Nothing in this page is lost by editing it.
@@ -774,7 +774,7 @@ test("shows what a kept atom is when pointed at, and opens it with a click", asy
 	await expect(dialog).not.toBeVisible();
 
 	const atoms = page.locator('#editor a[href^="#confluence-keep-"]');
-	await expect(atoms).toHaveText(["@u1", "QR-48077", "Ana Sayfa", "⟨toc⟩"]);
+	await expect(atoms).toHaveText(["@Ayşe Balcı Polat", "QR-48077", "Ana Sayfa", "⟨toc⟩"]);
 	const card = page.locator(".link-card");
 
 	// A Jira issue: its server, and its address found among the application links.

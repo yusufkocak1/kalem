@@ -23,6 +23,7 @@ import {
 	SEARCH_PAGE_SIZE,
 	searchCql,
 } from "../shared/confluence-search.js";
+import { storageUsers } from "../shared/confluence-storage.js";
 
 export interface ConfluenceCredentials {
 	readonly site: string;
@@ -186,6 +187,11 @@ export interface ConfluenceComment {
 	readonly created: string | null;
 	readonly storage: string;
 }
+
+/** The most people a page's mentions are named by: each is a request. */
+const MAX_NAMED_PEOPLE = 100;
+/** Name lookups under way at once. */
+const NAME_LOOKUPS = 6;
 
 /**
  * Confluence's REST API. Cloud uses the v2 API where one exists (pages,
@@ -828,6 +834,44 @@ export class ConfluenceClient {
 	}
 
 	async page(id: string): Promise<ConfluencePageContent> {
+		const content = await this.#page(id);
+		const users = await this.peopleNames(content.storage);
+		return Object.keys(users).length === 0 ? content : { ...content, users };
+	}
+
+	/** Names looked up so far; `""` for a person the server would not name. */
+	readonly #names = new Map<string, string>();
+
+	/**
+	 * The names of the people the storage mentions, by account id, user key or
+	 * user name. A person who cannot be looked up is left out.
+	 */
+	async peopleNames(storage: string): Promise<Record<string, string>> {
+		const refs = storageUsers(storage).slice(0, MAX_NAMED_PEOPLE);
+		const names: Record<string, string> = {};
+		let next = 0;
+		const work = async (): Promise<void> => {
+			while (next < refs.length) {
+				const ref = refs[next++] as (typeof refs)[number];
+				const id = ref.accountId ?? ref.key ?? ref.username;
+				if (id === undefined) continue;
+				let name = this.#names.get(id);
+				if (name === undefined) {
+					try {
+						name = (await this.user(ref))?.name ?? "";
+						this.#names.set(id, name);
+					} catch {
+						continue;
+					}
+				}
+				if (name !== "") names[id] = name;
+			}
+		};
+		await Promise.all(Array.from({ length: Math.min(NAME_LOOKUPS, refs.length) }, work));
+		return names;
+	}
+
+	async #page(id: string): Promise<ConfluencePageContent> {
 		if (!/^\d+$/.test(id)) throw new Error("Invalid page id");
 		if (this.cloud) {
 			const body = await this.#v2(id, "?body-format=storage");

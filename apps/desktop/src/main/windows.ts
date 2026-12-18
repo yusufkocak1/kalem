@@ -61,6 +61,8 @@ export interface DocumentTab {
 	remote: RemotePage | null;
 	/** The page's storage the tab's text was made from (see `confluence-sync.ts`). */
 	storage: string | null;
+	/** The names of the people the page mentions (`ConfluencePageContent.users`). */
+	users: Readonly<Record<string, string>>;
 }
 
 export interface AppWindow {
@@ -405,6 +407,7 @@ export class WindowManager {
 								path: tab.path,
 								remote: tab.remote,
 								storage: tab.storage,
+								users: tab.users,
 							},
 							Date.now(),
 						),
@@ -532,7 +535,7 @@ export class WindowManager {
 						time: tab.modified ?? 0,
 						...(tab.base === null ? {} : { base: tab.base }),
 						...(tab.remote === null ? {} : { remote: tab.remote }),
-						...(tab.storage === null ? {} : { storage: tab.storage }),
+						...(tab.storage === null ? {} : { storage: tab.storage, users: tab.users }),
 					},
 				},
 			},
@@ -552,6 +555,7 @@ export class WindowManager {
 						path: tab.path,
 						remote: tab.remote,
 						storage: tab.storage,
+						users: tab.users,
 					},
 					Date.now(),
 				)
@@ -627,6 +631,7 @@ export class WindowManager {
 		tab.modified = modified;
 		tab.remote = null;
 		tab.storage = null;
+		tab.users = {};
 		tab.name = stripExtension(basename(path));
 		win.writable.add(pathKey(path));
 		this.#addRecentFile(path);
@@ -700,6 +705,7 @@ export class WindowManager {
 			modified: null,
 			remote: null,
 			storage: null,
+			users: {},
 		};
 
 		switch (payload.kind) {
@@ -722,6 +728,7 @@ export class WindowManager {
 				tab.name = payload.content.page.title;
 				tab.remote = payload.content.page;
 				tab.storage = payload.content.storage;
+				tab.users = payload.content.users ?? {};
 				break;
 			case "draft":
 				tab.path = payload.draft.path;
@@ -730,6 +737,7 @@ export class WindowManager {
 				tab.dirty = true;
 				tab.remote = payload.draft.remote ?? null;
 				tab.storage = tab.remote === null ? null : (payload.draft.storage ?? null);
+				tab.users = payload.draft.users ?? {};
 				if (payload.draft.path !== null) win.writable.add(pathKey(payload.draft.path));
 				break;
 			case "new-file":
@@ -745,6 +753,7 @@ export class WindowManager {
 				tab.modified = payload.draft.time === 0 ? null : payload.draft.time;
 				tab.remote = payload.draft.remote ?? null;
 				tab.storage = tab.remote === null ? null : (payload.draft.storage ?? null);
+				tab.users = payload.draft.users ?? {};
 				if (payload.draft.path !== null) win.writable.add(pathKey(payload.draft.path));
 				break;
 			case "welcome":
@@ -802,11 +811,18 @@ export class WindowManager {
 	}
 
 	/** The page after a save or reload: its new version and storage are what the next save builds on. */
-	setRemote(win: AppWindow, tabId: string, page: RemotePage, storage: string): void {
+	setRemote(
+		win: AppWindow,
+		tabId: string,
+		page: RemotePage,
+		storage: string,
+		users: Readonly<Record<string, string>> = {},
+	): void {
 		const tab = win.tabs.get(tabId);
 		if (tab === undefined) return;
 		tab.remote = page;
 		tab.storage = storage;
+		tab.users = { ...tab.users, ...users };
 		tab.name = page.title;
 	}
 

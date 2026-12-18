@@ -32,6 +32,14 @@ describe("segmentsOf", () => {
 });
 
 describe("importPage", () => {
+	it("shows a mention by the person's name when it is known", () => {
+		const { markdown } = importPage(MENTION, { u1: "Ayşe Balcı" });
+		expect(markdown).toMatch(/^Sorumlu: \[@Ayşe Balcı\]\(#confluence-keep-[0-9a-f]+\)\n$/);
+		expect(importPage(MENTION).markdown).toContain("[@u1]");
+		const saved = exportPage(markdown, MENTION, [], { u1: "Ayşe Balcı" });
+		expect(saved.storage).toBe(MENTION);
+	});
+
 	it("shows unsupported macros as locked placeholders", () => {
 		const { markdown } = importPage(PAGE);
 		const box = markdown.split("\n\n").find((block) => block.startsWith("<!-- confluence:keep"));

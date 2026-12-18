@@ -20,7 +20,18 @@ function parseDraft(id: string, raw: unknown): Draft | null {
 		time: typeof value.time === "number" ? value.time : 0,
 		...(remote === null ? {} : { remote }),
 		...(remote !== null && typeof value.storage === "string" ? { storage: value.storage } : {}),
+		...(remote !== null ? namesOf(value.users) : {}),
 	};
+}
+
+/** The names saved with a page's draft, when they are names. */
+function namesOf(raw: unknown): { users?: Record<string, string> } {
+	if (typeof raw !== "object" || raw === null) return {};
+	const users: Record<string, string> = {};
+	for (const [id, name] of Object.entries(raw)) {
+		if (typeof name === "string" && name !== "") users[id] = name;
+	}
+	return Object.keys(users).length === 0 ? {} : { users };
 }
 
 function parseRemote(raw: unknown): RemotePage | null {
@@ -86,6 +97,7 @@ export class DraftStore {
 			path: string | null;
 			remote?: RemotePage | null;
 			storage?: string | null;
+			users?: Readonly<Record<string, string>>;
 		},
 		time: number,
 	): Promise<void> {
