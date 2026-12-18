@@ -25,6 +25,7 @@
 import { parse } from "@kalem-editor/core";
 import type { MarkupElement, MarkupNode } from "./confluence-markup.js";
 import { childElements, parseMarkup } from "./confluence-markup.js";
+import type { PeopleNames } from "./confluence-storage.js";
 import {
 	ATOM_PREFIX,
 	atomKind,
@@ -136,6 +137,7 @@ function innerEnd(storage: string, element: MarkupElement): number {
 
 interface Collecting {
 	readonly storage: string;
+	readonly users: PeopleNames | undefined;
 	readonly out: PageSegment[];
 	layouts: number;
 }
@@ -165,7 +167,10 @@ function collect(parts: readonly Part[], state: Collecting): string {
 			pending = "";
 			continue;
 		}
-		const markdown = storageToMarkdown(xml, { atoms: true }).trim();
+		const markdown = storageToMarkdown(xml, {
+			atoms: true,
+			...(state.users === undefined ? {} : { users: state.users }),
+		}).trim();
 		if (markdown === "") {
 			pending += xml;
 			continue;
@@ -232,11 +237,12 @@ function layout(element: MarkupElement, prefix: string, state: Collecting): void
 }
 
 /** The page's parts, in order; parts that read as nothing join the next one. */
-export function segmentsOf(storage: string): PageSegment[] {
+export function segmentsOf(storage: string, users?: PeopleNames): PageSegment[] {
 	const root = parseMarkup(storage);
 	const segments: PageSegment[] = [];
 	const left = collect(partsOf(storage, root.children, 0, storage.length), {
 		storage,
+		users,
 		out: segments,
 		layouts: 0,
 	});
@@ -260,8 +266,9 @@ export interface ImportedPage {
 	readonly losses: string[];
 }
 
-export function importPage(storage: string): ImportedPage {
-	const segments = segmentsOf(storage);
+/** With `users`, a mention shows the person's name instead of their key. */
+export function importPage(storage: string, users?: PeopleNames): ImportedPage {
+	const segments = segmentsOf(storage, users);
 	const markdown = segments
 		.map((segment) => segment.markdown)
 		.filter((text) => text !== "")
@@ -360,8 +367,9 @@ export function exportPage(
 	markdown: string,
 	base: string | null,
 	earlier: readonly string[] = [],
+	users?: PeopleNames,
 ): ExportedPage {
-	const segments = base === null ? [] : segmentsOf(base);
+	const segments = base === null ? [] : segmentsOf(base, users);
 	const current = blockTexts(markdown);
 	const original: { text: string; segment: number }[] = segments.flatMap((segment, index) =>
 		segment.markdown === ""
@@ -392,7 +400,7 @@ export function exportPage(
 	}
 	const locked = new Map<string, string>();
 	for (const storage of earlier) {
-		for (const segment of segmentsOf(storage)) {
+		for (const segment of segmentsOf(storage, users)) {
 			if (segment.locked && segment.layout === undefined) locked.set(segment.markdown, segment.xml);
 		}
 	}

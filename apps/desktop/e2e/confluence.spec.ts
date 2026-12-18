@@ -172,6 +172,68 @@ test("shows a page's changes as a diff, undoes one, and saves the rest from ther
 	await app.close();
 });
 
+test("the pane's refresh pulls the open page: as it is when unedited, merged when edited", async () => {
+	const confluence = await fakeConfluence();
+	cleanup.push(confluence.close);
+	confluence.page.storage = "<h1>Sprint Planı</h1><p>Hedef</p><p>Son</p>";
+	const { app, page, errors } = await launch();
+
+	await clickMenu(app, "File", "Confluence & Jira", "Open from Confluence…");
+	const dialog = page.locator(".confluence-dialog");
+	await dialog.locator('input[type="url"]').fill(confluence.site);
+	await dialog.locator('input[type="password"]').fill(TOKEN);
+	await dialog.getByRole("button", { name: "Connect" }).click();
+	await dialog.locator(".quick-open-item", { hasText: "Sprint Planı" }).click();
+	await expect(dialog).not.toBeVisible();
+	await showPane(page, "confluence");
+	const refresh = page.locator(".confluence-pane").getByRole("button", {
+		name: "Refresh the list and pull the open page from Confluence",
+	});
+
+	// Nothing new on Confluence.
+	await refresh.click();
+	await expect(page.locator(".notice", { hasText: "up to date" })).toContainText("version 1");
+
+	// Someone saves a newer version; the unedited tab takes it as it is.
+	confluence.page.storage = "<h1>Sprint Planı</h1><p>Hedef geniş</p><p>Son</p>";
+	confluence.page.version = 2;
+	await refresh.click();
+	await expect(page.locator("#editor p", { hasText: "Hedef geniş" })).toBeVisible();
+	await expect(page.locator(".notice", { hasText: "was updated" })).toContainText("version 2");
+
+	// With edits of its own, the newer version is merged with them.
+	await page.locator("#editor p", { hasText: "Son" }).click();
+	await page.keyboard.press("End");
+	await page.keyboard.type(" benim");
+	confluence.page.storage = "<h1>Sprint Planı</h1><p>Hedef geniş ve net</p><p>Son</p>";
+	confluence.page.version = 3;
+	await refresh.click();
+	const merge = page.locator("dialog.merge-dialog");
+	await expect(merge).toBeVisible();
+	await expect(merge.locator(".merge-conflict")).toHaveCount(0);
+	await merge.getByRole("button", { name: "Apply to Document" }).click();
+	await expect(merge).not.toBeVisible();
+	await expect(page.locator("#editor p", { hasText: "Hedef geniş ve net" })).toBeVisible();
+	await expect(page.locator("#editor p", { hasText: "Son benim" })).toBeVisible();
+	expect(confluence.saves).toHaveLength(0);
+
+	// Saved, the merge builds on the version it was pulled from.
+	const asked = await recordMessageBoxes(app, 0);
+	await page.locator('[data-command="save"]').click();
+	const changes = page.locator("dialog.changes");
+	if (await changes.isVisible()) {
+		await changes.getByRole("button", { name: "Save to Confluence" }).click();
+	}
+	await expect(page.locator(".save-status")).toHaveText("Saved");
+	expect(await asked()).toEqual(["Update the page on Confluence?"]);
+	expect(confluence.saves[0]?.version).toBe(4);
+	expect(confluence.saves[0]?.storage).toBe(
+		"<h1>Sprint Planı</h1><p>Hedef geniş ve net</p><p>Son benim</p>",
+	);
+	expect(errors).toEqual([]);
+	await app.close();
+});
+
 test("browses a space's page tree in the side pane and stars a page", async () => {
 	const confluence = await fakeConfluence();
 	cleanup.push(confluence.close);
@@ -666,7 +728,7 @@ test("keeps mentions and inline macros in a paragraph that is edited", async () 
 	await expect(dialog).not.toBeVisible();
 
 	const atoms = page.locator('#editor a[href^="#confluence-keep-"]');
-	await expect(atoms).toHaveText(["@u1", "TAMAM"]);
+	await expect(atoms).toHaveText(["@Ayşe Balcı Polat", "TAMAM"]);
 	// What they are shows in a card when pointed at, not in a tooltip.
 	await expect(atoms.first()).not.toHaveAttribute("title");
 	// Nothing in this page is lost by editing it.
@@ -774,7 +836,7 @@ test("shows what a kept atom is when pointed at, and opens it with a click", asy
 	await expect(dialog).not.toBeVisible();
 
 	const atoms = page.locator('#editor a[href^="#confluence-keep-"]');
-	await expect(atoms).toHaveText(["@u1", "QR-48077", "Ana Sayfa", "⟨toc⟩"]);
+	await expect(atoms).toHaveText(["@Ayşe Balcı Polat", "QR-48077", "Ana Sayfa", "⟨toc⟩"]);
 	const card = page.locator(".link-card");
 
 	// A Jira issue: its server, and its address found among the application links.

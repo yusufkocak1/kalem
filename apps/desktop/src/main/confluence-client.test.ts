@@ -1030,6 +1030,30 @@ describe("what the assistant reads of a page", () => {
 		expect(calls.filter((call) => call.url.includes("/api/v2/pages/77"))).toHaveLength(1);
 	});
 
+	it("names the people a page mentions, each looked up once", async () => {
+		const storage =
+			'<p><ac:link><ri:user ri:userkey="k1" /></ac:link> <ac:link><ri:user ri:userkey="k2" /></ac:link></p>';
+		const { fetch, calls } = fakeFetch([
+			[
+				"/rest/api/content/9?expand=body.storage,version,space",
+				{
+					title: "Plan",
+					space: { key: "DEV" },
+					version: { number: 1 },
+					body: { storage: { value: storage } },
+				},
+			],
+			["/rest/api/user?key=k1", { displayName: "Ayşe Balcı", username: "abalci" }],
+		]);
+		const client = new ConfluenceClient(
+			{ site: "https://wiki.example.com", username: "", token: "pat" },
+			fetch,
+		);
+		expect((await client.page("9")).users).toEqual({ k1: "Ayşe Balcı" });
+		await client.page("9");
+		expect(calls.filter((call) => call.url.includes("/rest/api/user?"))).toHaveLength(2);
+	});
+
 	it("reads a Server page's ancestors, versions and an old version", async () => {
 		const { fetch, calls } = fakeFetch([
 			[

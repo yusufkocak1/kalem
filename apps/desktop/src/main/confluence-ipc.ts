@@ -359,7 +359,7 @@ export function registerConfluenceIpc(ctx: ConfluenceIpcContext): void {
 		const win = senderOf(event);
 		const { client, tab, page } = await remoteOf(win, tabId);
 		const content = await client.page(page.id);
-		windows.setRemote(win, tab.id, content.page, content.storage);
+		windows.setRemote(win, tab.id, content.page, content.storage, content.users);
 		return content;
 	});
 
@@ -380,7 +380,7 @@ export function registerConfluenceIpc(ctx: ConfluenceIpcContext): void {
 		const content = latest.get(tab.id);
 		if (content === undefined || content.page.version !== version) return false;
 		latest.delete(tab.id);
-		windows.setRemote(win, tab.id, content.page, content.storage);
+		windows.setRemote(win, tab.id, content.page, content.storage, content.users);
 		return true;
 	});
 

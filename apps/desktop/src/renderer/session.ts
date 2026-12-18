@@ -155,6 +155,8 @@ export class Session {
 	 * the user's own blocks may still hold their mentions and macros.
 	 */
 	#earlier: string[] = [];
+	/** The names of the people the page mentions, so a mention shows a name, not a key. */
+	#users: Readonly<Record<string, string>> = {};
 	/** What relative links resolve against: the path, or a package's unpacked text. */
 	#base: string | null = null;
 	#name = "";
@@ -326,7 +328,7 @@ export class Session {
 		if (this.#remote === null) return null;
 		if (this.#savedText !== null) return this.#savedText;
 		// A recovered draft: the page as it was stored when the draft was made.
-		return this.#storage === null ? null : importPage(this.#storage).markdown;
+		return this.#storage === null ? null : importPage(this.#storage, this.#users).markdown;
 	}
 
 	/** The document with its table style comments; in source mode, the source text. */
@@ -418,6 +420,7 @@ export class Session {
 		this.#losses = [];
 		this.#storage = null;
 		this.#earlier = [];
+		this.#users = {};
 		this.#base = null;
 		this.#name = t.untitled;
 		this.#format = DEFAULT_FORMAT;
@@ -474,7 +477,8 @@ export class Session {
 			}
 			case "confluence-page": {
 				const { page, storage } = payload.content;
-				const imported = importPage(storage);
+				this.#users = payload.content.users ?? {};
+				const imported = importPage(storage, this.#users);
 				text = imported.markdown;
 				this.#remote = page;
 				this.#storage = storage;
@@ -496,6 +500,7 @@ export class Session {
 				const { draft } = payload;
 				this.#remote = draft.remote ?? null;
 				this.#storage = this.#remote === null ? null : (draft.storage ?? null);
+				this.#users = draft.users ?? {};
 				text = draft.text;
 				this.#path = draft.path;
 				this.#base = draft.base ?? draft.path;
@@ -517,6 +522,7 @@ export class Session {
 				const { draft } = payload;
 				this.#remote = draft.remote ?? null;
 				this.#storage = this.#remote === null ? null : (draft.storage ?? null);
+				this.#users = draft.users ?? {};
 				text = draft.text;
 				this.#path = draft.path;
 				this.#base = draft.base ?? draft.path;
@@ -933,7 +939,7 @@ export class Session {
 			const remote = this.#remote;
 			if (this.#editor !== editor || remote === null) return false;
 			const text = this.#text();
-			const exported = exportPage(text, this.#storage, this.#earlier);
+			const exported = exportPage(text, this.#storage, this.#earlier, this.#users);
 			const result = await bridge.confluenceSavePage(this.id, {
 				storage: exported.storage,
 				version: remote.version,
@@ -996,10 +1002,11 @@ export class Session {
 		if (this.#remote === null || storage === null) return null;
 		const latest = await this.#o.bridge.confluenceLatestPage(this.id);
 		const yours = this.#text();
+		const users = { ...this.#users, ...latest.users };
 		const merge = mergeBlocks(
-			importPage(storage).markdown,
+			importPage(storage, users).markdown,
 			yours,
-			importPage(latest.storage).markdown,
+			importPage(latest.storage, users).markdown,
 		);
 		return merge === null ? null : { merge, latest, yours, storage };
 	}
@@ -1025,7 +1032,8 @@ export class Session {
 		}
 		if (this.#storage !== plan.storage || this.#text() !== plan.yours) return "edited";
 		const { page, storage } = plan.latest;
-		const imported = importPage(storage);
+		this.#users = { ...this.#users, ...plan.latest.users };
+		const imported = importPage(storage, this.#users);
 		this.#earlier = [...this.#earlier, plan.storage];
 		this.#remote = page;
 		this.#storage = storage;
@@ -1039,6 +1047,23 @@ export class Session {
 		this.#report();
 		this.#o.onStateChange();
 		return "ok";
+	}
+
+	/**
+	 * Brings the page as it is on Confluence now into the tab. A tab without
+	 * edits takes it as it is (`"updated"`); one with edits needs a merge
+	 * (`"merge"`). `"up-to-date"` when no one saved a newer version.
+	 */
+	async pullRemote(): Promise<"up-to-date" | "updated" | "merge"> {
+		const remote = this.#remote;
+		if (remote === null) return "up-to-date";
+		const latest = await this.#o.bridge.confluenceLatestPage(this.id);
+		if (latest.page.version <= remote.version) return "up-to-date";
+		if (this.#dirty || this.#remote !== remote) return "merge";
+		if (!(await this.#o.bridge.confluenceRebasePage(this.id, latest.page.version))) return "merge";
+		if (this.#dirty || this.#remote !== remote) return "merge";
+		this.load({ kind: "confluence-page", content: latest });
+		return "updated";
 	}
 
 	/** Replaces the tab's text with the page as it is on Confluence now. */
