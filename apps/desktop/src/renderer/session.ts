@@ -1049,6 +1049,23 @@ export class Session {
 		return "ok";
 	}
 
+	/**
+	 * Brings the page as it is on Confluence now into the tab. A tab without
+	 * edits takes it as it is (`"updated"`); one with edits needs a merge
+	 * (`"merge"`). `"up-to-date"` when no one saved a newer version.
+	 */
+	async pullRemote(): Promise<"up-to-date" | "updated" | "merge"> {
+		const remote = this.#remote;
+		if (remote === null) return "up-to-date";
+		const latest = await this.#o.bridge.confluenceLatestPage(this.id);
+		if (latest.page.version <= remote.version) return "up-to-date";
+		if (this.#dirty || this.#remote !== remote) return "merge";
+		if (!(await this.#o.bridge.confluenceRebasePage(this.id, latest.page.version))) return "merge";
+		if (this.#dirty || this.#remote !== remote) return "merge";
+		this.load({ kind: "confluence-page", content: latest });
+		return "updated";
+	}
+
 	/** Replaces the tab's text with the page as it is on Confluence now. */
 	async reloadRemote(): Promise<void> {
 		const { bridge, t, notices } = this.#o;

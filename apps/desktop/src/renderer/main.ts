@@ -405,6 +405,7 @@ const confluencePane = createConfluencePane({
 	activePage: () => session?.remote?.id ?? null,
 	activeSpace: () => session?.remote?.spaceKey ?? null,
 	connect: () => void confluenceDialog.show(),
+	pullActive: () => pullConfluencePage(),
 });
 const quickOpen = createQuickOpen({
 	t,
@@ -1481,6 +1482,32 @@ async function showConfluenceMerge(tab: Session): Promise<void> {
 			});
 			return null;
 		},
+	});
+}
+
+/** Brings the active page up to date with Confluence: as it is there, or merged with the tab's edits. */
+async function pullConfluencePage(): Promise<void> {
+	const tab = session;
+	if (tab.remote === null) return;
+	let pulled: Awaited<ReturnType<Session["pullRemote"]>>;
+	try {
+		pulled = await tab.pullRemote();
+	} catch (error) {
+		tab.notices.show({
+			id: "save",
+			kind: "error",
+			text: format(t.confluenceRequestFailed, ipcErrorMessage(error)),
+		});
+		return;
+	}
+	if (pulled === "merge") {
+		await showConfluenceMerge(tab);
+		return;
+	}
+	const version = tab.remote?.version ?? 0;
+	tab.notices.show({
+		id: "pull",
+		text: format(pulled === "updated" ? t.confluencePulled : t.confluencePullUpToDate, version),
 	});
 }
 

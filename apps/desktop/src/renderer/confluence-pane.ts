@@ -49,6 +49,8 @@ export interface ConfluencePaneOptions {
 	activeSpace?(): string | null;
 	/** Opens the login dialog. */
 	connect(): void;
+	/** Brings the active tab's page up to date with Confluence. */
+	pullActive?(): Promise<void>;
 }
 
 export interface ConfluencePane {
@@ -139,8 +141,11 @@ export function createConfluencePane(options: ConfluencePaneOptions): Confluence
 	}
 
 	const title = el("span", { class: "confluence-pane-title" });
-	const refreshButton = toolButton("refresh", t.refresh);
-	refreshButton.addEventListener("click", () => void refresh());
+	const refreshButton = toolButton("refresh", t.confluenceRefreshPull);
+	refreshButton.addEventListener("click", () => {
+		void refresh();
+		void options.pullActive?.();
+	});
 	const newPageButton = toolButton("new", t.confluenceNewPage);
 	newPageButton.addEventListener("click", () => startCreate(space.value, null));
 	const locateButton = toolButton("target", t.confluenceLocate);
