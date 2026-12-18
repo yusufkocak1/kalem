@@ -20,7 +20,10 @@ let cleanup: (() => void)[] = [];
 
 /** The space box lists the spaces whose name or key has what is typed. */
 async function chooseSpace(pane: Locator, typed: string, name: string): Promise<void> {
-	await pane.locator(".confluence-pane-space").fill(typed);
+	const box = pane.locator(".confluence-pane-space");
+	// One line tall: the pane's column must not stretch it.
+	expect((await box.boundingBox())?.height).toBeLessThan(40);
+	await box.fill(typed);
 	await pane.getByRole("option", { name, exact: true }).click();
 }
 test.afterEach(() => {

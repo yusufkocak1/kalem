@@ -1932,7 +1932,7 @@ button {
 	min-width: 0;
 }
 
-.confluence-space-combo {
+.combo.confluence-space-combo {
 	flex: 0 1 40%;
 	max-width: 40%;
 }
@@ -4600,13 +4600,13 @@ pre[data-preview="error"]::after {
 	font: inherit;
 }
 
-.confluence-pane-space-combo {
+.combo.confluence-pane-space-combo {
 	flex: none;
 	max-width: none;
 	margin: 0 8px 6px;
 }
 
-.confluence-pane-space-combo[hidden] {
+.combo.confluence-pane-space-combo[hidden] {
 	display: none;
 }
 
