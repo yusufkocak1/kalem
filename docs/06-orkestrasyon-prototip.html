@@ -90,14 +90,14 @@ td.num { text-align: right; font-variant-numeric: tabular-nums; }
 	<section>
 		<div class="goal">
 			<input id="goal" type="text" value="PRJ-123 story'si için analizi yaz, incele, sonra geliştir ve test et.">
-			<button id="start">Gönder</button>
+			<button type="button" id="start">Gönder</button>
 		</div>
 		<div class="board" id="board"></div>
 		<div class="log" id="log"><div class="empty">Bir görev yaz ve <b>Gönder</b>'e bas. Önce yönetici bir plan önerecek.</div></div>
 		<div class="buttons">
-			<button id="step" class="ghost" disabled>Sonraki adım</button>
-			<button id="play" class="ghost" disabled>Sonuna kadar oynat</button>
-			<button id="reset" class="ghost">Sıfırla</button>
+			<button type="button" id="step" class="ghost" disabled>Sonraki adım</button>
+			<button type="button" id="play" class="ghost" disabled>Sonuna kadar oynat</button>
+			<button type="button" id="reset" class="ghost">Sıfırla</button>
 		</div>
 	</section>
 
@@ -232,9 +232,9 @@ function planEntry() {
 		<b>Bu bir görev gibi duruyor. Önerdiğim plan:</b>
 		<ol><li>Analist: PRJ-123'ü okuyup kurum şablonuyla analiz yazar</li><li>Reviewer: analizi inceler (bulgu varsa Analist'e geri)</li><li>Developer: §4 kabul kriterlerine göre diff önerir</li><li>Tester: diff'leri kriterlere karşı kontrol eder (bulgu varsa Developer'a geri)</li><li>Yönetici: özet + bitti kriterleri</li></ol>
 		<div class="note">${strategy} Döngü sınırı: ${$("maxLoops").value}.</div>
-		<div class="buttons"><button data-act="approve">Başlat</button><button class="ghost" data-act="chat">Sohbet olarak yanıtla</button></div></div>`);
+		<div class="buttons"><button type="button" data-act="approve">Başlat</button><button type="button" class="ghost" data-act="chat">Sohbet olarak yanıtla</button></div></div>`);
 	card.querySelector('[data-act="approve"]').addEventListener("click", () => {
-		card.querySelectorAll("button").forEach((button) => (button.disabled = true));
+		card.querySelectorAll("button").forEach((button) => { button.disabled = true; });
 		state.phase = "running";
 		state.queue = [{ role: "analyst", kind: "write" }];
 		$("step").disabled = false;
@@ -242,7 +242,7 @@ function planEntry() {
 		step();
 	});
 	card.querySelector('[data-act="chat"]').addEventListener("click", () => {
-		card.querySelectorAll("button").forEach((button) => (button.disabled = true));
+		card.querySelectorAll("button").forEach((button) => { button.disabled = true; });
 		const chatTokens = charge("analyst", 0.4);
 		addEntry(`<div class="entry"><div class="head"><span class="badge">Asistan</span><span class="badge model">${modelOf("analyst").label}</span><small>${(chatTokens / 1000).toFixed(1)}k token</small></div>Tek ajanla, tek yanıtta kısa bir analiz taslağı verildi. Takım çalışmadı.</div>`);
 		renderUsage();
@@ -253,7 +253,7 @@ function planEntry() {
 function pushNode(role) {
 	const round = state.nodes.filter((node) => node.role === role).length + 1;
 	const node = { role, round, active: true, status: null };
-	state.nodes.forEach((each) => (each.active = false));
+	state.nodes.forEach((each) => { each.active = false; });
 	state.nodes.push(node);
 	return node;
 }
@@ -342,10 +342,12 @@ function approvalCard(roleId, count) {
 		return;
 	}
 	const card = addEntry(`<div class="card warn"><b>${roleById(roleId).name} (${modelOf(roleId).label})</b> ${count} dosyayı değiştirmek istiyor.
-		<div class="buttons"><button data-act="ok">Uygula</button><button class="ghost" data-act="no">Reddet</button></div></div>`);
-	card.querySelectorAll("button").forEach((button) => button.addEventListener("click", () => {
-		card.innerHTML = button.dataset.act === "ok" ? `✔ ${count} değişiklik uygulandı.` : "✖ Reddedildi; ajan bilgilendirildi, ısrar etmeyecek.";
-	}));
+		<div class="buttons"><button type="button" data-act="ok">Uygula</button><button type="button" class="ghost" data-act="no">Reddet</button></div></div>`);
+	for (const button of card.querySelectorAll("button")) {
+		button.addEventListener("click", () => {
+			card.innerHTML = button.dataset.act === "ok" ? `✔ ${count} değişiklik uygulandı.` : "✖ Reddedildi; ajan bilgilendirildi, ısrar etmeyecek.";
+		});
+	}
 }
 
 function blocked() {
@@ -353,9 +355,9 @@ function blocked() {
 	renderUsage();
 	stopControls();
 	const card = addEntry(`<div class="card warn"><b>Görev kullanıcıyı bekliyor.</b> Developer↔Tester döngüsü ${$("maxLoops").value} turda bitmedi.
-		<div class="buttons"><button data-act="more">Bir tur daha</button><button class="ghost" data-act="stop">Ben düzelteyim</button></div></div>`);
+		<div class="buttons"><button type="button" data-act="more">Bir tur daha</button><button type="button" class="ghost" data-act="stop">Ben düzelteyim</button></div></div>`);
 	card.querySelector('[data-act="more"]').addEventListener("click", () => {
-		card.querySelectorAll("button").forEach((button) => (button.disabled = true));
+		card.querySelectorAll("button").forEach((button) => { button.disabled = true; });
 		state.loops.test = 0;
 		state.queue.push({ role: "developer", kind: "fix-code", finding: "KK-3 (kullanıcı bir tur daha istedi)" });
 		$("step").disabled = false;
@@ -376,7 +378,7 @@ function overBudget() {
 function finish() {
 	if (state.phase === "done") return;
 	state.phase = "done";
-	state.nodes.forEach((node) => (node.active = false));
+	state.nodes.forEach((node) => { node.active = false; });
 	const tokens = charge("manager", 0.5);
 	renderBoard();
 	renderUsage();
