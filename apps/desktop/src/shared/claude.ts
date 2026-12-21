@@ -482,6 +482,8 @@ export type ClaudeEvent =
 			readonly rules: boolean;
 			/** A mode's steps run by workers, not a review's checks. */
 			readonly steps?: boolean;
+			/** A team's task: a row for each node run, by its role. */
+			readonly team?: boolean;
 	  }
 	/** A setting the assistant changed, with what puts it back. */
 	| {
@@ -522,6 +524,11 @@ export interface CheckProgress {
 	readonly parallel?: boolean;
 	/** It cannot be run again on its own (a step whose result the later steps needed). */
 	readonly noRetry?: boolean;
+	/** A team's node: the model that works on it, what it was asked, and what it handed in. */
+	readonly agent?: string;
+	readonly task?: string;
+	readonly verdict?: "done" | "needs_changes" | "blocked";
+	readonly summary?: string;
 }
 
 export interface PlanStep {

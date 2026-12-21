@@ -47,6 +47,19 @@ export interface StepRunOptions {
 		send: (event: ClaudeEvent) => void,
 		stopped: () => boolean,
 	): Promise<void>;
+	/**
+	 * Runs a step that has a model of its own (`step.model`) by that model,
+	 * whatever the conversation's service; `false` when it does not have one.
+	 */
+	runBound?(
+		step: ResolvedStep,
+		parallel: boolean,
+		question: string,
+		definitions: readonly ToolDefinition[],
+		run: (name: string, input: unknown) => Promise<ToolResult>,
+		send: (event: ClaudeEvent) => void,
+		stopped: () => boolean,
+	): Promise<boolean>;
 	/** The clock, for the tests. */
 	now?(): number;
 }
@@ -80,7 +93,9 @@ export class StepRun {
 		this.#now = options.now ?? Date.now;
 		const stages = options.plan.stages;
 		const last = stages[stages.length - 1];
-		this.#stages = last !== undefined && !last.parallel ? stages.slice(0, -1) : stages;
+		// A last step with a model of its own is a worker's too: the answer only puts the results together.
+		const ownModel = last?.steps.some((step) => step.model !== "") === true;
+		this.#stages = last !== undefined && !last.parallel && !ownModel ? stages.slice(0, -1) : stages;
 		this.#checks = this.#stages.flatMap((stage) =>
 			stage.steps.map((step) => ({
 				title: this.title(step),
@@ -203,36 +218,51 @@ export class StepRun {
 		Object.assign(check, { status: "running", started: this.#now() });
 		this.#publish();
 		const outcome: { error: string | null; text: string } = { error: null, text: "" };
-		const run = await this.#options
-			.open(definitions, (name, input) => runTool(name, input, context))
-			.catch((cause: unknown) => {
-				outcome.error = cause instanceof Error ? cause.message : String(cause);
-				return null;
-			});
+		const send = (event: ClaudeEvent): void => {
+			if (event.kind === "error") outcome.error = event.message;
+			else if (event.kind === "text") outcome.text += event.text;
+			else if (event.kind === "step") {
+				check.last = { tool: event.tool, detail: event.detail };
+				forward(event);
+				this.#publish();
+			} else if (event.kind === "usage") {
+				const was = check.usage ?? { input: 0, output: 0, cached: 0 };
+				check.usage = {
+					input: was.input + event.input,
+					output: was.output + event.output,
+					cached: was.cached + event.cached,
+				};
+				forward(event);
+			} else if (event.kind === "model") check.agent = event.model;
+		};
+		const bound =
+			step.model !== "" && this.#options.runBound !== undefined && !stopped()
+				? await this.#options.runBound(
+						step,
+						parallel,
+						question,
+						definitions,
+						(name, input) => runTool(name, input, context),
+						send,
+						stopped,
+					)
+				: false;
+		const run = bound
+			? null
+			: await this.#options
+					.open(definitions, (name, input) => runTool(name, input, context))
+					.catch((cause: unknown) => {
+						outcome.error = cause instanceof Error ? cause.message : String(cause);
+						return null;
+					});
 		try {
-			if (outcome.error === null && !stopped()) {
+			if (!bound && outcome.error === null && !stopped()) {
 				await this.#options.ask(
 					this.#options.instructions(step, parallel, definitions),
 					question,
 					run,
 					definitions.map((tool) => tool.name),
-					(event) => {
-						if (event.kind === "error") outcome.error = event.message;
-						else if (event.kind === "text") outcome.text += event.text;
-						else if (event.kind === "step") {
-							check.last = { tool: event.tool, detail: event.detail };
-							forward(event);
-							this.#publish();
-						} else if (event.kind === "usage") {
-							const was = check.usage ?? { input: 0, output: 0, cached: 0 };
-							check.usage = {
-								input: was.input + event.input,
-								output: was.output + event.output,
-								cached: was.cached + event.cached,
-							};
-							forward(event);
-						}
-					},
+					send,
 					stopped,
 				);
 			}

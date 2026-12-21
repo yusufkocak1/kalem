@@ -471,6 +471,7 @@ const MODE_EDIT_TOOLS: readonly KalemTool[] = [
 					instruction: added.instruction,
 					defaultInstruction: "",
 					parallel: mode === "review",
+					model: "",
 				});
 			}
 			const detail = text(input, "detail");

@@ -8,6 +8,7 @@
  */
 import type { Strings } from "./i18n.js";
 import { parseServerRefs } from "./mcp-servers.js";
+import { formatBinding, parseBinding } from "./orchestration.js";
 
 export const MODES = ["ask", "write", "review", "prompt", "code", "app"] as const;
 export type Mode = (typeof MODES)[number];
@@ -321,6 +322,8 @@ export interface StoredStep {
 	readonly custom?: boolean;
 	/** Runs at the same time as the steps next to it that are parallel too; else on its own, in order. */
 	readonly parallel?: boolean;
+	/** Who does it, as `orchestration.ts` writes a binding; left out, the conversation's model. */
+	readonly model?: string;
 }
 
 /** A mode as the user shaped it; a missing field is the default. */
@@ -364,6 +367,8 @@ export interface ResolvedStep {
 	readonly tool?: string;
 	/** Runs at the same time as the parallel steps next to it. */
 	readonly parallel: boolean;
+	/** Who does it, as a binding (`class:fast`, `anthropic/…`); empty for the conversation's model. */
+	readonly model: string;
 }
 
 export interface ResolvedMode {
@@ -440,6 +445,7 @@ export function parseModeSettings(raw: unknown): ModeSettings {
 						const title = clean(step.title, 120);
 						const instruction = clean(step.instruction, MAX_TEXT);
 						if (custom && instruction === "") return [];
+						const model = formatBinding(parseBinding(step.model));
 						return [
 							{
 								id,
@@ -448,6 +454,7 @@ export function parseModeSettings(raw: unknown): ModeSettings {
 								...(instruction === "" ? {} : { instruction }),
 								...(custom ? { custom: true } : {}),
 								...(typeof step.parallel === "boolean" ? { parallel: step.parallel } : {}),
+								...(model === "" ? {} : { model }),
 							},
 						];
 					})
@@ -506,6 +513,7 @@ export function resolveMode(mode: Mode, settings: ModeSettings = {}): ResolvedMo
 				...(builtin.tool === undefined ? {} : { tool: builtin.tool }),
 				parallel:
 					canRunParallel(mode, builtin) && (step.parallel ?? parallelByDefault(mode, builtin)),
+				model: step.model ?? "",
 			});
 		} else if (step.custom === true && step.instruction !== undefined) {
 			steps.push({
@@ -517,6 +525,7 @@ export function resolveMode(mode: Mode, settings: ModeSettings = {}): ResolvedMo
 				instruction: step.instruction,
 				defaultInstruction: "",
 				parallel: step.parallel ?? parallelByDefault(mode, step),
+				model: step.model ?? "",
 			});
 		}
 	}
@@ -533,6 +542,7 @@ export function resolveMode(mode: Mode, settings: ModeSettings = {}): ResolvedMo
 			defaultInstruction: builtin.instruction,
 			...(builtin.tool === undefined ? {} : { tool: builtin.tool }),
 			parallel: parallelByDefault(mode, builtin),
+			model: "",
 		});
 	}
 	return {
@@ -564,7 +574,8 @@ export function storeMode(resolved: ResolvedMode): StoredMode {
 				step.on === base.on &&
 				step.title === null &&
 				step.instruction === base.instruction &&
-				step.parallel === base.parallel
+				step.parallel === base.parallel &&
+				step.model === ""
 			);
 		});
 	return {
@@ -583,6 +594,7 @@ export function storeMode(resolved: ResolvedMode): StoredMode {
 						...(step.parallel === parallelByDefault(resolved.mode, step)
 							? {}
 							: { parallel: step.parallel }),
+						...(step.model === "" ? {} : { model: step.model }),
 					})),
 				}),
 		...(resolved.detail === "normal" ? {} : { detail: resolved.detail }),

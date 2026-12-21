@@ -4030,3 +4030,35 @@
 		transform: none;
 	}
 }
+
+/* A team's board: who works on each row, and what it handed in. */
+.assistant-check-agent {
+	margin-inline-start: 8px;
+	color: var(--app-muted);
+	font-size: var(--ai-text-xs);
+	font-weight: 400;
+}
+
+.assistant-check-verdict {
+	font-weight: 600;
+}
+
+.assistant-check-verdict.verdict-done {
+	color: var(--app-ok);
+}
+
+.assistant-check-verdict.verdict-needs_changes {
+	color: var(--app-warning);
+}
+
+.assistant-check-verdict.verdict-blocked {
+	color: var(--app-error);
+}
+
+.assistant-check-summary {
+	display: -webkit-box;
+	overflow: hidden;
+	color: var(--app-text);
+	-webkit-line-clamp: 3;
+	-webkit-box-orient: vertical;
+}

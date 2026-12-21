@@ -1,0 +1,205 @@
+import type { WebContents } from "electron";
+import { describe, expect, it, vi } from "vitest";
+import type { ClaudeEvent } from "../shared/claude.js";
+import { stringsFor } from "../shared/i18n.js";
+import type { AgentResult } from "../shared/orchestration.js";
+import { parseOrchestration, resolvePlaybooks, resolveRoles } from "../shared/orchestration.js";
+import type { ApprovalAnswer } from "../shared/tool-protocol.js";
+import type { AgentJob, AgentModel, AgentOutcome } from "./agent-runner.js";
+
+vi.mock("electron", () => ({ ipcMain: { handle: () => {} } }));
+
+/** What each agent answers, by its role in the system prompt. */
+const { script, replies, managerReplies } = vi.hoisted(() => ({
+	script: [] as { role: string; model: string; result: AgentResult | null }[],
+	replies: new Map<string, (AgentResult | null)[]>(),
+	managerReplies: [] as string[],
+}));
+
+vi.mock("./agent-runner.js", () => {
+	const NO_USAGE = { input: 0, output: 0, cached: 0 };
+	return {
+		NO_USAGE,
+		addUsage: (a: typeof NO_USAGE, b: typeof NO_USAGE) => ({
+			input: a.input + b.input,
+			output: a.output + b.output,
+			cached: a.cached + b.cached,
+		}),
+		runAgent: async (job: AgentJob): Promise<AgentOutcome> => {
+			const role = /## Your role: (\w+)/.exec(job.system)?.[1] ?? "Manager";
+			const usage = { input: 100, output: 10, cached: 0 };
+			if (!job.wantsResult) {
+				const text = managerReplies.shift() ?? "Summary.";
+				job.onEvent({ kind: "text", text });
+				return { text, result: null, error: null, usage };
+			}
+			const queued = replies.get(role) ?? [];
+			const result =
+				queued.length > 0
+					? (queued.shift() as AgentResult | null)
+					: ({
+							status: "done",
+							summary: `${role} did it`,
+							artifacts: [],
+							findings: [],
+						} as AgentResult);
+			script.push({ role, model: job.model.connection.model, result });
+			job.onEvent({ kind: "step", tool: "document_read", detail: "§1" });
+			return { text: "", result, error: result === null ? "failed" : null, usage };
+		},
+	};
+});
+
+const { TaskRun } = await import("./task-run.js");
+
+function changes(summary: string): AgentResult {
+	return {
+		status: "needs_changes",
+		summary,
+		artifacts: [],
+		findings: [
+			{
+				id: "x",
+				severity: "high",
+				kind: "missing",
+				section: "",
+				quote: "",
+				problem: "Empty list not handled",
+				suggestion: "",
+				question: "",
+			},
+		],
+	};
+}
+
+const model = (provider: AgentModel["provider"], name: string): AgentModel => ({
+	provider,
+	connection: { baseUrl: "", model: name },
+	key: "k",
+});
+
+function setup(options: { settings?: unknown; playbook: string; answers?: ApprovalAnswer[] }): {
+	run: InstanceType<typeof TaskRun>;
+	events: ClaudeEvent[];
+	asked: string[];
+} {
+	script.length = 0;
+	const events: ClaudeEvent[] = [];
+	const asked: string[] = [];
+	const answers = [...(options.answers ?? [])];
+	const orchestration = parseOrchestration(options.settings ?? {});
+	const roles = resolveRoles(orchestration);
+	const run = new TaskRun({
+		goal: "Add a login page",
+		context: "",
+		playbookId: options.playbook,
+		playbooks: resolvePlaybooks(orchestration, roles),
+		roles,
+		classes: orchestration.classes,
+		conversation: model("anthropic", "conversation-model"),
+		connect: async (provider, name) => model(provider, name),
+		label: (each) => `${each.provider} · ${each.connection.model}`,
+		t: stringsFor("en"),
+		lang: "en",
+		roleTools: () => [],
+		roleSystem: () => "Kalem.",
+		run: async () => ({ text: "", isError: false }),
+		approve: async (request) => {
+			asked.push(request.title);
+			return answers.shift() ?? { approved: true, scope: "once" };
+		},
+		deps: { sender: {} as WebContents } as never,
+		forward: (event) => events.push(event),
+		stopped: () => false,
+	});
+	return { run, events, asked };
+}
+
+describe("TaskRun", () => {
+	it("runs each role with its own model and sums up", async () => {
+		const { run, events, asked } = setup({
+			playbook: "code",
+			settings: {
+				classes: { code: "copilot/gpt-5", fast: "anthropic/claude-haiku-5-5" },
+			},
+		});
+		await run.run();
+		expect(asked).toEqual(["Start the team: Code team?"]);
+		expect(script.map(({ role, model: used }) => `${role}:${used}`)).toEqual([
+			"Developer:gpt-5",
+			"Tester:claude-haiku-5-5",
+		]);
+		const board = events.filter((event) => event.kind === "checks").at(-1);
+		expect(board).toMatchObject({ team: true });
+		if (board?.kind === "checks") {
+			expect(board.checks.map((check) => [check.title, check.agent, check.verdict])).toEqual([
+				["Developer", "copilot · gpt-5", "done"],
+				["Tester", "anthropic · claude-haiku-5-5", "done"],
+			]);
+		}
+		const text = events.flatMap((event) => (event.kind === "text" ? [event.text] : [])).join("");
+		expect(text).toContain("Summary.");
+		expect(text).toContain("| Developer |");
+	});
+
+	it("sends the tester's findings back to the developer, then asks at the loop limit", async () => {
+		replies.set("Tester", [changes("KK-3 fails"), changes("still fails")]);
+		const { run, events, asked } = setup({
+			playbook: "code",
+			settings: { playbooks: [{ id: "code", maxLoops: 1, approvePlan: false }] },
+			answers: [{ approved: true, scope: "once", choice: 1 }],
+		});
+		await run.run();
+		expect(script.map(({ role }) => role)).toEqual(["Developer", "Tester", "Developer", "Tester"]);
+		expect(asked).toEqual(["Tester still asks for changes"]);
+		expect(events.some((event) => event.kind === "findings")).toBe(true);
+	});
+
+	it("stops when the plan is not approved", async () => {
+		const { run, events } = setup({
+			playbook: "code",
+			answers: [{ approved: false, scope: "once" }],
+		});
+		await run.run();
+		expect(script).toEqual([]);
+		expect(events.some((event) => event.kind === "text" && /not approved/.test(event.text))).toBe(
+			true,
+		);
+	});
+
+	it("lets the manager pick the playbook, and accept minor findings in a managed one", async () => {
+		managerReplies.push(
+			'Fits.\n```kalem-decision\n{"playbook": "code", "note": ""}\n```',
+			'Minor.\n```kalem-decision\n{"sendBack": null, "note": "ok"}\n```',
+		);
+		replies.set("Tester", [changes("cosmetic")]);
+		const { run, events } = setup({
+			playbook: "auto",
+			settings: { playbooks: [{ id: "code", strategy: "managed", approvePlan: false }] },
+		});
+		await run.run();
+		expect(script.map(({ role }) => role)).toEqual(["Developer", "Tester"]);
+		const text = events.flatMap((event) => (event.kind === "text" ? [event.text] : [])).join("");
+		expect(text).toContain("**Team:** Code team.");
+		expect(text).toContain("the work is accepted");
+	});
+
+	it("asks the user when a role cannot do its part, and skips it when told", async () => {
+		replies.set("Developer", [null, null]);
+		const { run, asked } = setup({
+			playbook: "code",
+			settings: {
+				classes: { code: "copilot/gpt-5" },
+				playbooks: [{ id: "code", approvePlan: false }],
+			},
+			answers: [{ approved: true, scope: "once", choice: 1 }],
+		});
+		await run.run();
+		expect(asked).toEqual(["Developer cannot go on"]);
+		expect(script.map(({ role, model: used }) => `${role}:${used}`)).toEqual([
+			"Developer:gpt-5",
+			"Developer:conversation-model",
+			"Tester:conversation-model",
+		]);
+	});
+});

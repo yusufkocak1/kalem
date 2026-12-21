@@ -49,6 +49,7 @@ import { createMcpSection } from "./mcp-editor.js";
 import { createModeEditor } from "./mode-settings.js";
 import { installFolds } from "./settings-fold.js";
 import { installHints } from "./settings-hints.js";
+import { bindingChoices, createTeamEditor } from "./team-settings.js";
 import { sourceLabel } from "./template-picker.js";
 import { createToolSettings } from "./tool-settings.js";
 import { createTypographyPanel } from "./typography-panel.js";
@@ -942,6 +943,7 @@ export function createSettingsDialog(options: SettingsDialogOptions): SettingsDi
 		toolCatalog: () => bridge.assistantToolCatalog(),
 		exportMode: (which) => bridge.assistantModeExport(which),
 		importMode: () => bridge.assistantModeImport(),
+		bindingChoices: async () => bindingChoices(t, await bridge.assistantConfig().catch(() => null)),
 	});
 	item(
 		"modes",
@@ -950,6 +952,24 @@ export function createSettingsDialog(options: SettingsDialogOptions): SettingsDi
 		["assistantModes", "assistantCustomModes"],
 	);
 	refreshers.push(() => modeEditor.refresh());
+
+	const teamEditor = createTeamEditor({
+		t,
+		settings: options.settings,
+		update,
+		config: () => bridge.assistantConfig(),
+	});
+	item(
+		"modes",
+		[
+			t.teamSettingsTitle,
+			t.teamSettingsHint,
+			...settingDef("assistantOrchestration").keywords,
+		].join(" "),
+		withScope(teamEditor.element, ["assistantOrchestration"], t.teamSettingsTitle),
+		["assistantOrchestration"],
+	);
+	refreshers.push(() => teamEditor.refresh());
 
 	// --- Templates ---------------------------------------------------------------
 

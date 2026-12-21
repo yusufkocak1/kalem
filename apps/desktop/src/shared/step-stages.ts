@@ -76,6 +76,7 @@ function modeSteps(
 			instruction: step.instruction ?? "",
 			defaultInstruction: "",
 			parallel: step.parallel === true,
+			model: step.model ?? "",
 		})),
 	};
 }
@@ -97,10 +98,24 @@ export function stepPlan(
 ): StepPlan | null {
 	if (mode === "review") return null;
 	const found = modeSteps(mode, modes, custom);
-	if (found === null || !found.parallel) return null;
-	const stages = stagesOf(found.steps);
-	if (!stages.some((stage) => stage.parallel)) return null;
+	if (found === null) return null;
+	const bound = found.steps.some((step) => step.on && step.model !== "");
+	if (!found.parallel && !bound) return null;
+	const stages = stagesOf(
+		found.parallel ? found.steps : found.steps.map((step) => ({ ...step, parallel: false })),
+	);
+	if (!bound && !stages.some((stage) => stage.parallel)) return null;
 	return { stages };
+}
+
+/** Whether a step of the mode is done by a model of its own: workers run it, with any service. */
+export function hasBoundSteps(
+	mode: unknown,
+	modes: ModeSettings = {},
+	custom: readonly CustomMode[] = [],
+): boolean {
+	if (mode === "review") return false;
+	return (modeSteps(mode, modes, custom)?.steps ?? []).some((step) => step.on && step.model !== "");
 }
 
 /** Whether a question in this mode may be run by workers (the review's checks, or a mode's steps). */

@@ -4,6 +4,7 @@ import { modeInstructions, parseModeSettings, resolveMode, storeMode } from "./m
 import { modePrompt } from "./modes.js";
 import { reviewerQuestion, reviewPlan } from "./review-plan.js";
 import {
+	hasBoundSteps,
 	runsByWorkers,
 	stagesLine,
 	stagesOf,
@@ -195,5 +196,29 @@ describe("the review in stages", () => {
 		expect(asked).toContain("<found-by-earlier-checks>");
 		expect(asked).toContain("F-01");
 		expect(reviewerQuestion("Q", "")).toBe("Q");
+	});
+});
+
+describe("steps with a model of their own", () => {
+	const modes = parseModeSettings({
+		write: { steps: [{ id: "outline", on: true, model: "class:fast" }] },
+	});
+
+	it("runs by workers even with nothing in parallel", () => {
+		expect(hasBoundSteps("write", modes)).toBe(true);
+		expect(hasBoundSteps("write")).toBe(false);
+		const plan = stepPlan("write", modes);
+		expect(plan).not.toBeNull();
+		expect(plan?.stages.every((stage) => !stage.parallel)).toBe(true);
+		expect(plan?.stages[0]?.steps[0]).toMatchObject({ id: "outline", model: "class:fast" });
+	});
+
+	it("keeps the model when stored, and drops one it cannot read", () => {
+		const stored = storeMode(resolveMode("write", modes));
+		expect(stored.steps?.find((step) => step.id === "outline")?.model).toBe("class:fast");
+		const bad = parseModeSettings({
+			write: { steps: [{ id: "outline", on: true, model: "x/y" }] },
+		});
+		expect(resolveMode("write", bad).steps.find((step) => step.id === "outline")?.model).toBe("");
 	});
 });

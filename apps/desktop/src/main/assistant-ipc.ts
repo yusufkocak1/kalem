@@ -53,6 +53,14 @@ import {
 	modeToolsExcluded,
 	requestedModes,
 } from "../shared/modes.js";
+import {
+	isTeamChoice,
+	parseBinding,
+	resolveBinding,
+	resolvePlaybooks,
+	resolveRoles,
+	teamOf,
+} from "../shared/orchestration.js";
 import { workContextPrompt } from "../shared/profiles.js";
 import type { ChatMessage, ProviderId } from "../shared/providers.js";
 import {
@@ -76,6 +84,8 @@ import {
 } from "../shared/step-stages.js";
 import type { ServiceUsage } from "../shared/usage.js";
 import { openRouterUsageOf } from "../shared/usage.js";
+import type { AgentModel, RunnerDeps } from "./agent-runner.js";
+import { modelLabel, runAgent } from "./agent-runner.js";
 import type { ChatStore } from "./assistant-chats.js";
 import { ConfluenceLookups } from "./assistant-confluence.js";
 import { JiraLookups } from "./assistant-jira.js";
@@ -105,6 +115,7 @@ import { ModelCatalog } from "./model-catalog.js";
 import { networkLog } from "./network-log.js";
 import { ReviewRun, ReviewRuns } from "./review-run.js";
 import { StepRun } from "./step-run.js";
+import { TaskRun } from "./task-run.js";
 import "./assistant-app-tools.js";
 import "./assistant-extension-tools.js";
 import "./assistant-form-tools.js";
@@ -119,6 +130,7 @@ import "./assistant-mode-edit-tools.js";
 import "./assistant-confluence-tools.js";
 import "./assistant-confluence-more-tools.js";
 import "./assistant-confluence-attachment-tools.js";
+import type { ToolDefinition } from "../shared/tool-protocol.js";
 import { blockResults, parseApprovalAnswer, toolCalls } from "../shared/tool-protocol.js";
 import { collectSources, MAX_SOURCES, SOURCE_BUDGET } from "./assistant-sources.js";
 import type { AssistantStore } from "./assistant-store.js";
@@ -884,6 +896,168 @@ export function registerAssistantIpc(ctx: AssistantIpcContext): AssistantService
 		const definitions = offered.map((tool) => tool.definition);
 		const call = (name: string, input: unknown): Promise<ToolResult> => runTool(name, input, tools);
 
+		// Agents of a team or of a step with a model of its own: any service, in one process each.
+		const agentFolder =
+			activeTab !== undefined && activeTab.path !== null && activeTab.remote === null
+				? dirname(activeTab.path)
+				: homedir();
+		const agentChildren = new Set<ChildProcess>();
+		const agentDeps = (stoppedNow: () => boolean): RunnerDeps => ({
+			launch: async (cliProgram) => {
+				await locate(cliProgram);
+				return clis[cliProgram].launch;
+			},
+			copilotUsesMcp,
+			openTools: (agentTools, run) => ctx.tools.open(() => agentTools, run),
+			sender,
+			folder: agentFolder,
+			folders: collected.folders,
+			denied: [],
+			env: { MCP_TOOL_TIMEOUT: String(APPROVAL_WAIT) },
+			noPersistence: async () => (await clis.claude.help()).includes("--no-session-persistence"),
+			started: (child) => {
+				agentChildren.add(child);
+				child.once("close", () => agentChildren.delete(child));
+				if (stoppedNow()) child.kill();
+			},
+		});
+		const orchestration = ctx.store.settings.assistantOrchestration;
+		const conversationModel: AgentModel = { provider, connection, key };
+		const modelFor = async (binding: string): Promise<AgentModel> => {
+			const target = resolveBinding(parseBinding(binding), orchestration.classes);
+			return target === null
+				? conversationModel
+				: ctx.assistant.connectionOf(target.provider, target.model);
+		};
+		const labelOf = (model: AgentModel): string => modelLabel(model, (id) => providerLabel(t, id));
+		/** Runs a step with a model of its own; what it does goes to `sendTo`, as a worker's. */
+		const runBound = async (
+			stepRun: { readonly model: string; readonly id: string },
+			stepSystem: (api: boolean) => string,
+			question: string,
+			stepTools: readonly ToolDefinition[],
+			run: (name: string, input: unknown) => Promise<ToolResult>,
+			sendTo: (event: ClaudeEvent) => void,
+			stoppedNow: () => boolean,
+		): Promise<void> => {
+			const model = await modelFor(stepRun.model);
+			sendTo({ kind: "model", model: labelOf(model) });
+			const outcome = await runAgent(
+				{
+					model,
+					system: stepSystem(programOf(model.provider) === null),
+					question,
+					tools: stepTools,
+					run,
+					wantsResult: false,
+					stopped: stoppedNow,
+					onEvent: (event) => {
+						if (event.kind !== "model") sendTo(event);
+					},
+				},
+				agentDeps(stoppedNow),
+			);
+			if (outcome.error !== null && outcome.text === "")
+				sendTo({ kind: "error", message: outcome.error });
+		};
+
+		/** What a step's worker is told: the mode cut down to its step. */
+		const boundInstructions = (
+			step: { readonly id: string },
+			parallel: boolean,
+			stepTools: readonly ToolDefinition[],
+			api: boolean,
+		): string => {
+			const cut = withOnlySteps(
+				askedModes,
+				new Set([step.id]),
+				workerNote(parallel),
+				modeSettings,
+				customModes,
+			);
+			return assistantInstructions(t, {
+				way: api ? "tools" : "mcp",
+				confluence: lookups?.site ?? null,
+				jira: jiraLookups?.site ?? null,
+				tools: stepTools,
+				mode: askedModes,
+				modes: cut.modes,
+				custom: cut.custom,
+				workContext,
+				document: tools.document,
+				template: templateGiven,
+			});
+		};
+
+		// A team's task: the playbook's roles, each by its own model, instead of one answer.
+		if (isTeamChoice(request.mode)) {
+			let teamStopped = false;
+			const stopTeam = (): void => {
+				teamStopped = true;
+				gate.cancel(sender, chatId);
+				for (const child of agentChildren) child.kill();
+			};
+			running.set(runKey, stopTeam);
+			const isTeamStopped = (): boolean => teamStopped || sender.isDestroyed();
+			const roles = resolveRoles(orchestration);
+			const allNames = allTools().map((tool) => tool.definition.name);
+			const overviewText = await workspaceBlock(workspace, false);
+			const goal =
+				typeof request.goal === "string" && request.goal.trim() !== "" ? request.goal : prompt;
+			const context = [overviewText, collected.text, goal === prompt ? "" : prompt]
+				.filter((part) => part !== "")
+				.join("\n\n");
+			try {
+				await new TaskRun({
+					goal,
+					context,
+					playbookId: teamOf(request.mode),
+					playbooks: resolvePlaybooks(orchestration, roles),
+					roles,
+					classes: orchestration.classes,
+					conversation: conversationModel,
+					connect: (agentProvider, model) => ctx.assistant.connectionOf(agentProvider, model),
+					label: labelOf,
+					t,
+					lang: ctx.language(),
+					roleTools: (role) =>
+						toolsFor({
+							...tools,
+							excluded: new Set([
+								...modeToolsExcluded(role.mode, modeSettings, customModes, allNames),
+								"plan_update",
+								"use_mode",
+							]),
+							auto: false,
+						}).map((tool) => tool.definition),
+					roleSystem: (role, roleTools, api) =>
+						assistantInstructions(t, {
+							way: api ? "tools" : "mcp",
+							confluence: lookups?.site ?? null,
+							jira: jiraLookups?.site ?? null,
+							tools: roleTools,
+							mode: role.mode,
+							modes: modeSettings,
+							custom: customModes,
+							workContext,
+							document: tools.document,
+							template: templateGiven,
+						}),
+					run: call,
+					approve: (asked) => approve(asked),
+					deps: agentDeps(isTeamStopped),
+					forward,
+					stopped: isTeamStopped,
+				}).run();
+				forward({ kind: "done" });
+			} catch (error) {
+				forward({ kind: "error", message: errorMessage(error) });
+			} finally {
+				running.delete(runKey);
+			}
+			return;
+		}
+
 		// Claude Code gets the tools from Kalem's MCP server; Copilot too when it takes one,
 		// else it writes them in blocks; an API calls them as its own tools.
 		// The mode may use MCP servers of the user's, even with none of Kalem's tools.
@@ -1194,6 +1368,18 @@ export function registerAssistantIpc(ctx: AssistantIpcContext): AssistantService
 						});
 					},
 					question: withSources(files.text, undefined, reviewPrompt ?? asked),
+					runBound: async (step, parallel, question, stepTools, run, sendTo, workerStopped) => {
+						await runBound(
+							step,
+							(api) => boundInstructions(step, parallel, stepTools, api),
+							question,
+							stepTools,
+							run,
+							sendTo,
+							workerStopped,
+						);
+						return true;
+					},
 					ask: (workerSystem, workerQuestion, run, workerTools, sendTo, workerStopped) =>
 						askWorker(
 							workerSystem,
@@ -1439,6 +1625,79 @@ export function registerAssistantIpc(ctx: AssistantIpcContext): AssistantService
 		const id = sessionId ?? randomUUID();
 		const before = known ?? (sessionId === null ? [] : sentHistory(request.history));
 		forward({ kind: "session", id });
+		// A mode whose steps have models of their own: workers do them, the answer puts them together.
+		let apiPrompt = prompt;
+		const apiSteps =
+			reviewPrompt !== null && typeof askedModes === "string"
+				? stepPlan(askedModes, modeSettings, customModes)
+				: null;
+		if (apiSteps !== null) {
+			let stepsStopped = false;
+			running.set(runKey, () => {
+				stepsStopped = true;
+				gate.cancel(sender, chatId);
+				for (const child of agentChildren) child.kill();
+			});
+			const isStepsStopped = (): boolean => stepsStopped || sender.isDestroyed();
+			const stepRun = new StepRun({
+				plan: apiSteps,
+				t,
+				tools,
+				forward,
+				open: () => Promise.resolve(null),
+				instructions: (step, parallel, stepTools) =>
+					boundInstructions(step, parallel, stepTools, true),
+				question: withSources(files.text, undefined, reviewPrompt ?? prompt),
+				runBound: async (step, parallel, question, stepTools, run, sendTo, workerStopped) => {
+					await runBound(
+						step,
+						(api) => boundInstructions(step, parallel, stepTools, api),
+						question,
+						stepTools,
+						run,
+						sendTo,
+						workerStopped,
+					);
+					return true;
+				},
+				ask: async (workerSystem, workerQuestion, _run, _tools, sendTo, workerStopped) => {
+					const outcome = await runAgent(
+						{
+							model: conversationModel,
+							system: workerSystem,
+							question: workerQuestion,
+							tools: [],
+							run: (name, input) => call(name, input),
+							wantsResult: false,
+							stopped: workerStopped,
+							onEvent: sendTo,
+						},
+						agentDeps(workerStopped),
+					);
+					if (outcome.error !== null && outcome.text === "")
+						sendTo({ kind: "error", message: outcome.error });
+				},
+			});
+			const done = await stepRun.run(isStepsStopped);
+			if (stepsStopped) {
+				running.delete(runKey);
+				forward({ kind: "done" });
+				return;
+			}
+			if (done !== null) {
+				apiPrompt = withEarlierSteps(prompt, done.results);
+				const cut = withOnlySteps(
+					askedModes,
+					done.left,
+					done.left.size === 0 ? FINAL_COMBINE_NOTE : FINAL_REST_NOTE,
+					modeSettings,
+					customModes,
+				);
+				answerModes = cut.modes;
+				answerCustom = cut.custom;
+				system = instructionsFor(way);
+			}
+		}
 		// An API sees the sources again only while a kept message still carries them.
 		const seen = files.text !== "" && before.some(({ content }) => content.startsWith(files.text));
 		// What the user added before the answer started goes with the question.
@@ -1448,7 +1707,7 @@ export function registerAssistantIpc(ctx: AssistantIpcContext): AssistantService
 			{
 				role: "user",
 				content: withSteering(
-					withSources(files.text, seen ? files.text : undefined, prompt),
+					withSources(files.text, seen ? files.text : undefined, apiPrompt),
 					early,
 				),
 			},

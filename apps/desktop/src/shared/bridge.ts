@@ -42,6 +42,8 @@ import type { McpServer, McpToolList } from "./mcp-servers.js";
 import type { Mode, ModeSettings } from "./mode-config.js";
 import type { ModelOption } from "./models.js";
 import type { NetworkEntry, NetworkEvent, NetworkLogState } from "./network.js";
+import type { OrchestrationSettings } from "./orchestration.js";
+import { DEFAULT_ORCHESTRATION } from "./orchestration.js";
 import type { PaletteChoice, PaletteTheme } from "./palette.js";
 import { PALETTES } from "./palette.js";
 import type { PanePlaces, ToolPane } from "./panes.js";
@@ -214,6 +216,8 @@ export interface Settings extends Typography {
 	readonly assistantModes: ModeSettings;
 	/** Modes the user made: their instructions, steps, tools and the MCP servers they use. */
 	readonly assistantCustomModes: readonly CustomMode[];
+	/** The teams: model classes, roles and playbooks, as the user changed them. */
+	readonly assistantOrchestration: OrchestrationSettings;
 	/** The assistant's MCP servers; each mode chooses which of them it uses. */
 	readonly assistantMcpServers: readonly McpServer[];
 	/** The extension catalogs the market lists, each trusted by its owner's key. */
@@ -361,6 +365,7 @@ export const DEFAULT_SETTINGS: Settings = {
 	defaultTemplate: "",
 	assistantModes: {},
 	assistantCustomModes: [],
+	assistantOrchestration: DEFAULT_ORCHESTRATION,
 	assistantMcpServers: defaultServers(),
 	extensionRegistries: [],
 	kalemCatalog: true,
@@ -852,6 +857,8 @@ export interface AssistantRequest {
 	 * servers of every mode go with it, and the model may change modes (use_mode).
 	 */
 	readonly auto?: boolean;
+	/** A team's task (`mode` is `team:…`): the user's words alone, as the manager reads them. */
+	readonly goal?: string;
 	/** The document template the user picked for this question (its id), whatever the mode. */
 	readonly template?: string;
 }

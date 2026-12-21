@@ -23,6 +23,8 @@ import type { IconName } from "./icons.js";
 import { icon } from "./icons.js";
 import { createMcpChoice } from "./mcp-editor.js";
 import { parallelMarks, runOrder, stepRunButton } from "./step-run-ui.js";
+import type { BindingChoice } from "./team-settings.js";
+import { bindingSelect } from "./team-settings.js";
 
 /** Each mode's mark, in the picker and in Settings. */
 export const MODE_ICONS: Readonly<Record<Mode | "auto", IconName>> = {
@@ -47,6 +49,8 @@ export interface ModeEditorOptions {
 	): Promise<ModeExportResult | null>;
 	/** Reads a mode someone gave from a file the user picks, and adds it once they say so. */
 	importMode(): Promise<ModeImportResult | null>;
+	/** The models a step may be done by: the conversation's, a class, or a service's. */
+	bindingChoices?(): Promise<readonly BindingChoice[]>;
 }
 
 /** An icon with a class of its own. */
@@ -74,6 +78,13 @@ export function createModeEditor(options: ModeEditorOptions): {
 	let mode: ResolvedMode = resolveMode(selected, options.settings().assistantModes);
 	/** The step whose text is open for editing. */
 	let editing: string | null = null;
+	let choices: readonly BindingChoice[] = [];
+	void options
+		.bindingChoices?.()
+		.then((loaded) => {
+			choices = loaded;
+		})
+		.catch(() => {});
 
 	const tabs = el("div", {
 		class: "mode-tabs",
@@ -369,6 +380,16 @@ export function createModeEditor(options: ModeEditorOptions): {
 					children: [
 						el("span", { text: stepTitle(step) }),
 						...(step.custom ? [el("span", { class: "mode-badge", text: t.stepYours })] : []),
+						...(step.model === ""
+							? []
+							: [
+									el("span", {
+										class: "mode-badge mode-badge-model",
+										text:
+											choices.find((choice) => choice.value === step.model)?.label ?? step.model,
+										attrs: { title: t.stepModelLabel },
+									}),
+								]),
 						...(step.tool === undefined
 							? []
 							: [
@@ -443,6 +464,12 @@ export function createModeEditor(options: ModeEditorOptions): {
 				attrs: { type: "button" },
 			});
 			reset.hidden = step.custom || step.instruction === step.defaultInstruction;
+			const model = bindingSelect(
+				choices.length === 0 ? [{ value: "", label: t.teamModelInherit }] : choices,
+				step.model,
+				t.stepModelLabel,
+				(value) => changeStep(step.id, { model: value }),
+			);
 			reset.addEventListener("click", () =>
 				changeStep(step.id, { instruction: step.defaultInstruction, title: null }),
 			);
@@ -458,6 +485,11 @@ export function createModeEditor(options: ModeEditorOptions): {
 							class: "mode-field",
 							children: [el("span", { class: "mode-label", text: t.stepInstructionLabel }), text],
 						}),
+						el("label", {
+							class: "mode-field",
+							children: [el("span", { class: "mode-label", text: t.stepModelLabel }), model],
+						}),
+						el("p", { class: "mode-section-hint", text: t.stepModelHint }),
 						reset,
 					],
 				}),
@@ -535,6 +567,7 @@ export function createModeEditor(options: ModeEditorOptions): {
 						instruction: t.stepAdd,
 						defaultInstruction: "",
 						parallel: selected === "review",
+						model: "",
 					},
 				],
 			});

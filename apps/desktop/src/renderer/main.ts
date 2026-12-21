@@ -729,6 +729,7 @@ const assistant = createAssistantPane({
 	errorText: ipcErrorMessage,
 	modes: () => settings.assistantModes,
 	customModes: () => settings.assistantCustomModes,
+	orchestration: () => settings.assistantOrchestration,
 	openModeSettings: () => openSettings("modes"),
 	approvalMode: () => settings.assistantApprovals,
 	setApprovalMode: (mode) => updateSettings({ assistantApprovals: mode }),

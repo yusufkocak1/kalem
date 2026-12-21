@@ -482,6 +482,8 @@ export interface ChecksOptions {
 	readonly rules: boolean;
 	/** A mode's steps run by workers, not a review's checks. */
 	readonly steps?: boolean;
+	/** A team's task: each row is a role's run, with its model and what it handed in. */
+	readonly team?: boolean;
 	/** Whether the whole answer has ended: the summary is written. */
 	readonly done: boolean;
 	readonly now: number;
@@ -490,6 +492,12 @@ export interface ChecksOptions {
 	step(tool: string, detail: string): string;
 	retry(index: number): void;
 }
+
+const VERDICT_LABELS = {
+	done: "teamVerdictDone",
+	needs_changes: "teamVerdictChanges",
+	blocked: "teamVerdictBlocked",
+} as const;
 
 /**
  * How the checks of a review run side by side are going: a line each, with
@@ -516,6 +524,14 @@ export function checksCard(t: Strings, lang: string, options: ChecksOptions): HT
 		class: "assistant-checks-list",
 		children: checks.map((check, index) => {
 			const meta: (HTMLElement | string)[] = [];
+			if (check.verdict !== undefined)
+				meta.push(
+					el("span", {
+						class: `assistant-check-verdict verdict-${check.verdict}`,
+						text: t[VERDICT_LABELS[check.verdict]],
+					}),
+					" · ",
+				);
 			if (check.findings > 0) meta.push(format(t.checksFindings, check.findings), " · ");
 			if (check.started > 0) meta.push(time(check));
 			const below: HTMLElement[] = [];
@@ -547,7 +563,17 @@ export function checksCard(t: Strings, lang: string, options: ChecksOptions): HT
 					again.addEventListener("click", () => options.retry(index));
 					below.push(again);
 				}
-			} else if (allEnded && check.usage !== undefined) {
+			}
+			if (check.status === "done" && check.summary !== undefined) {
+				below.push(el("span", { class: "assistant-check-summary", text: check.summary }));
+			}
+			if (
+				check.status !== "running" &&
+				check.status !== "failed" &&
+				check.status !== "waiting" &&
+				allEnded &&
+				check.usage !== undefined
+			) {
 				const tokens = check.usage.input + check.usage.output + check.usage.cached;
 				below.push(
 					el("span", {
@@ -565,6 +591,9 @@ export function checksCard(t: Strings, lang: string, options: ChecksOptions): HT
 						class: "assistant-check-title",
 						children: [
 							check.title,
+							...(check.agent === undefined
+								? []
+								: [el("span", { class: "assistant-check-agent", text: check.agent })]),
 							// Said only where some run on their own: when all run at once it says nothing.
 							...(check.parallel === true && mixed
 								? [el("span", { class: "assistant-check-parallel", text: t.checksParallel })]
@@ -586,18 +615,24 @@ export function checksCard(t: Strings, lang: string, options: ChecksOptions): HT
 		const summary = el("summary", {
 			children: [
 				el("span", {
-					text: options.steps
+					text: options.team
 						? format(
-								t.stepsSummary,
+								t.teamSummaryLine,
 								checks.length,
 								duration(Number.isFinite(started) ? ended - started : 0),
 							)
-						: format(
-								t.checksSummary,
-								checks.length,
-								found,
-								duration(Number.isFinite(started) ? ended - started : 0),
-							),
+						: options.steps
+							? format(
+									t.stepsSummary,
+									checks.length,
+									duration(Number.isFinite(started) ? ended - started : 0),
+								)
+							: format(
+									t.checksSummary,
+									checks.length,
+									found,
+									duration(Number.isFinite(started) ? ended - started : 0),
+								),
 				}),
 				...(failed > 0
 					? [
@@ -625,16 +660,21 @@ export function checksCard(t: Strings, lang: string, options: ChecksOptions): HT
 		el("span", { class: `assistant-checks-stage stage-${state}`, text: label });
 	const stages: HTMLElement[] = [];
 	if (options.rules) stages.push(stage(t.checksStageRules, "done"));
-	stages.push(
-		stage(
-			format(options.steps ? t.stepsStage : t.checksStageChecks, finished, checks.length),
-			allEnded ? "done" : "active",
-		),
-		stage(
-			options.steps ? t.stepsStageAnswer : t.checksStageSummary,
-			allEnded ? (options.done ? "done" : "active") : "waiting",
-		),
-	);
+	if (options.team) {
+		const running = checks.filter((check) => check.status === "running").length;
+		stages.push(stage(format(t.teamStage, finished, running), allEnded ? "done" : "active"));
+	} else {
+		stages.push(
+			stage(
+				format(options.steps ? t.stepsStage : t.checksStageChecks, finished, checks.length),
+				allEnded ? "done" : "active",
+			),
+			stage(
+				options.steps ? t.stepsStageAnswer : t.checksStageSummary,
+				allEnded ? (options.done ? "done" : "active") : "waiting",
+			),
+		);
+	}
 	const bar = el("div", {
 		class: "assistant-checks-bar",
 		attrs: {
@@ -654,7 +694,10 @@ export function checksCard(t: Strings, lang: string, options: ChecksOptions): HT
 			el("div", {
 				class: "assistant-checks-head",
 				children: [
-					el("span", { class: "assistant-plan-title", text: t.checksTitle }),
+					el("span", {
+						class: "assistant-plan-title",
+						text: options.team ? t.teamBoard : t.checksTitle,
+					}),
 					el("span", { class: "assistant-checks-stages", children: stages }),
 				],
 			}),
