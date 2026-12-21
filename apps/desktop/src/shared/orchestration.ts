@@ -7,6 +7,7 @@
  */
 import type { Finding } from "./findings.js";
 import { parseFinding } from "./findings.js";
+import type { Strings } from "./i18n.js";
 import type { Mode } from "./mode-config.js";
 import type { ProviderId } from "./providers.js";
 import { isProvider } from "./providers.js";
@@ -71,6 +72,7 @@ export function resolveBinding(
 export const RESULT_STATUSES = ["done", "needs_changes", "blocked"] as const;
 export type ResultStatus = (typeof RESULT_STATUSES)[number];
 
+/** A role as it works: the user's, with its model read. */
 export interface AgentRole {
 	readonly id: string;
 	readonly name: string;
@@ -80,67 +82,17 @@ export interface AgentRole {
 	readonly binding: ModelBinding;
 	/** Tried in order when its own service cannot be reached. */
 	readonly fallback: readonly ModelBinding[];
-	readonly builtin: boolean;
 }
 
 const RESULT_RULE =
 	"End your work by calling submit_result once: status done when your task is finished, needs_changes when the work you checked must be changed (list what in findings), blocked when you cannot go on without the user (say why in question). Put a short summary of what you did or found in summary: the next role reads only that and what you name in artifacts.";
 
-export const BUILTIN_ROLES: readonly AgentRole[] = [
-	{
-		id: "manager",
-		name: "Manager",
-		mode: "ask",
-		binding: { kind: "class", modelClass: "strong" },
-		fallback: [],
-		builtin: true,
-		instructions:
-			"You lead a team of AI agents inside Kalem. You plan the work, decide who does what, read only the summaries the others hand in, and sum the work up for the user at the end. You do not write the document or code yourself.",
-	},
-	{
-		id: "analyst",
-		name: "Analyst",
-		mode: "write",
-		binding: { kind: "class", modelClass: "strong" },
-		fallback: [],
-		builtin: true,
-		instructions:
-			"You are the team's analyst. You read the sources (the issue, the pages, the document) and write or fix the software analysis document by the user's template. When findings come back from a review, fix exactly those.",
-	},
-	{
-		id: "reviewer",
-		name: "Reviewer",
-		mode: "review",
-		binding: { kind: "class", modelClass: "fast" },
-		fallback: [],
-		builtin: true,
-		instructions:
-			"You are the team's reviewer. You check the analysis document for gaps, contradictions, untestable acceptance criteria and missing error cases. Report each problem as a finding; do not rewrite the document yourself. If it has no real problem, say so with status done.",
-	},
-	{
-		id: "developer",
-		name: "Developer",
-		mode: "code",
-		binding: { kind: "class", modelClass: "code" },
-		fallback: [],
-		builtin: true,
-		instructions:
-			"You are the team's developer. You implement what the analysis' acceptance criteria ask for in the user's code folder, proposing each change with propose_edit. When the tester sends findings back, fix exactly those.",
-	},
-	{
-		id: "tester",
-		name: "Tester",
-		mode: "review",
-		binding: { kind: "class", modelClass: "fast" },
-		fallback: [],
-		builtin: true,
-		instructions:
-			"You are the team's tester. You check the proposed changes against every acceptance criterion and the error cases, by reading the code and the changes; you do not run commands. Report each criterion that is not met as a finding with status needs_changes; with none, status done.",
-	},
-];
-
 export const roleInstructions = (role: AgentRole): string =>
 	`## Your role: ${role.name}\n${role.instructions}\n\n${RESULT_RULE}`;
+
+/** What the role that leads a task is told: it plans, routes and sums up, and does none of the work. */
+export const leadInstructions = (role: AgentRole): string =>
+	`## Your role: ${role.name}\n${role.instructions}\n\nYou lead the team for this task: you choose how it is done, decide where work goes when a role asks for changes, and sum the work up for the user. You do not do the work yourself.`;
 
 // --- Playbooks -----------------------------------------------------------------------
 
@@ -162,7 +114,7 @@ export interface Playbook {
 	readonly name: string;
 	readonly description: string;
 	readonly nodes: readonly FlowNode[];
-	/** What must hold for the work to be done, as the manager checks at the end. */
+	/** What must hold for the work to be done, as the lead checks at the end. */
 	readonly doneWhen: readonly string[];
 	readonly maxLoops: number;
 	/** The most tokens the whole task may use; 0 for no limit. */
@@ -170,113 +122,11 @@ export interface Playbook {
 	/** The user approves the plan before work starts. */
 	readonly approvePlan: boolean;
 	readonly strategy: Strategy;
-	readonly builtin: boolean;
+	/** The role that leads it, in place of the team's lead; none: the team's. */
+	readonly lead?: string;
 }
 
-export const BUILTIN_PLAYBOOKS: readonly Playbook[] = [
-	{
-		id: "analysis",
-		name: "Analysis team",
-		description: "Analyst writes, reviewer checks, analyst fixes until the review is clean.",
-		nodes: [
-			{ id: "write", role: "analyst", task: "Write the analysis the user asked for." },
-			{
-				id: "review",
-				role: "reviewer",
-				task: "Review the analysis the analyst wrote.",
-				onChanges: "write",
-			},
-		],
-		doneWhen: ["The review found no problem of medium or high severity."],
-		maxLoops: 2,
-		maxTokens: 0,
-		approvePlan: true,
-		strategy: "fixed",
-		builtin: true,
-	},
-	{
-		id: "analysis-to-code",
-		name: "Analysis to code",
-		description:
-			"Analysis and review, then the developer implements it and the tester checks it against the acceptance criteria.",
-		nodes: [
-			{ id: "write", role: "analyst", task: "Write the analysis the user asked for." },
-			{
-				id: "review",
-				role: "reviewer",
-				task: "Review the analysis the analyst wrote.",
-				onChanges: "write",
-			},
-			{
-				id: "develop",
-				role: "developer",
-				task: "Implement the analysis' acceptance criteria in the user's code folder.",
-			},
-			{
-				id: "test",
-				role: "tester",
-				task: "Check the developer's changes against every acceptance criterion.",
-				onChanges: "develop",
-			},
-		],
-		doneWhen: [
-			"The review found no problem of medium or high severity.",
-			"Every acceptance criterion is met by the proposed changes.",
-		],
-		maxLoops: 2,
-		maxTokens: 0,
-		approvePlan: true,
-		strategy: "fixed",
-		builtin: true,
-	},
-	{
-		id: "code",
-		name: "Code team",
-		description: "The developer implements what the user asks, the tester checks it.",
-		nodes: [
-			{ id: "develop", role: "developer", task: "Implement what the user asked for." },
-			{
-				id: "test",
-				role: "tester",
-				task: "Check the developer's changes against what the user asked for.",
-				onChanges: "develop",
-			},
-		],
-		doneWhen: ["Everything the user asked for is met by the proposed changes."],
-		maxLoops: 2,
-		maxTokens: 0,
-		approvePlan: true,
-		strategy: "fixed",
-		builtin: true,
-	},
-	{
-		id: "review-board",
-		name: "Review board",
-		description: "A reviewer and a tester look at the document side by side; the manager sums up.",
-		nodes: [
-			{
-				id: "review",
-				role: "reviewer",
-				task: "Review the document for analysis problems.",
-				after: [],
-			},
-			{
-				id: "testability",
-				role: "tester",
-				task: "Check that every requirement in the document can be tested, and list the test cases it needs.",
-				after: [],
-			},
-		],
-		doneWhen: ["Both reviews are in."],
-		maxLoops: 0,
-		maxTokens: 0,
-		approvePlan: false,
-		strategy: "fixed",
-		builtin: true,
-	},
-];
-
-/** The choice in the mode picker that runs a playbook; `team:auto` lets the manager pick one. */
+/** The choice in the mode picker that runs a playbook; `team:auto` lets the lead pick one. */
 export const TEAM_PREFIX = "team:";
 export const AUTO_TEAM = "auto";
 
@@ -287,48 +137,39 @@ export const teamOf = (choice: string): string => choice.slice(TEAM_PREFIX.lengt
 
 // --- Settings ------------------------------------------------------------------------
 
-/** What the user changed of a role: its model, and of their own roles everything. */
+/** A role as the settings keep it: all of it the user's, its model as a binding. */
 export interface StoredRole {
 	readonly id: string;
-	readonly name?: string;
-	readonly instructions?: string;
-	readonly mode?: Mode;
-	readonly binding?: string;
+	readonly name: string;
+	readonly instructions: string;
+	readonly mode: Mode;
+	readonly binding: string;
 	readonly fallback?: readonly string[];
-	readonly enabled?: boolean;
 }
 
-export interface StoredPlaybook {
-	readonly id: string;
-	readonly name?: string;
-	readonly description?: string;
-	readonly nodes?: readonly FlowNode[];
-	readonly doneWhen?: readonly string[];
-	readonly maxLoops?: number;
-	readonly maxTokens?: number;
-	readonly approvePlan?: boolean;
-	readonly strategy?: Strategy;
-	readonly enabled?: boolean;
-}
-
+/**
+ * The teams as the user made them. Roles and playbooks left out are the
+ * sample team, until the user changes something: then the lists are theirs.
+ */
 export interface OrchestrationSettings {
 	readonly classes: ClassMap;
-	readonly roles: readonly StoredRole[];
-	readonly playbooks: readonly StoredPlaybook[];
+	readonly roles?: readonly StoredRole[];
+	readonly playbooks?: readonly Playbook[];
+	/** The role that leads a task when its playbook names none; none: no role leads. */
+	readonly lead?: string | null;
 }
 
-export const DEFAULT_ORCHESTRATION: OrchestrationSettings = {
-	classes: {},
-	roles: [],
-	playbooks: [],
-};
+export const DEFAULT_ORCHESTRATION: OrchestrationSettings = { classes: {} };
 
-const MODES_FOR_ROLES: readonly Mode[] = ["ask", "write", "review", "prompt", "code", "app"];
+export const MODES_FOR_ROLES: readonly Mode[] = ["ask", "write", "review", "prompt", "code", "app"];
 
 const text = (value: unknown, max: number): string =>
 	typeof value === "string" ? value.trim().slice(0, max) : "";
 
 const ID = /^[a-z0-9][a-z0-9-]{0,59}$/;
+
+export const isTeamId = (value: unknown): value is string =>
+	typeof value === "string" && ID.test(value);
 
 const record = (value: unknown): Record<string, unknown> =>
 	typeof value === "object" && value !== null && !Array.isArray(value)
@@ -340,8 +181,8 @@ const count = (value: unknown, min: number, max: number): number | undefined =>
 		? Math.max(min, Math.min(max, Math.round(value)))
 		: undefined;
 
-function parseNodes(raw: unknown): FlowNode[] | undefined {
-	if (!Array.isArray(raw)) return undefined;
+function parseNodes(raw: unknown): FlowNode[] {
+	if (!Array.isArray(raw)) return [];
 	const nodes: FlowNode[] = [];
 	const seen = new Set<string>();
 	for (const item of raw.slice(0, 20)) {
@@ -366,6 +207,63 @@ function parseNodes(raw: unknown): FlowNode[] | undefined {
 	return nodes;
 }
 
+function parseRole(raw: unknown): StoredRole | null {
+	const role = record(raw);
+	const id = text(role.id, 60);
+	const name = text(role.name, 80);
+	if (!ID.test(id) || name === "") return null;
+	const fallback = Array.isArray(role.fallback)
+		? role.fallback
+				.map(parseBinding)
+				.filter((binding) => binding.kind !== "inherit")
+				.map(formatBinding)
+				.slice(0, 3)
+		: [];
+	return {
+		id,
+		name,
+		instructions: text(role.instructions, 8000),
+		mode: MODES_FOR_ROLES.find((each) => each === role.mode) ?? "ask",
+		binding: formatBinding(parseBinding(role.binding)),
+		...(fallback.length === 0 ? {} : { fallback }),
+	};
+}
+
+function parsePlaybook(raw: unknown): Playbook | null {
+	const playbook = record(raw);
+	const id = text(playbook.id, 60);
+	const name = text(playbook.name, 80);
+	const nodes = parseNodes(playbook.nodes);
+	if (!ID.test(id) || id === AUTO_TEAM || name === "") return null;
+	const lead = text(playbook.lead, 60);
+	return {
+		id,
+		name,
+		description: text(playbook.description, 400),
+		nodes,
+		doneWhen: Array.isArray(playbook.doneWhen)
+			? playbook.doneWhen
+					.map((each) => text(each, 400))
+					.filter((each) => each !== "")
+					.slice(0, 20)
+			: [],
+		maxLoops: count(playbook.maxLoops, 0, 5) ?? 2,
+		maxTokens: count(playbook.maxTokens, 0, 10_000_000) ?? 0,
+		approvePlan: playbook.approvePlan !== false,
+		strategy: STRATEGIES.find((each) => each === playbook.strategy) ?? "fixed",
+		...(ID.test(lead) ? { lead } : {}),
+	};
+}
+
+function unique<T extends { readonly id: string }>(items: readonly (T | null)[]): T[] {
+	const seen = new Set<string>();
+	return items.filter((item): item is T => {
+		if (item === null || seen.has(item.id)) return false;
+		seen.add(item.id);
+		return true;
+	});
+}
+
 /** The orchestration settings as the file holds them, validated. */
 export function parseOrchestration(raw: unknown): OrchestrationSettings {
 	const given = record(raw);
@@ -375,166 +273,286 @@ export function parseOrchestration(raw: unknown): OrchestrationSettings {
 		const binding = parseBinding(value);
 		if (binding.kind === "provider") classes[name] = formatBinding(binding);
 	}
-	const roleIds = new Set<string>();
-	const roles = (Array.isArray(given.roles) ? given.roles : [])
-		.slice(0, 40)
-		.flatMap((item): StoredRole[] => {
-			const role = record(item);
-			const id = text(role.id, 60);
-			if (!ID.test(id) || roleIds.has(id)) return [];
-			roleIds.add(id);
-			const name = text(role.name, 80);
-			const instructions = text(role.instructions, 8000);
-			const mode = MODES_FOR_ROLES.find((each) => each === role.mode);
-			const fallback = Array.isArray(role.fallback)
-				? role.fallback
-						.map(parseBinding)
-						.filter((binding) => binding.kind !== "inherit")
-						.map(formatBinding)
-						.slice(0, 3)
-				: undefined;
-			return [
-				{
-					id,
-					...(name === "" ? {} : { name }),
-					...(instructions === "" ? {} : { instructions }),
-					...(mode === undefined ? {} : { mode }),
-					...(typeof role.binding === "string"
-						? { binding: formatBinding(parseBinding(role.binding)) }
-						: {}),
-					...(fallback === undefined ? {} : { fallback }),
-					...(typeof role.enabled === "boolean" ? { enabled: role.enabled } : {}),
-				},
-			];
-		});
-	const playbookIds = new Set<string>();
-	const playbooks = (Array.isArray(given.playbooks) ? given.playbooks : [])
-		.slice(0, 40)
-		.flatMap((item): StoredPlaybook[] => {
-			const playbook = record(item);
-			const id = text(playbook.id, 60);
-			if (!ID.test(id) || id === AUTO_TEAM || playbookIds.has(id)) return [];
-			playbookIds.add(id);
-			const name = text(playbook.name, 80);
-			const description = text(playbook.description, 400);
-			const nodes = parseNodes(playbook.nodes);
-			const doneWhen = Array.isArray(playbook.doneWhen)
-				? playbook.doneWhen.map((each) => text(each, 400)).filter((each) => each !== "")
-				: undefined;
-			const maxLoops = count(playbook.maxLoops, 0, 5);
-			const maxTokens = count(playbook.maxTokens, 0, 10_000_000);
-			const strategy = STRATEGIES.find((each) => each === playbook.strategy);
-			return [
-				{
-					id,
-					...(name === "" ? {} : { name }),
-					...(description === "" ? {} : { description }),
-					...(nodes === undefined || nodes.length === 0 ? {} : { nodes }),
-					...(doneWhen === undefined ? {} : { doneWhen }),
-					...(maxLoops === undefined ? {} : { maxLoops }),
-					...(maxTokens === undefined ? {} : { maxTokens }),
-					...(typeof playbook.approvePlan === "boolean"
-						? { approvePlan: playbook.approvePlan }
-						: {}),
-					...(strategy === undefined ? {} : { strategy }),
-					...(typeof playbook.enabled === "boolean" ? { enabled: playbook.enabled } : {}),
-				},
-			];
-		});
-	return { classes, roles, playbooks };
-}
-
-/** Kalem's roles with the user's changes, then the user's own; those turned off are left out. */
-export function resolveRoles(settings: OrchestrationSettings): AgentRole[] {
-	const stored = new Map(settings.roles.map((role) => [role.id, role]));
-	const apply = (base: AgentRole, change: StoredRole | undefined): AgentRole | null => {
-		if (change?.enabled === false) return null;
-		if (change === undefined) return base;
-		return {
-			...base,
-			...(change.name === undefined ? {} : { name: change.name }),
-			...(change.instructions === undefined ? {} : { instructions: change.instructions }),
-			...(change.mode === undefined ? {} : { mode: change.mode }),
-			...(change.binding === undefined ? {} : { binding: parseBinding(change.binding) }),
-			...(change.fallback === undefined ? {} : { fallback: change.fallback.map(parseBinding) }),
-		};
+	const lead = given.lead === null ? null : text(given.lead, 60);
+	return {
+		classes,
+		...(Array.isArray(given.roles)
+			? { roles: unique(given.roles.slice(0, 40).map(parseRole)) }
+			: {}),
+		...(Array.isArray(given.playbooks)
+			? { playbooks: unique(given.playbooks.slice(0, 40).map(parsePlaybook)) }
+			: {}),
+		...(lead === null ? { lead: null } : ID.test(lead) ? { lead } : {}),
 	};
-	const builtin = BUILTIN_ROLES.map((role) => apply(role, stored.get(role.id)));
-	const own = settings.roles
-		.filter((role) => !BUILTIN_ROLES.some((each) => each.id === role.id))
-		.filter((role) => role.name !== undefined && role.instructions !== undefined)
-		.map((role) =>
-			apply(
-				{
-					id: role.id,
-					name: role.name ?? role.id,
-					instructions: role.instructions ?? "",
-					mode: role.mode ?? "ask",
-					binding: { kind: "inherit" },
-					fallback: [],
-					builtin: false,
-				},
-				role,
-			),
-		);
-	return [...builtin, ...own].filter((role): role is AgentRole => role !== null);
 }
 
-/** Kalem's playbooks with the user's changes, then the user's own; only those whose roles all exist. */
+/** A sample team to start from, in the interface's language: the user's to change or delete. */
+export interface SampleTeam {
+	readonly roles: readonly StoredRole[];
+	readonly playbooks: readonly Playbook[];
+	readonly lead: string;
+}
+
+/** The names the sample team is shown with; what the models are told stays in English. */
+export interface SampleNames {
+	readonly lead: string;
+	readonly analyst: string;
+	readonly reviewer: string;
+	readonly developer: string;
+	readonly tester: string;
+	readonly analysis: readonly [name: string, description: string];
+	readonly analysisToCode: readonly [name: string, description: string];
+	readonly code: readonly [name: string, description: string];
+	readonly reviewBoard: readonly [name: string, description: string];
+}
+
+export const ENGLISH_SAMPLE_NAMES: SampleNames = {
+	lead: "Manager",
+	analyst: "Analyst",
+	reviewer: "Reviewer",
+	developer: "Developer",
+	tester: "Tester",
+	analysis: [
+		"Analysis team",
+		"The analyst writes, the reviewer checks, until the review is clean.",
+	],
+	analysisToCode: [
+		"Analysis to code",
+		"Analysis and review, then the developer implements it and the tester checks it.",
+	],
+	code: ["Code team", "The developer implements what you ask, the tester checks it."],
+	reviewBoard: ["Review board", "A reviewer and a tester look at the document side by side."],
+};
+
+/** The sample team's names in the interface's language. */
+export function sampleNamesOf(t: Strings): SampleNames {
+	return {
+		lead: t.teamSampleLead,
+		analyst: t.teamSampleAnalyst,
+		reviewer: t.teamSampleReviewer,
+		developer: t.teamSampleDeveloper,
+		tester: t.teamSampleTester,
+		analysis: [t.teamSampleAnalysis, t.teamSampleAnalysisHint],
+		analysisToCode: [t.teamSampleAnalysisToCode, t.teamSampleAnalysisToCodeHint],
+		code: [t.teamSampleCode, t.teamSampleCodeHint],
+		reviewBoard: [t.teamSampleReviewBoard, t.teamSampleReviewBoardHint],
+	};
+}
+
+export function sampleTeam(names: SampleNames = ENGLISH_SAMPLE_NAMES): SampleTeam {
+	const playbook = (
+		id: string,
+		[name, description]: readonly [string, string],
+		nodes: readonly FlowNode[],
+		doneWhen: readonly string[],
+		maxLoops = 2,
+		approvePlan = true,
+	): Playbook => ({
+		id,
+		name,
+		description,
+		nodes,
+		doneWhen,
+		maxLoops,
+		maxTokens: 0,
+		approvePlan,
+		strategy: "fixed",
+	});
+	const write = { id: "write", role: "analyst", task: "Write the analysis the user asked for." };
+	const review = {
+		id: "review",
+		role: "reviewer",
+		task: "Review the analysis that was written.",
+		onChanges: "write",
+	};
+	return {
+		lead: "lead",
+		roles: [
+			{
+				id: "lead",
+				name: names.lead,
+				mode: "ask",
+				binding: "class:strong",
+				instructions:
+					"You lead a team of AI agents inside Kalem. You read only the summaries the others hand in.",
+			},
+			{
+				id: "analyst",
+				name: names.analyst,
+				mode: "write",
+				binding: "class:strong",
+				instructions:
+					"You read the sources (the issue, the pages, the document) and write or fix the software analysis document by the user's template. When findings come back from a review, fix exactly those.",
+			},
+			{
+				id: "reviewer",
+				name: names.reviewer,
+				mode: "review",
+				binding: "class:fast",
+				instructions:
+					"You check the analysis document for gaps, contradictions, untestable acceptance criteria and missing error cases. Report each problem as a finding; do not rewrite the document yourself. If it has no real problem, say so with status done.",
+			},
+			{
+				id: "developer",
+				name: names.developer,
+				mode: "code",
+				binding: "class:code",
+				instructions:
+					"You implement what the analysis' acceptance criteria ask for in the user's code folder, proposing each change with propose_edit. When findings come back, fix exactly those.",
+			},
+			{
+				id: "tester",
+				name: names.tester,
+				mode: "review",
+				binding: "class:fast",
+				instructions:
+					"You check the proposed changes against every acceptance criterion and the error cases, by reading the code and the changes; you do not run commands. Report each criterion that is not met as a finding with status needs_changes; with none, status done.",
+			},
+		],
+		playbooks: [
+			playbook(
+				"analysis",
+				names.analysis,
+				[write, review],
+				["The review found no problem of medium or high severity."],
+			),
+			playbook(
+				"analysis-to-code",
+				names.analysisToCode,
+				[
+					write,
+					review,
+					{
+						id: "develop",
+						role: "developer",
+						task: "Implement the analysis' acceptance criteria in the user's code folder.",
+					},
+					{
+						id: "test",
+						role: "tester",
+						task: "Check the changes against every acceptance criterion.",
+						onChanges: "develop",
+					},
+				],
+				[
+					"The review found no problem of medium or high severity.",
+					"Every acceptance criterion is met by the proposed changes.",
+				],
+			),
+			playbook(
+				"code",
+				names.code,
+				[
+					{ id: "develop", role: "developer", task: "Implement what the user asked for." },
+					{
+						id: "test",
+						role: "tester",
+						task: "Check the changes against what the user asked for.",
+						onChanges: "develop",
+					},
+				],
+				["Everything the user asked for is met by the proposed changes."],
+			),
+			playbook(
+				"review-board",
+				names.reviewBoard,
+				[
+					{
+						id: "review",
+						role: "reviewer",
+						task: "Review the document for analysis problems.",
+						after: [],
+					},
+					{
+						id: "testability",
+						role: "tester",
+						task: "Check that every requirement in the document can be tested, and list the test cases it needs.",
+						after: [],
+					},
+				],
+				["Both reviews are in."],
+				0,
+				false,
+			),
+		],
+	};
+}
+
+/** The team in force: the user's lists, or the sample team where they have none yet. */
+export function teamOfSettings(
+	settings: OrchestrationSettings,
+	names: SampleNames = ENGLISH_SAMPLE_NAMES,
+): { roles: readonly StoredRole[]; playbooks: readonly Playbook[]; lead: string | null } {
+	const sample = sampleTeam(names);
+	const roles = settings.roles ?? sample.roles;
+	const playbooks = settings.playbooks ?? sample.playbooks;
+	const lead =
+		settings.lead === null
+			? null
+			: (settings.lead ?? (settings.roles === undefined ? sample.lead : null));
+	return {
+		roles,
+		playbooks,
+		lead: lead !== null && roles.some((role) => role.id === lead) ? lead : null,
+	};
+}
+
+export function toAgentRole(role: StoredRole): AgentRole {
+	return {
+		id: role.id,
+		name: role.name,
+		instructions: role.instructions,
+		mode: role.mode,
+		binding: parseBinding(role.binding),
+		fallback: (role.fallback ?? []).map(parseBinding),
+	};
+}
+
+export function resolveRoles(
+	settings: OrchestrationSettings,
+	names: SampleNames = ENGLISH_SAMPLE_NAMES,
+): AgentRole[] {
+	return teamOfSettings(settings, names).roles.map(toAgentRole);
+}
+
+/** The playbooks that can run: with a node at least, and every role they name. */
 export function resolvePlaybooks(
 	settings: OrchestrationSettings,
-	roles: readonly AgentRole[] = resolveRoles(settings),
+	names: SampleNames = ENGLISH_SAMPLE_NAMES,
 ): Playbook[] {
-	const stored = new Map(settings.playbooks.map((playbook) => [playbook.id, playbook]));
-	const apply = (base: Playbook, change: StoredPlaybook | undefined): Playbook | null => {
-		if (change?.enabled === false) return null;
-		if (change === undefined) return base;
-		const { enabled: _enabled, ...rest } = change;
-		return { ...base, ...rest };
-	};
-	const own = settings.playbooks
-		.filter((playbook) => !BUILTIN_PLAYBOOKS.some((each) => each.id === playbook.id))
-		.filter((playbook) => playbook.nodes !== undefined)
-		.map((playbook) =>
-			apply(
-				{
-					id: playbook.id,
-					name: playbook.name ?? playbook.id,
-					description: playbook.description ?? "",
-					nodes: playbook.nodes ?? [],
-					doneWhen: [],
-					maxLoops: 2,
-					maxTokens: 0,
-					approvePlan: true,
-					strategy: "fixed",
-					builtin: false,
-				},
-				playbook,
-			),
-		);
-	const known = new Set(roles.map((role) => role.id));
-	return [...BUILTIN_PLAYBOOKS.map((playbook) => apply(playbook, stored.get(playbook.id))), ...own]
-		.filter((playbook): playbook is Playbook => playbook !== null)
-		.filter((playbook) => playbook.nodes.every((node) => known.has(node.role)));
+	const team = teamOfSettings(settings, names);
+	const known = new Set(team.roles.map((role) => role.id));
+	return team.playbooks.filter(
+		(playbook) => playbook.nodes.length > 0 && playbook.nodes.every((node) => known.has(node.role)),
+	);
 }
 
-/** Settings with one role's change in place of the one kept; a change equal to nothing is dropped. */
-export function withRole(
+/** The role that leads a playbook: its own, else the team's; `null` when none does. */
+export function leadOf(
 	settings: OrchestrationSettings,
-	change: StoredRole,
-): OrchestrationSettings {
-	const others = settings.roles.filter((role) => role.id !== change.id);
-	const kept = Object.keys(change).length > 1;
-	return { ...settings, roles: kept ? [...others, change] : others };
+	playbook: Playbook | null,
+	names: SampleNames = ENGLISH_SAMPLE_NAMES,
+): string | null {
+	const team = teamOfSettings(settings, names);
+	const own = playbook?.lead;
+	if (own !== undefined && team.roles.some((role) => role.id === own)) return own;
+	return team.lead;
 }
 
-export function withPlaybook(
-	settings: OrchestrationSettings,
-	change: StoredPlaybook,
-): OrchestrationSettings {
-	const others = settings.playbooks.filter((playbook) => playbook.id !== change.id);
-	const kept = Object.keys(change).length > 1;
-	return { ...settings, playbooks: kept ? [...others, change] : others };
+/** An id not taken yet, made from a name. */
+export function newTeamId(name: string, taken: readonly string[]): string {
+	const base =
+		name
+			.normalize("NFKD")
+			.replace(/[\u0300-\u036f]/g, "")
+			.replace(/ı/g, "i")
+			.replace(/[^A-Za-z0-9]+/g, "-")
+			.replace(/^-+|-+$/g, "")
+			.slice(0, 40)
+			.toLowerCase() || "item"; // kalem-locale-ok: ASCII only by now
+	let id = /^[a-z0-9]/.test(base) ? base : `x-${base}`;
+	for (let n = 2; taken.includes(id); n++) id = `${base}-${n}`;
+	return id;
 }
 
 // --- Results -------------------------------------------------------------------------

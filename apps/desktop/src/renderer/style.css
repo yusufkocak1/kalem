@@ -15554,3 +15554,55 @@ dialog {
 	font-family: ui-monospace, "Cascadia Mono", Consolas, monospace;
 	font-size: 12px;
 }
+
+.team-row-head {
+	display: flex;
+	align-items: center;
+	gap: 8px;
+}
+
+.team-row-head .team-remove {
+	margin-inline-start: auto;
+}
+
+.team-row > summary {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: baseline;
+	gap: 4px 10px;
+	cursor: pointer;
+}
+
+.team-row[open] > summary {
+	margin-bottom: 6px;
+}
+
+.team-wide {
+	grid-column: 1 / -1;
+}
+
+.team-node {
+	display: grid;
+	grid-template-columns: auto minmax(0, 1fr) auto;
+	align-items: start;
+	gap: 8px;
+	padding: 8px 0;
+	border-top: 1px solid var(--app-border);
+}
+
+.team-node:first-child {
+	border-top: 0;
+}
+
+.team-subtitle {
+	margin: 4px 0 0;
+	color: var(--app-muted);
+	font-size: 11px;
+	font-weight: 700;
+	letter-spacing: 0.04em;
+	text-transform: uppercase;
+}
+
+.team-sample-note {
+	margin: 0;
+}

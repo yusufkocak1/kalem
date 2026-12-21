@@ -1,6 +1,6 @@
 /**
  * A task run by a team: a playbook's nodes, each by its role's model,
- * along the flow (`shared/orchestration.ts`). The manager picks the
+ * along the flow (`shared/orchestration.ts`). The lead role picks the
  * playbook when the user lets it, decides where changes go in a managed
  * playbook, and sums the work up at the end; the user approves the plan
  * and decides when a node is blocked, the loops run out or the budget is
@@ -24,6 +24,7 @@ import {
 	budgetTokens,
 	decisionIn,
 	Flow,
+	leadInstructions,
 	nodeQuestion,
 	pickPlaybookQuestion,
 	resolveBinding,
@@ -45,6 +46,8 @@ export interface TaskRunOptions {
 	readonly playbooks: readonly Playbook[];
 	readonly roles: readonly AgentRole[];
 	readonly classes: ClassMap;
+	/** The role that leads when the playbook names none; `null` when no role leads. */
+	readonly lead: string | null;
 	/** The conversation's own model: what a role bound to nothing uses, and the last fallback. */
 	readonly conversation: AgentModel;
 	connect(provider: ProviderId, model: string): Promise<AgentModel>;
@@ -135,16 +138,23 @@ export class TaskRun {
 		return total;
 	}
 
-	/** Asks the manager something that needs no tools; its reply, or `null` when it failed. */
+	/** The role leading now: the playbook's own, else the team's. */
+	#lead: string | null = null;
+
+	#leadRole(): AgentRole | null {
+		return this.#options.roles.find((role) => role.id === this.#lead) ?? null;
+	}
+
+	/** Asks the lead something that needs no tools; its reply, or `null` when it failed or none leads. */
 	async #askManager(question: string, stream: boolean): Promise<string | null> {
-		const manager = this.#options.roles.find((role) => role.id === "manager");
-		if (manager === undefined) return null;
+		const manager = this.#leadRole();
+		if (manager === null) return null;
 		const [model] = await this.#models(manager);
 		if (model === undefined) return null;
 		const outcome = await runAgent(
 			{
 				model,
-				system: roleInstructions(manager).split("\n\nEnd your work")[0] ?? "",
+				system: leadInstructions(manager),
 				question,
 				tools: [],
 				run: () => Promise.resolve({ text: "", isError: true }),
@@ -156,7 +166,7 @@ export class TaskRun {
 			},
 			this.#options.deps,
 		);
-		this.#count("manager", outcome.usage);
+		this.#count(manager.id, outcome.usage);
 		return outcome.error === null ? outcome.text : null;
 	}
 
@@ -187,7 +197,11 @@ export class TaskRun {
 		for (const [index, node] of playbook.nodes.entries()) {
 			const role = this.#role(node.role);
 			const [model] = await this.#models(role);
-			const back = node.onChanges === undefined ? "" : ` ↺ ${node.onChanges}`;
+			const target = playbook.nodes.find((each) => each.id === node.onChanges);
+			const back =
+				target === undefined
+					? ""
+					: ` ↺ ${this.#options.roles.find((each) => each.id === target.role)?.name ?? target.role}`;
 			lines.push(
 				`${index + 1}. ${role.name} (${model === undefined ? "?" : this.#options.label(model)}): ${node.task}${back}`,
 			);
@@ -226,12 +240,18 @@ export class TaskRun {
 	/** Runs the task; resolves once it is done, stopped or given up. */
 	async run(): Promise<void> {
 		const { t, stopped } = this.#options;
+		this.#lead = this.#options.lead;
 		const playbook = await this.#pick();
 		if (playbook === null) {
 			this.#say(t.teamNoPlaybook);
 			return;
 		}
 		if (stopped()) return;
+		if (
+			playbook.lead !== undefined &&
+			this.#options.roles.some((role) => role.id === playbook.lead)
+		)
+			this.#lead = playbook.lead;
 		if (playbook.approvePlan && !(await this.#approvePlan(playbook))) {
 			this.#say(t.teamPlanDenied);
 			return;
@@ -358,9 +378,10 @@ export class TaskRun {
 			return undefined;
 		const to =
 			decision.sendBack === null
-				? this.#options.t.teamManagerAccepts
+				? format(this.#options.t.teamManagerAccepts, this.#leadRole()?.name ?? "")
 				: format(
 						this.#options.t.teamManagerSendsBack,
+						this.#leadRole()?.name ?? "",
 						targets.find((target) => target.id === decision.sendBack)?.role ?? "",
 					);
 		this.#say(`${to}${decision.note ? ` ${decision.note}` : ""}\n\n`);

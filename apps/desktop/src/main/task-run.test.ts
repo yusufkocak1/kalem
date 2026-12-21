@@ -2,8 +2,14 @@ import type { WebContents } from "electron";
 import { describe, expect, it, vi } from "vitest";
 import type { ClaudeEvent } from "../shared/claude.js";
 import { stringsFor } from "../shared/i18n.js";
-import type { AgentResult } from "../shared/orchestration.js";
-import { parseOrchestration, resolvePlaybooks, resolveRoles } from "../shared/orchestration.js";
+import type { AgentResult, Playbook } from "../shared/orchestration.js";
+import {
+	leadOf,
+	parseOrchestration,
+	resolvePlaybooks,
+	resolveRoles,
+	sampleTeam,
+} from "../shared/orchestration.js";
 import type { ApprovalAnswer } from "../shared/tool-protocol.js";
 import type { AgentJob, AgentModel, AgentOutcome } from "./agent-runner.js";
 
@@ -72,6 +78,11 @@ function changes(summary: string): AgentResult {
 	};
 }
 
+const codeTeam = (change: Partial<Playbook>): Playbook => ({
+	...(sampleTeam().playbooks.find((each) => each.id === "code") as Playbook),
+	...change,
+});
+
 const model = (provider: AgentModel["provider"], name: string): AgentModel => ({
 	provider,
 	connection: { baseUrl: "", model: name },
@@ -93,8 +104,9 @@ function setup(options: { settings?: unknown; playbook: string; answers?: Approv
 		goal: "Add a login page",
 		context: "",
 		playbookId: options.playbook,
-		playbooks: resolvePlaybooks(orchestration, roles),
+		playbooks: resolvePlaybooks(orchestration),
 		roles,
+		lead: leadOf(orchestration, null),
 		classes: orchestration.classes,
 		conversation: model("anthropic", "conversation-model"),
 		connect: async (provider, name) => model(provider, name),
@@ -146,7 +158,7 @@ describe("TaskRun", () => {
 		replies.set("Tester", [changes("KK-3 fails"), changes("still fails")]);
 		const { run, events, asked } = setup({
 			playbook: "code",
-			settings: { playbooks: [{ id: "code", maxLoops: 1, approvePlan: false }] },
+			settings: { playbooks: [codeTeam({ maxLoops: 1, approvePlan: false })] },
 			answers: [{ approved: true, scope: "once", choice: 1 }],
 		});
 		await run.run();
@@ -175,7 +187,7 @@ describe("TaskRun", () => {
 		replies.set("Tester", [changes("cosmetic")]);
 		const { run, events } = setup({
 			playbook: "auto",
-			settings: { playbooks: [{ id: "code", strategy: "managed", approvePlan: false }] },
+			settings: { playbooks: [codeTeam({ strategy: "managed", approvePlan: false })] },
 		});
 		await run.run();
 		expect(script.map(({ role }) => role)).toEqual(["Developer", "Tester"]);
@@ -190,7 +202,7 @@ describe("TaskRun", () => {
 			playbook: "code",
 			settings: {
 				classes: { code: "copilot/gpt-5" },
-				playbooks: [{ id: "code", approvePlan: false }],
+				playbooks: [codeTeam({ approvePlan: false })],
 			},
 			answers: [{ approved: true, scope: "once", choice: 1 }],
 		});

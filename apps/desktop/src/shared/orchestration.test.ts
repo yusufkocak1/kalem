@@ -1,9 +1,10 @@
 import { describe, expect, it } from "vitest";
 import {
-	BUILTIN_PLAYBOOKS,
 	decisionIn,
 	Flow,
 	formatBinding,
+	leadOf,
+	newTeamId,
 	nodeQuestion,
 	type Playbook,
 	parseBinding,
@@ -13,11 +14,11 @@ import {
 	resolvePlaybooks,
 	resolveRoles,
 	resultOf,
-	withRole,
+	sampleTeam,
 } from "./orchestration.js";
 
-const playbook = (id: string): Playbook => {
-	const found = BUILTIN_PLAYBOOKS.find((each) => each.id === id);
+const playbookOf = (id: string): Playbook => {
+	const found = sampleTeam().playbooks.find((each) => each.id === id);
 	if (found === undefined) throw new Error(id);
 	return found;
 };
@@ -58,45 +59,74 @@ describe("settings", () => {
 	it("drops what is not valid", () => {
 		const parsed = parseOrchestration({
 			classes: { strong: "anthropic/claude-opus-5-5", weird: "x/y", fast: "class:strong" },
-			roles: [{ id: "tester", binding: "class:local" }, { id: "Bad Id" }, { id: "tester" }],
+			roles: [
+				{ id: "qa", name: "QA", mode: "review", binding: "class:local" },
+				{ id: "Bad Id", name: "x" },
+				{ id: "qa", name: "Again" },
+				{ id: "nameless" },
+			],
 			playbooks: [
-				{ id: "auto" },
+				{ id: "auto", name: "Auto" },
 				{
 					id: "mine",
 					name: "Mine",
 					nodes: [
-						{ id: "a", role: "analyst", task: "Write" },
-						{ id: "b", role: "tester", task: "Check", onChanges: "a" },
-						{ id: "c", role: "tester", task: "Check", onChanges: "z" },
+						{ id: "a", role: "qa", task: "Write" },
+						{ id: "b", role: "qa", task: "Check", onChanges: "a" },
+						{ id: "c", role: "qa", task: "Check", onChanges: "z" },
 					],
 				},
 			],
+			lead: "qa",
 		});
 		expect(parsed.classes).toEqual({ strong: "anthropic/claude-opus-5-5" });
-		expect(parsed.roles).toEqual([{ id: "tester", binding: "class:local" }]);
-		expect(parsed.playbooks).toHaveLength(1);
-		expect(parsed.playbooks[0]?.nodes?.[2]).toEqual({ id: "c", role: "tester", task: "Check" });
+		expect(parsed.roles).toEqual([
+			{ id: "qa", name: "QA", instructions: "", mode: "review", binding: "class:local" },
+		]);
+		expect(parsed.playbooks?.map((each) => each.id)).toEqual(["mine"]);
+		expect(parsed.playbooks?.[0]?.nodes[2]).toEqual({ id: "c", role: "qa", task: "Check" });
+		expect(parsed.lead).toBe("qa");
 	});
 
-	it("applies the user's changes to Kalem's roles and keeps playbooks whose roles exist", () => {
-		const settings = withRole(parseOrchestration({}), { id: "reviewer", enabled: false });
-		const roles = resolveRoles(settings);
-		expect(roles.some((role) => role.id === "reviewer")).toBe(false);
-		const playbooks = resolvePlaybooks(settings, roles).map((each) => each.id);
-		expect(playbooks).toEqual(["code"]);
-		const changed = resolveRoles(withRole(settings, { id: "tester", binding: "ollama/qwen" }));
-		expect(changed.find((role) => role.id === "tester")?.binding).toEqual({
+	it("is the sample team until the user has lists of their own", () => {
+		const sample = parseOrchestration({});
+		expect(resolveRoles(sample).map((role) => role.id)).toContain("developer");
+		expect(leadOf(sample, null)).toBe("lead");
+		const own = parseOrchestration({
+			roles: [{ id: "writer", name: "Yazar", mode: "write", binding: "ollama/qwen" }],
+			playbooks: [
+				{ id: "solo", name: "Solo", nodes: [{ id: "w", role: "writer", task: "Write" }] },
+				{ id: "broken", name: "Broken", nodes: [{ id: "x", role: "developer", task: "Code" }] },
+			],
+		});
+		expect(resolveRoles(own).map((role) => role.name)).toEqual(["Yazar"]);
+		expect(resolveRoles(own)[0]?.binding).toEqual({
 			kind: "provider",
 			provider: "ollama",
 			model: "qwen",
 		});
+		expect(resolvePlaybooks(own).map((each) => each.id)).toEqual(["solo"]);
+		expect(leadOf(own, null)).toBeNull();
 	});
 
-	it("drops a change that changes nothing", () => {
-		const settings = withRole(parseOrchestration({ roles: [{ id: "tester", binding: "" }] }), {
-			id: "tester",
+	it("lets a playbook name its own lead", () => {
+		const settings = parseOrchestration({
+			roles: [
+				{ id: "boss", name: "Boss" },
+				{ id: "chief", name: "Chief" },
+			],
+			lead: "boss",
 		});
-		expect(settings.roles).toEqual([]);
+		const playbook = { ...playbookOf("code"), lead: "chief" };
+		expect(leadOf(settings, playbook)).toBe("chief");
+		expect(leadOf(settings, { ...playbook, lead: "gone" })).toBe("boss");
+		expect(leadOf(parseOrchestration({ lead: null }), null)).toBeNull();
+	});
+
+	it("makes ids from names", () => {
+		expect(newTeamId("Güvenlik Testçisi", [])).toBe("guvenlik-testcisi");
+		expect(newTeamId("QA", ["qa"])).toBe("qa-2");
+		expect(newTeamId("!!!", [])).toBe("item");
 	});
 });
 
@@ -130,7 +160,7 @@ describe("results", () => {
 
 describe("flow", () => {
 	it("runs nodes in order and finishes", () => {
-		const flow = new Flow(playbook("code"));
+		const flow = new Flow(playbookOf("code"));
 		expect(flow.next()).toEqual({ kind: "run", nodes: ["develop"] });
 		flow.start("develop");
 		expect(flow.finish("develop", done)).toEqual({ kind: "run", nodes: ["test"] });
@@ -139,7 +169,7 @@ describe("flow", () => {
 	});
 
 	it("sends work back and stops at the loop limit", () => {
-		const flow = new Flow({ ...playbook("code"), maxLoops: 1 });
+		const flow = new Flow({ ...playbookOf("code"), maxLoops: 1 });
 		flow.start("develop");
 		flow.finish("develop", done);
 		flow.start("test");
@@ -160,12 +190,12 @@ describe("flow", () => {
 	});
 
 	it("lets the manager accept changes, and asks the user when a node is blocked", () => {
-		const flow = new Flow(playbook("code"));
+		const flow = new Flow(playbookOf("code"));
 		flow.start("develop");
 		flow.finish("develop", done);
 		flow.start("test");
 		expect(flow.finish("test", changes, null)).toEqual({ kind: "done" });
-		const other = new Flow(playbook("code"));
+		const other = new Flow(playbookOf("code"));
 		other.start("develop");
 		expect(other.finish("develop", { ...done, status: "blocked" })).toEqual({
 			kind: "ask-user",
@@ -175,7 +205,7 @@ describe("flow", () => {
 	});
 
 	it("runs side by side the nodes that wait for nothing", () => {
-		const flow = new Flow(playbook("review-board"));
+		const flow = new Flow(playbookOf("review-board"));
 		expect(flow.next()).toEqual({ kind: "run", nodes: ["review", "testability"] });
 		flow.start("review");
 		flow.start("testability");
@@ -184,7 +214,7 @@ describe("flow", () => {
 	});
 
 	it("reopens everything after the node the work goes back to", () => {
-		const flow = new Flow(playbook("analysis-to-code"));
+		const flow = new Flow(playbookOf("analysis-to-code"));
 		for (const id of ["write", "review", "develop"]) {
 			flow.start(id);
 			flow.finish(id, done);
@@ -202,7 +232,7 @@ describe("flow", () => {
 	it("tells a node what came back in a later round", () => {
 		const question = nodeQuestion({
 			goal: "Add login",
-			node: playbook("code").nodes[0] as Playbook["nodes"][number],
+			node: playbookOf("code").nodes[0] as Playbook["nodes"][number],
 			round: 2,
 			earlier: [{ role: "Tester", result: changes }],
 			feedback: {

@@ -55,10 +55,12 @@ import {
 } from "../shared/modes.js";
 import {
 	isTeamChoice,
+	leadOf,
 	parseBinding,
 	resolveBinding,
 	resolvePlaybooks,
 	resolveRoles,
+	sampleNamesOf,
 	teamOf,
 } from "../shared/orchestration.js";
 import { workContextPrompt } from "../shared/profiles.js";
@@ -1000,7 +1002,8 @@ export function registerAssistantIpc(ctx: AssistantIpcContext): AssistantService
 			};
 			running.set(runKey, stopTeam);
 			const isTeamStopped = (): boolean => teamStopped || sender.isDestroyed();
-			const roles = resolveRoles(orchestration);
+			const names = sampleNamesOf(t);
+			const roles = resolveRoles(orchestration, names);
 			const allNames = allTools().map((tool) => tool.definition.name);
 			const overviewText = await workspaceBlock(workspace, false);
 			const goal =
@@ -1013,8 +1016,9 @@ export function registerAssistantIpc(ctx: AssistantIpcContext): AssistantService
 					goal,
 					context,
 					playbookId: teamOf(request.mode),
-					playbooks: resolvePlaybooks(orchestration, roles),
+					playbooks: resolvePlaybooks(orchestration, names),
 					roles,
+					lead: leadOf(orchestration, null, names),
 					classes: orchestration.classes,
 					conversation: conversationModel,
 					connect: (agentProvider, model) => ctx.assistant.connectionOf(agentProvider, model),

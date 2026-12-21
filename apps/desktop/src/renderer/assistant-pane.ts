@@ -55,6 +55,7 @@ import {
 	AUTO_TEAM,
 	isTeamChoice,
 	resolvePlaybooks,
+	sampleNamesOf,
 	TEAM_PREFIX,
 	teamOf,
 } from "../shared/orchestration.js";
@@ -1088,7 +1089,7 @@ export function createAssistantPane(host: AssistantHost): AssistantPane {
 	/** The user's own mode a choice names; `null` for Kalem's, or one that was removed. */
 	const ownMode = (choice: ModeChoice): CustomMode | null =>
 		customModeOf(choice, host.customModes());
-	const teams = (): Playbook[] => resolvePlaybooks(host.orchestration());
+	const teams = (): Playbook[] => resolvePlaybooks(host.orchestration(), sampleNamesOf(t));
 	const teamPlaybook = (choice: ModeChoice): Playbook | null =>
 		isTeamChoice(choice) ? (teams().find((each) => each.id === teamOf(choice)) ?? null) : null;
 	const modeLabel = (choice: ModeChoice): string =>
