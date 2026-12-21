@@ -624,6 +624,43 @@ export function resultOf(reply: string): AgentResult {
 	};
 }
 
+/** The tool an agent asks a teammate with; the answer comes back as its result. */
+export const ASK_TEAMMATE = "ask_teammate";
+
+/** Questions one task may ask between its agents, and one agent in one run. */
+export const MAX_TEAM_QUESTIONS = 8;
+export const MAX_NODE_QUESTIONS = 3;
+
+/** What an agent is told about its teammates, when it has any to ask. */
+export function teammatesNote(
+	roles: readonly { readonly name: string; readonly instructions: string }[],
+): string {
+	return [
+		"## Your teammates",
+		`You can ask one of them with ${ASK_TEAMMATE} when you need what only they know (what the analyst meant by a criterion, how the developer built something). Ask only when it saves real work or a wrong guess; a few questions at most. Each answers from what it handed in and knows; it does not do your work.`,
+		...roles.map(
+			(role) => `- ${role.name}: ${role.instructions.split("\n")[0]?.slice(0, 160) ?? ""}`,
+		),
+	].join("\n");
+}
+
+/** What a teammate is asked: the task, what it handed in, and the question. */
+export function teammateQuestion(options: {
+	readonly goal: string;
+	readonly from: string;
+	readonly question: string;
+	readonly handedIn: readonly AgentResult[];
+}): string {
+	return [
+		`## The user's request\n${options.goal}`,
+		options.handedIn.length === 0
+			? "You have not worked on this task yet."
+			: `## What you handed in\n${options.handedIn.map((result) => result.summary).join("\n\n")}`,
+		`## ${options.from} asks you\n${options.question}`,
+		"Answer it directly and briefly, from what you know. Do not call any tool, and do not do their work.",
+	].join("\n\n");
+}
+
 export const BLOCK_RESULT_RULE = `You cannot call submit_result here: end your reply with a block instead, exactly like this:\n\`\`\`${RESULT_FENCE}\n{"status": "done", "summary": "…", "findings": [{"severity": "high", "section": "…", "problem": "…", "suggestion": "…"}]}\n\`\`\``;
 
 // --- Flow ----------------------------------------------------------------------------

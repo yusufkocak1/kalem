@@ -23,6 +23,7 @@ import type {
 	ReplyDiagram,
 	ReplyPart,
 	TeamGraph,
+	TeamMessage,
 } from "../shared/claude.js";
 import { composePrompt, lineDiff, MAX_PROMPT_IMAGES, splitReply } from "../shared/claude.js";
 import { withoutRequests as withoutLookups } from "../shared/confluence-tool.js";
@@ -250,6 +251,9 @@ interface Message {
 	teamRan?: boolean;
 	/** The team's playbook, for the live view. */
 	teamGraph?: TeamGraph;
+	/** What the team's agents said to each other, and each run's whole exchange, by its row. */
+	teamMessages?: TeamMessage[];
+	teamTranscripts?: { prompt: string; reply: string }[];
 	/** What the user added while it ran, where in its text the answer took it in. */
 	steered?: SteeredText[];
 }
@@ -3789,6 +3793,8 @@ export function createAssistantPane(host: AssistantHost): AssistantPane {
 	const liveState = (message: Message, done: boolean): TeamLiveState => ({
 		checks: message.checks ?? [],
 		graph: message.teamGraph,
+		messages: message.teamMessages ?? [],
+		transcripts: message.teamTranscripts ?? [],
 		done: done || message.done,
 		summary: message.text,
 	});
@@ -3807,11 +3813,12 @@ export function createAssistantPane(host: AssistantHost): AssistantPane {
 		if (liveViews.size === 0) return;
 		const reply = chats.get(id)?.reply;
 		for (const entry of liveViews.values()) {
-			if (
-				entry.message !== reply &&
-				!(event.kind === "checks" && entry.message.review === event.review)
-			)
-				continue;
+			const ofRun =
+				(event.kind === "checks" ||
+					event.kind === "team-message" ||
+					event.kind === "team-transcript") &&
+				entry.message.review === event.review;
+			if (entry.message !== reply && !ofRun) continue;
 			if (event.kind === "done" || event.kind === "error") entry.done = true;
 			queueMicrotask(() => entry.view.update(liveState(entry.message, entry.done)));
 		}
@@ -3820,6 +3827,18 @@ export function createAssistantPane(host: AssistantHost): AssistantPane {
 	bridge.onAssistantEvent((id, event: ClaudeEvent) => {
 		const chat = chats.get(id);
 		if (chat === undefined) return;
+		if (event.kind === "team-message" || event.kind === "team-transcript") {
+			const ran = reviewReply(chat, event.review);
+			if (ran === null) return;
+			if (event.kind === "team-message")
+				ran.teamMessages = [...(ran.teamMessages ?? []), event.message];
+			else {
+				const transcripts = [...(ran.teamTranscripts ?? [])];
+				transcripts[event.index] = { prompt: event.prompt, reply: event.reply };
+				ran.teamTranscripts = transcripts;
+			}
+			return;
+		}
 		if (event.kind === "checks" || (event.kind === "findings" && event.review !== undefined)) {
 			const ran = reviewReply(chat, event.review as string);
 			if (ran === null) return;

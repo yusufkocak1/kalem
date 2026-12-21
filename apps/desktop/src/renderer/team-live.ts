@@ -5,7 +5,7 @@
  * changes; beside it what each agent does as it happens, the time and the
  * tokens. It draws from the team board's events (`checks` with `graph`).
  */
-import type { CheckProgress, TeamGraph } from "../shared/claude.js";
+import type { CheckProgress, TeamGraph, TeamMessage } from "../shared/claude.js";
 import type { Strings } from "../shared/i18n.js";
 import { format } from "../shared/i18n.js";
 import { el } from "./dom.js";
@@ -13,6 +13,13 @@ import { el } from "./dom.js";
 export interface TeamLiveState {
 	readonly checks: readonly CheckProgress[];
 	readonly graph: TeamGraph | undefined;
+	/** What the agents said to each other, in order. */
+	readonly messages: readonly TeamMessage[];
+	/** Each board row's whole exchange: what it was asked, what it answered. */
+	readonly transcripts: readonly (
+		| { readonly prompt: string; readonly reply: string }
+		| undefined
+	)[];
 	readonly done: boolean;
 	/** The lead's summary, once it writes it. */
 	readonly summary: string;
@@ -174,6 +181,33 @@ export function openTeamLive(
 		});
 	const feed = el("ol", { class: "team-live-feed", attrs: { "aria-live": "polite" } });
 	const result = el("div", { class: "team-live-result", attrs: { hidden: "" } });
+	const talk = el("ol", { class: "team-live-talk", attrs: { "aria-live": "polite", hidden: "" } });
+	const feedTab = el("button", {
+		class: "team-live-tab",
+		text: t.teamLiveFeed,
+		attrs: { type: "button", role: "tab", "aria-selected": "true" },
+	});
+	const talkCount = el("span", { class: "team-live-tab-count", text: "0" });
+	const talkTab = el("button", {
+		class: "team-live-tab",
+		children: [t.teamLiveTalk, talkCount],
+		attrs: { type: "button", role: "tab", "aria-selected": "false" },
+	});
+	const showTab = (which: "feed" | "talk"): void => {
+		feed.hidden = which !== "feed";
+		talk.hidden = which !== "talk";
+		feedTab.setAttribute("aria-selected", String(which === "feed"));
+		talkTab.setAttribute("aria-selected", String(which === "talk"));
+	};
+	feedTab.addEventListener("click", () => showTab("feed"));
+	talkTab.addEventListener("click", () => showTab("talk"));
+	const tabs = el("div", {
+		class: "team-live-tabs",
+		attrs: { role: "tablist" },
+		children: [feedTab, talkTab],
+	});
+	/** A role's whole exchange, opened from its node. */
+	const drawer = el("section", { class: "team-live-drawer", attrs: { hidden: "" } });
 	const close = el("button", {
 		class: "team-live-close",
 		text: "×",
@@ -193,8 +227,9 @@ export function openTeamLive(
 					stat(t.teamLiveSteps, progress),
 				],
 			}),
-			el("h3", { class: "team-live-feed-title", text: t.teamLiveFeed }),
+			tabs,
 			feed,
+			talk,
 			result,
 		],
 	});
@@ -205,6 +240,7 @@ export function openTeamLive(
 			el("div", { class: "team-live-sky", attrs: { "aria-hidden": "true" } }),
 			stage,
 			side,
+			drawer,
 			close,
 		],
 	});
@@ -346,6 +382,16 @@ export function openTeamLive(
 			view.style.left = `${place.x}px`;
 			view.style.top = `${place.y}px`;
 			view.style.setProperty("--role-hue", String(hue(node.role)));
+			view.tabIndex = 0;
+			view.setAttribute("role", "button");
+			view.setAttribute("aria-label", format(t.teamLiveOpenRole, node.role));
+			view.addEventListener("click", () => openDrawer(node.id));
+			view.addEventListener("keydown", (event) => {
+				if (event.key === "Enter" || event.key === " ") {
+					event.preventDefault();
+					openDrawer(node.id);
+				}
+			});
 			canvas.append(view);
 			nodeViews.set(node.id, view);
 		}
@@ -384,6 +430,147 @@ export function openTeamLive(
 		);
 	}
 
+	const KIND_LABELS: Readonly<Record<TeamMessage["kind"], keyof Strings>> = {
+		task: "teamTalkTask",
+		handoff: "teamTalkHandoff",
+		sendback: "teamTalkSendback",
+		question: "teamTalkQuestion",
+		answer: "teamTalkAnswer",
+		lead: "teamTalkLead",
+	};
+	let shownMessages = 0;
+
+	function bubble(message: TeamMessage): HTMLElement {
+		const from = message.from === "" ? t.teamLiveStart : message.from;
+		const to = message.to === "" ? t.teamLiveYou : message.to;
+		const text = el("p", { class: "team-live-bubble-text", text: message.text });
+		const item = el("li", {
+			class: `team-live-bubble ${message.kind}`,
+			children: [
+				el("div", {
+					class: "team-live-bubble-head",
+					children: [
+						el("span", { class: "team-live-avatar small", text: initials(from) }),
+						el("strong", { text: from }),
+						el("span", { class: "team-live-bubble-arrow", text: "→" }),
+						el("span", { text: to }),
+						el("span", { class: "team-live-bubble-kind", text: t[KIND_LABELS[message.kind]] }),
+						el("time", { text: clock(message.at - startedAt()) }),
+					],
+				}),
+				text,
+			],
+		});
+		item.style.setProperty("--role-hue", String(hue(from)));
+		item.addEventListener("click", () => item.classList.toggle("open"));
+		return item;
+	}
+
+	/** A question or answer drawn between the two nodes, with what was said over the asker. */
+	function chatter(message: TeamMessage): void {
+		if (message.kind !== "question" && message.kind !== "answer") return;
+		if (quiet || placed === null || message.fromNode === undefined || message.toNode === undefined)
+			return;
+		const from = placed.nodes.get(message.fromNode);
+		const to = placed.nodes.get(message.toNode);
+		if (from === undefined || to === undefined) return;
+		const x1 = from.x + NODE_W / 2;
+		const x2 = to.x + NODE_W / 2;
+		const y1 = from.y + NODE_H;
+		const y2 = to.y + NODE_H;
+		const drop = Math.max(y1, y2) + 70 + Math.abs(x1 - x2) * 0.06;
+		const d = `M ${x1} ${y1} C ${x1} ${drop}, ${x2} ${drop}, ${x2} ${y2}`;
+		const line = svg("path", { d, class: `team-live-chatter ${message.kind}` });
+		edges.append(line);
+		if (!matchMedia("(prefers-reduced-motion: reduce)").matches) {
+			const dot = svg("circle", {
+				r: 6,
+				class: `team-live-packet talk ${message.kind}`,
+				filter: "url(#team-live-glow)",
+			});
+			const motion = svg("animateMotion", { dur: "1.2s", fill: "freeze", path: d });
+			dot.append(motion);
+			edges.append(dot);
+			(motion as unknown as { beginElement(): void }).beginElement();
+			setTimeout(() => dot.remove(), 1300);
+		}
+		const balloon = el("div", {
+			class: `team-live-balloon ${message.kind}`,
+			children: [
+				el("strong", { text: `${message.from} → ${message.to}` }),
+				el("span", {
+					text: message.text.length > 120 ? `${message.text.slice(0, 120)}…` : message.text,
+				}),
+			],
+		});
+		balloon.style.left = `${from.x + NODE_W / 2}px`;
+		balloon.style.top = `${from.y}px`;
+		canvas.append(balloon);
+		setTimeout(() => {
+			line.classList.add("fade");
+			balloon.classList.add("leaving");
+		}, 3800);
+		setTimeout(() => {
+			line.remove();
+			balloon.remove();
+		}, 4600);
+	}
+
+	function openDrawer(id: string): void {
+		const node = graph?.nodes.find((each) => each.id === id);
+		if (node === undefined) return;
+		const runs = state.checks
+			.map((check, index) => ({ check, index }))
+			.filter(({ check }) => check.node === id);
+		const block = (label: string, text: string): HTMLElement =>
+			el("div", {
+				class: "team-live-drawer-block",
+				children: [
+					el("h4", { text: label }),
+					el("pre", { text: text === "" ? t.teamLiveNothingYet : text }),
+				],
+			});
+		const related = state.messages.filter(
+			(message) => message.from === node.role || message.to === node.role,
+		);
+		const closeDrawer = el("button", {
+			class: "team-live-close",
+			text: "×",
+			attrs: { type: "button", "aria-label": t.teamLiveClose, title: t.teamLiveClose },
+		});
+		closeDrawer.addEventListener("click", () => {
+			drawer.hidden = true;
+		});
+		drawer.replaceChildren(
+			closeDrawer,
+			el("div", { class: "team-live-kicker", text: t.teamLiveExchange }),
+			el("h2", { class: "team-live-title", text: node.role }),
+			el("p", { class: "team-live-goal", text: node.task }),
+			...(runs.length === 0
+				? [el("p", { class: "team-live-goal", text: t.teamLiveNothingYet })]
+				: runs.flatMap(({ check, index }) => {
+						const transcript = state.transcripts[index];
+						return [
+							el("h3", {
+								class: "team-live-feed-title",
+								text: `${format(t.teamLiveRound, check.round ?? 1)}${check.agent === undefined ? "" : ` · ${check.agent}`}`,
+							}),
+							block(t.teamLiveAsked, transcript?.prompt ?? ""),
+							block(t.teamLiveAnswered, transcript?.reply ?? check.summary ?? ""),
+						];
+					})),
+			...(related.length === 0
+				? []
+				: [
+						el("h3", { class: "team-live-feed-title", text: t.teamLiveTalk }),
+						el("ol", { class: "team-live-talk", children: related.map(bubble) }),
+					]),
+		);
+		drawer.dataset.node = id;
+		drawer.hidden = false;
+		drawer.scrollTop = 0;
+	}
+
 	function say(kind: string, who: string, text: string, hueOf?: string): void {
 		const item = el("li", {
 			class: `team-live-event ${kind}`,
@@ -411,6 +598,24 @@ export function openTeamLive(
 
 	function draw(): void {
 		if (state.graph !== undefined && graph === undefined) build(state.graph);
+		for (const message of state.messages.slice(shownMessages)) {
+			talk.prepend(bubble(message));
+			chatter(message);
+			if (message.kind === "question" || message.kind === "answer")
+				say(
+					message.kind,
+					message.from,
+					`→ ${message.to}: ${message.text.slice(0, 140)}`,
+					message.from,
+				);
+		}
+		shownMessages = state.messages.length;
+		talkCount.textContent = String(state.messages.length);
+		if (!drawer.hidden && drawer.dataset.node !== undefined) {
+			const scroll = drawer.scrollTop;
+			openDrawer(drawer.dataset.node);
+			drawer.scrollTop = scroll;
+		}
 		if (graph !== undefined) {
 			title.textContent = graph.playbook;
 			goal.textContent = graph.goal;
@@ -575,7 +780,9 @@ export function openTeamLive(
 	const resize = (): void => fit();
 	window.addEventListener("resize", resize);
 	const onKey = (event: KeyboardEvent): void => {
-		if (event.key === "Escape") view.close();
+		if (event.key !== "Escape") return;
+		if (!drawer.hidden) drawer.hidden = true;
+		else view.close();
 	};
 	document.addEventListener("keydown", onKey);
 	close.addEventListener("click", () => view.close());

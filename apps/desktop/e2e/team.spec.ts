@@ -1,6 +1,7 @@
 import { writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { expect, test } from "@playwright/test";
+import { fakeClaude } from "./fake-claude.js";
 import { fakeCopilot } from "./fake-copilot.js";
 import { closeSettings, launch, tempDir } from "./launch.js";
 import { shot } from "./shots.js";
@@ -296,6 +297,119 @@ test("the live view draws the team at work: nodes light up, work flows and comes
 	await shot(page, "team-live-done");
 	await page.keyboard.press("Escape");
 	await expect(live).toHaveCount(0);
+	expect(errors).toEqual([]);
+	await app.close();
+});
+
+test("agents talk: one asks a teammate, and the conversation and each one's whole exchange can be read", async () => {
+	const folder = await tempDir("team-talk");
+	const doc = join(folder, "giris.md");
+	await writeFile(doc, "# Giriş\n\nKullanıcı e-posta ile girer.\n");
+	const claude = await fakeClaude(
+		folder,
+		[
+			["asks you", "Yalnız Chrome ve Firefox; Safari bu sürümde yok."],
+			["Sum the work up", "Giriş sayfası yazıldı ve Chrome ile Firefox için kodlandı."],
+			["Kodla:", `Yaptım.${result("done", "Giriş sayfasını Chrome ve Firefox için yazdım.")}`],
+			[
+				"Analizi yaz:",
+				`Yazdım.${result("done", "Analizi yazdım; KK-2 tarayıcı desteğini söylüyor.")}`,
+			],
+			["", "?"],
+		],
+		[
+			{
+				name: "ask_teammate",
+				input: { role: "Analist", question: "KK-2'deki tarayıcı desteği hangi tarayıcılar?" },
+				when: "Kodla:",
+			},
+		],
+		{ delay: 1500 },
+	);
+	const role = (id: string, name: string, mode: string): Record<string, string> => ({
+		id,
+		name,
+		mode,
+		binding: "",
+		instructions: `${name} olarak çalışırsın.`,
+	});
+	const { page, app, errors } = await launch({
+		args: [doc],
+		settings: {
+			language: "tr",
+			assistant: true,
+			assistantOrchestration: {
+				classes: {},
+				lead: "sef",
+				roles: [
+					role("sef", "Takım şefi", "ask"),
+					role("analist", "Analist", "write"),
+					role("gelistirici", "Geliştirici", "code"),
+				],
+				playbooks: [
+					{
+						id: "giris",
+						name: "Giriş sayfası",
+						description: "Analiz, sonra kod.",
+						nodes: [
+							{ id: "analiz", role: "analist", task: "Analizi yaz: giriş sayfası." },
+							{ id: "kod", role: "gelistirici", task: "Kodla: giriş sayfası." },
+						],
+						doneWhen: [],
+						maxLoops: 1,
+						maxTokens: 0,
+						approvePlan: false,
+						strategy: "fixed",
+					},
+				],
+			},
+		},
+		env: { KALEM_CLAUDE: claude.path },
+	});
+	if (process.env.KALEM_SHOTS) {
+		await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0]?.setSize(1500, 900));
+	}
+	const pane = page.locator(".assistant");
+	await expect(pane.locator(".assistant-subtitle")).toHaveText("9.9.9 (Claude Code)");
+	await pane.locator(".assistant-mode").click();
+	await pane.locator('.assistant-mode-item[data-mode="team:giris"]').click();
+	await pane.locator(".assistant-input").fill("Giriş sayfasını yap");
+	await pane.locator(".assistant-input").press("Enter");
+	await pane.getByRole("button", { name: "Canlı izle" }).click();
+	const live = page.locator(".team-live");
+
+	// The question shows over the developer, drawn to the analyst.
+	await expect(live.locator(".team-live-balloon.question")).toContainText("hangi tarayıcılar", {
+		timeout: 20_000,
+	});
+	await shot(page, "team-talk-question");
+	await expect(live).toHaveClass(/finished/, { timeout: 30_000 });
+
+	await live.getByRole("tab", { name: /Yazışmalar/ }).click();
+	const talk = live.locator(".team-live-side .team-live-talk");
+	await expect(talk.locator(".team-live-bubble.question")).toContainText(
+		"KK-2'deki tarayıcı desteği hangi tarayıcılar?",
+	);
+	await expect(talk.locator(".team-live-bubble.answer")).toContainText("Yalnız Chrome ve Firefox");
+	await expect(talk.locator(".team-live-bubble.handoff")).toContainText("Analizi yazdım");
+	await shot(page, "team-talk");
+
+	// Each one's whole exchange: what it was asked and what it answered.
+	await live.locator('.team-live-node[data-node="kod"]').click();
+	const drawer = live.locator(".team-live-drawer");
+	await expect(drawer).toBeVisible();
+	await expect(drawer.locator("pre").first()).toContainText("Kodla: giriş sayfası.");
+	await expect(drawer.locator("pre").first()).toContainText("Analizi yazdım; KK-2");
+	await expect(drawer.locator("pre").nth(1)).toContainText(
+		"Giriş sayfasını Chrome ve Firefox için yazdım.",
+	);
+	await shot(page, "team-talk-exchange");
+
+	const calls = await claude.calls();
+	const developer = calls.find((call) => call.prompt.includes("Kodla:"));
+	expect(JSON.stringify(developer?.tools)).toContain("Analist answers:");
+	await page.keyboard.press("Escape");
+	await expect(drawer).toBeHidden();
 	expect(errors).toEqual([]);
 	await app.close();
 });

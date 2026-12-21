@@ -16,10 +16,14 @@ import type { AgentJob, AgentModel, AgentOutcome } from "./agent-runner.js";
 vi.mock("electron", () => ({ ipcMain: { handle: () => {} } }));
 
 /** What each agent answers, by its role in the system prompt. */
-const { script, replies, managerReplies } = vi.hoisted(() => ({
+const { script, replies, managerReplies, questions, answers } = vi.hoisted(() => ({
 	script: [] as { role: string; model: string; result: AgentResult | null }[],
 	replies: new Map<string, (AgentResult | null)[]>(),
 	managerReplies: [] as string[],
+	/** A question a role asks a teammate before it hands in, by the asking role. */
+	questions: new Map<string, { role: string; question: string }>(),
+	/** What each ask_teammate call returned. */
+	answers: [] as string[],
 }));
 
 vi.mock("./agent-runner.js", () => {
@@ -38,6 +42,11 @@ vi.mock("./agent-runner.js", () => {
 				const text = managerReplies.shift() ?? "Summary.";
 				job.onEvent({ kind: "text", text });
 				return { text, result: null, error: null, usage };
+			}
+			const asking = questions.get(role);
+			if (asking !== undefined) {
+				questions.delete(role);
+				answers.push((await job.run("ask_teammate", asking)).text);
 			}
 			const queued = replies.get(role) ?? [];
 			const result =
@@ -213,5 +222,42 @@ describe("TaskRun", () => {
 			"Developer:conversation-model",
 			"Tester:conversation-model",
 		]);
+	});
+
+	it("lets an agent ask a teammate, and shows the hand-offs and the talk", async () => {
+		questions.set("Developer", { role: "Tester", question: "Which browsers count?" });
+		managerReplies.push("Chrome and Firefox.");
+		answers.length = 0;
+		const { run, events } = setup({
+			playbook: "code",
+			settings: { playbooks: [codeTeam({ approvePlan: false })] },
+		});
+		await run.run();
+		expect(answers).toEqual(["Tester answers:\nChrome and Firefox."]);
+		const talk = events.flatMap((event) =>
+			event.kind === "team-message"
+				? [`${event.message.kind}:${event.message.from}>${event.message.to}`]
+				: [],
+		);
+		expect(talk).toEqual([
+			"task:>Developer",
+			"question:Developer>Tester",
+			"answer:Tester>Developer",
+			"handoff:Developer>Tester",
+			"lead:Manager>",
+		]);
+		const transcripts = events.filter((event) => event.kind === "team-transcript");
+		expect(transcripts.at(-1)).toMatchObject({ index: 1 });
+	});
+
+	it("names the teammates when the one asked for is not on the team", async () => {
+		answers.length = 0;
+		const { run } = setup({
+			playbook: "code",
+			settings: { playbooks: [codeTeam({ approvePlan: false })] },
+		});
+		questions.set("Developer", { role: "Nobody", question: "?" });
+		await run.run();
+		expect(answers[0]).toContain("Ask one of: Manager, Analyst, Reviewer, Tester");
 	});
 });

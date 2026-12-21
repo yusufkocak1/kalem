@@ -2372,6 +2372,20 @@ const en = {
 	teamLiveDoneText: "finished",
 	teamLiveFinished: "The task is done.",
 	teamLiveResult: "Result",
+	teamLiveTalk: "Conversation",
+	teamLiveYou: "You",
+	teamLiveOpenRole: "Open what {0} was asked and answered",
+	teamLiveExchange: "Exchange",
+	teamLiveNothingYet: "Nothing yet.",
+	teamLiveRound: "Round {0}",
+	teamLiveAsked: "What it was asked",
+	teamLiveAnswered: "What it answered",
+	teamTalkTask: "task",
+	teamTalkHandoff: "hand-off",
+	teamTalkSendback: "sent back",
+	teamTalkQuestion: "question",
+	teamTalkAnswer: "answer",
+	teamTalkLead: "lead",
 } as const;
 
 export type Strings = { readonly [K in keyof typeof en]: string };
@@ -4754,6 +4768,20 @@ const tr: Strings = {
 	teamLiveDoneText: "bitirdi",
 	teamLiveFinished: "Görev tamamlandı.",
 	teamLiveResult: "Sonuç",
+	teamLiveTalk: "Yazışmalar",
+	teamLiveYou: "Sen",
+	teamLiveOpenRole: "{0} rolünün aldığı mesajı ve yanıtını aç",
+	teamLiveExchange: "Konuşma",
+	teamLiveNothingYet: "Henüz bir şey yok.",
+	teamLiveRound: "Tur {0}",
+	teamLiveAsked: "Aldığı mesaj",
+	teamLiveAnswered: "Verdiği yanıt",
+	teamTalkTask: "görev",
+	teamTalkHandoff: "teslim",
+	teamTalkSendback: "geri gönderim",
+	teamTalkQuestion: "soru",
+	teamTalkAnswer: "cevap",
+	teamTalkLead: "lider",
 };
 
 export function stringsFor(lang: Lang): Strings {

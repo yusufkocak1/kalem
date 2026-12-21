@@ -7,7 +7,13 @@
  * spent. The board is the review's checks card: a row for each node run.
  */
 import { randomUUID } from "node:crypto";
-import type { CheckProgress, ClaudeEvent, TeamGraph } from "../shared/claude.js";
+import type {
+	CheckProgress,
+	ClaudeEvent,
+	TeamGraph,
+	TeamMessage,
+	TeamMessageKind,
+} from "../shared/claude.js";
 import type { Finding } from "../shared/findings.js";
 import type { Strings } from "../shared/i18n.js";
 import { format } from "../shared/i18n.js";
@@ -20,18 +26,23 @@ import type {
 	Playbook,
 } from "../shared/orchestration.js";
 import {
+	ASK_TEAMMATE,
 	AUTO_TEAM,
 	budgetTokens,
 	decisionIn,
 	dependencies,
 	Flow,
 	leadInstructions,
+	MAX_NODE_QUESTIONS,
+	MAX_TEAM_QUESTIONS,
 	nodeQuestion,
 	pickPlaybookQuestion,
 	resolveBinding,
 	roleInstructions,
 	routeQuestion,
 	summaryQuestion,
+	teammateQuestion,
+	teammatesNote,
 } from "../shared/orchestration.js";
 import type { ProviderId } from "../shared/providers.js";
 import type { ApprovalAnswer, ApprovalRequest, ToolDefinition } from "../shared/tool-protocol.js";
@@ -111,6 +122,103 @@ export class TaskRun {
 
 	#say(text: string): void {
 		this.#options.forward({ kind: "text", text });
+	}
+
+	/** Who sent the work back to a node, for the message that says so. */
+	readonly #feedbackFrom = new Map<string, { role: string; node: string }>();
+	/** The questions asked between the agents so far. */
+	#questions = 0;
+	#messageCount = 0;
+
+	#message(
+		kind: TeamMessageKind,
+		from: string,
+		to: string,
+		text: string,
+		nodes: { from?: string; to?: string } = {},
+	): void {
+		const message: TeamMessage = {
+			id: `${this.id}-${++this.#messageCount}`,
+			at: this.#now(),
+			kind,
+			from,
+			to,
+			...(nodes.from === undefined ? {} : { fromNode: nodes.from }),
+			...(nodes.to === undefined ? {} : { toNode: nodes.to }),
+			text: text.slice(0, 6000),
+		};
+		this.#options.forward({ kind: "team-message", review: this.id, message });
+	}
+
+	/** One agent asks another: the other answers from what it knows, with its own model. */
+	async #ask(
+		asker: AgentRole,
+		askerNode: string,
+		input: unknown,
+		asked: { count: number },
+	): Promise<ToolResult> {
+		const given =
+			typeof input === "object" && input !== null ? (input as Record<string, unknown>) : {};
+		const wanted = typeof given.role === "string" ? given.role.trim() : "";
+		const question = typeof given.question === "string" ? given.question.trim().slice(0, 4000) : "";
+		const fold = (text: string): string => text.toLocaleLowerCase(this.#options.lang);
+		const target = this.#options.roles.find(
+			(role) => role.id !== asker.id && (fold(role.name) === fold(wanted) || role.id === wanted),
+		);
+		if (target === undefined || question === "") {
+			const names = this.#options.roles
+				.filter((role) => role.id !== asker.id)
+				.map((role) => role.name);
+			return { text: `Ask one of: ${names.join(", ")}, with a question.`, isError: true };
+		}
+		if (this.#questions >= MAX_TEAM_QUESTIONS || asked.count >= MAX_NODE_QUESTIONS) {
+			return {
+				text: "No more questions in this task: go on with what you know, and say what you assumed.",
+				isError: false,
+			};
+		}
+		this.#questions += 1;
+		asked.count += 1;
+		const targetNode = this.#graph?.nodes.find((node) => node.role === target.name)?.id;
+		const nodes = { from: askerNode, ...(targetNode === undefined ? {} : { to: targetNode }) };
+		this.#message("question", asker.name, target.name, question, nodes);
+		let answer: string | null = null;
+		for (const model of await this.#models(target)) {
+			if (this.#options.stopped()) break;
+			const outcome = await runAgent(
+				{
+					model,
+					system: `## Your role: ${target.name}\n${target.instructions}`,
+					question: teammateQuestion({
+						goal: this.#options.goal,
+						from: asker.name,
+						question,
+						handedIn: this.#history
+							.filter((each) => each.role === target.name)
+							.map((each) => each.result),
+					}),
+					tools: [],
+					run: () => Promise.resolve({ text: "", isError: true }),
+					wantsResult: false,
+					stopped: () => this.#options.stopped(),
+					onEvent: () => {},
+				},
+				this.#options.deps,
+			);
+			this.#count(target.id, outcome.usage);
+			if (outcome.error === null || outcome.text.trim() !== "") {
+				answer = outcome.text.trim();
+				break;
+			}
+		}
+		if (answer === null || answer === "") {
+			return { text: `${target.name} could not answer: go on with what you know.`, isError: false };
+		}
+		this.#message("answer", target.name, asker.name, answer, {
+			...(targetNode === undefined ? {} : { from: targetNode }),
+			to: askerNode,
+		});
+		return { text: `${target.name} answers:\n${answer}`, isError: false };
 	}
 
 	#role(id: string): AgentRole {
@@ -298,8 +406,11 @@ export class TaskRun {
 				sendBack = await this.#route(flow, id, result);
 			}
 			const target = sendBack === undefined ? node?.onChanges : (sendBack ?? undefined);
-			if (result?.status === "needs_changes" && target !== undefined)
+			if (result?.status === "needs_changes" && target !== undefined) {
 				this.#feedback.set(target, result);
+				if (node !== undefined)
+					this.#feedbackFrom.set(target, { role: this.#role(node.role).name, node: node.id });
+			}
 			const next: FlowStep = flow.finish(id, result, sendBack);
 			if (next.kind === "ask-user") stoppedByUser = !(await this.#resolve(flow, next));
 			if (!stoppedByUser && this.#budget > 0 && this.#spent() > this.#budget) {
@@ -340,7 +451,10 @@ export class TaskRun {
 				flow.allowMore();
 				flow.loops += 1;
 				flow.reopen(run.node.onChanges);
-				if (run.result !== null) this.#feedback.set(run.node.onChanges, run.result);
+				if (run.result !== null) {
+					this.#feedback.set(run.node.onChanges, run.result);
+					this.#feedbackFrom.set(run.node.onChanges, { role: role.name, node: run.node.id });
+				}
 				return true;
 			}
 			if (choice === 1) {
@@ -403,6 +517,14 @@ export class TaskRun {
 						targets.find((target) => target.id === decision.sendBack)?.role ?? "",
 					);
 		this.#say(`${to}${decision.note ? ` ${decision.note}` : ""}\n\n`);
+		const routedTo = targets.find((target) => target.id === decision.sendBack);
+		this.#message(
+			"lead",
+			this.#leadRole()?.name ?? "",
+			routedTo?.role ?? this.#role(run.node.role).name,
+			decision.note || to.replace(/\*\*/g, ""),
+			{ to: routedTo?.id ?? id },
+		);
 		return decision.sendBack;
 	}
 
@@ -432,6 +554,33 @@ export class TaskRun {
 		]
 			.filter((part) => part !== "")
 			.join("\n\n");
+		const sentBack = run.round > 1 ? this.#feedback.get(id) : undefined;
+		const backFrom = this.#feedbackFrom.get(id);
+		if (sentBack !== undefined && backFrom !== undefined) {
+			this.#message(
+				"sendback",
+				backFrom.role,
+				role.name,
+				[sentBack.summary, ...sentBack.findings.map((finding) => `• ${finding.problem}`)].join(
+					"\n",
+				),
+				{ from: backFrom.node, to: id },
+			);
+		} else {
+			const handing = dependencies(flow.playbook, run.node).flatMap((each) => {
+				const before = flow.runs.get(each);
+				return before?.result === null || before?.result === undefined ? [] : [before];
+			});
+			if (handing.length === 0) this.#message("task", "", role.name, run.node.task, { to: id });
+			for (const before of handing)
+				this.#message(
+					"handoff",
+					this.#role(before.node.role).name,
+					role.name,
+					before.result?.summary ?? "",
+					{ from: before.node.id, to: id },
+				);
+		}
 		const check: Mutable<CheckProgress> = {
 			title: run.round > 1 ? `${role.name} ↺${run.round}` : role.name,
 			status: "running",
@@ -443,7 +592,33 @@ export class TaskRun {
 			round: run.round,
 		};
 		this.#checks.push(check);
-		const tools = this.#options.roleTools(role);
+		const index = this.#checks.length - 1;
+		this.#options.forward({
+			kind: "team-transcript",
+			review: this.id,
+			index,
+			prompt: question.slice(0, 60_000),
+			reply: "",
+		});
+		const teammates = this.#options.roles.filter((each) => each.id !== role.id);
+		const askTool: ToolDefinition = {
+			name: ASK_TEAMMATE,
+			description:
+				"Ask a teammate a short question when you need what only they know; their answer comes back here.",
+			parameters: {
+				type: "object",
+				properties: {
+					role: { type: "string", enum: teammates.map((each) => each.name) },
+					question: { type: "string" },
+				},
+				required: ["role", "question"],
+			},
+		};
+		const tools =
+			teammates.length === 0
+				? this.#options.roleTools(role)
+				: [...this.#options.roleTools(role), askTool];
+		const asked = { count: 0 };
 		let outcome: AgentOutcome | null = null;
 		for (const model of await this.#models(role)) {
 			if (this.#options.stopped()) break;
@@ -453,10 +628,17 @@ export class TaskRun {
 			outcome = await runAgent(
 				{
 					model,
-					system: `${this.#options.roleSystem(role, tools, isApi(model.provider))}\n\n${roleInstructions(role)}`,
+					system: [
+						this.#options.roleSystem(role, tools, isApi(model.provider)),
+						roleInstructions(role),
+						...(teammates.length === 0 ? [] : [teammatesNote(teammates)]),
+					].join("\n\n"),
 					question,
 					tools,
-					run: (name, input) => this.#options.run(name, input),
+					run: (name, input) =>
+						name === ASK_TEAMMATE
+							? this.#ask(role, id, input, asked)
+							: this.#options.run(name, input),
 					wantsResult: true,
 					stopped: () => this.#options.stopped(),
 					onEvent: (event) => {
@@ -478,6 +660,13 @@ export class TaskRun {
 			check.error = outcome.error;
 		}
 		check.ended = this.#now();
+		this.#options.forward({
+			kind: "team-transcript",
+			review: this.id,
+			index,
+			prompt: question.slice(0, 60_000),
+			reply: (outcome?.text ?? "").slice(0, 60_000),
+		});
 		if (outcome === null || this.#options.stopped()) {
 			check.status = "failed";
 			check.error = check.error ?? t.checksStopped;
@@ -523,6 +712,8 @@ export class TaskRun {
 			summaryQuestion({ goal: this.#options.goal, playbook, results: this.#history }),
 			true,
 		);
+		const lead = this.#leadRole();
+		if (reply !== null && lead !== null) this.#message("lead", lead.name, "", reply.trim());
 		if (reply === null) {
 			this.#say(
 				this.#history
