@@ -15700,3 +15700,64 @@ dialog {
 .environment-plain .environment-row {
 	grid-template-columns: minmax(0, 1fr) auto;
 }
+
+/* --- Memory cards ------------------------------------------------------------------------ */
+
+.memory-editor {
+	display: grid;
+	gap: 12px;
+}
+
+.memory-card[data-pinned] {
+	border-color: var(--app-accent);
+}
+
+.memory-title {
+	flex: 1;
+	font-weight: 700;
+}
+
+.memory-where > summary {
+	display: flex;
+	gap: 8px;
+	align-items: baseline;
+	cursor: pointer;
+	color: var(--app-muted);
+	font-size: 12px;
+}
+
+.memory-where-now {
+	color: var(--app-accent);
+	font-weight: 600;
+}
+
+.memory-scope {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: 6px;
+	margin-top: 6px;
+}
+
+.memory-chip {
+	display: inline-flex;
+	align-items: center;
+	gap: 4px;
+	padding: 2px 8px 2px 4px;
+	border: 1px solid var(--app-border);
+	border-radius: 999px;
+	font-size: 12px;
+	cursor: pointer;
+}
+
+.memory-chip:has(input:checked) {
+	border-color: var(--app-accent);
+	color: var(--app-accent);
+}
+
+.memory-refused {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 8px;
+	align-items: center;
+}

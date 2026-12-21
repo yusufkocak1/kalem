@@ -40,6 +40,7 @@ import type { WorklogContext, WorklogEntry } from "./jira-worklog.js";
 import type { LocalNote } from "./local-notes.js";
 import { defaultServers } from "./mcp-presets.js";
 import type { McpServer, McpToolList } from "./mcp-servers.js";
+import type { MemoryCard } from "./memory.js";
 import type { Mode, ModeSettings } from "./mode-config.js";
 import type { ModelOption } from "./models.js";
 import type { NetworkEntry, NetworkEvent, NetworkLogState } from "./network.js";
@@ -223,6 +224,8 @@ export interface Settings extends Typography {
 	readonly assistantEnvironments: readonly Environment[];
 	/** The environment in force, by id; empty for none. */
 	readonly assistantEnvironment: string;
+	/** What the user asked the assistant to remember, a card each, with where it applies. */
+	readonly assistantMemory: readonly MemoryCard[];
 	/** The assistant's MCP servers; each mode chooses which of them it uses. */
 	readonly assistantMcpServers: readonly McpServer[];
 	/** The extension catalogs the market lists, each trusted by its owner's key. */
@@ -373,6 +376,7 @@ export const DEFAULT_SETTINGS: Settings = {
 	assistantOrchestration: DEFAULT_ORCHESTRATION,
 	assistantEnvironments: [],
 	assistantEnvironment: "",
+	assistantMemory: [],
 	assistantMcpServers: defaultServers(),
 	extensionRegistries: [],
 	kalemCatalog: true,

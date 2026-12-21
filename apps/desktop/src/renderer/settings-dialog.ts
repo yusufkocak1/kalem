@@ -47,6 +47,7 @@ import { createEnvironmentEditor } from "./environment-settings.js";
 import { createExtensionsSection } from "./extensions-settings.js";
 import { icon } from "./icons.js";
 import { createMcpSection } from "./mcp-editor.js";
+import { createMemoryEditor } from "./memory-settings.js";
 import { createModeEditor } from "./mode-settings.js";
 import { installFolds } from "./settings-fold.js";
 import { installHints } from "./settings-hints.js";
@@ -993,6 +994,23 @@ export function createSettingsDialog(options: SettingsDialogOptions): SettingsDi
 		["assistantEnvironments", "assistantEnvironment"],
 	);
 	refreshers.push(() => environmentEditor.refresh());
+
+	// --- Memory cards ---------------------------------------------------------------
+
+	const memoryEditor = createMemoryEditor({
+		t,
+		settings: options.settings,
+		update,
+		openEnvironments: () =>
+			environmentEditor.element.scrollIntoView({ behavior: "smooth", block: "start" }),
+	});
+	item(
+		"assistant",
+		[t.memoryTitle, t.memoryHint, ...settingDef("assistantMemory").keywords].join(" "),
+		withScope(memoryEditor.element, ["assistantMemory"], t.memoryTitle),
+		["assistantMemory"],
+	);
+	refreshers.push(() => memoryEditor.refresh());
 
 	// --- Templates ---------------------------------------------------------------
 

@@ -45,6 +45,7 @@ import {
 	projectFolder,
 	withProject,
 } from "../shared/mcp-servers.js";
+import { memoryPrompt } from "../shared/memory.js";
 import type { ModelOption } from "../shared/models.js";
 import { claudeModelName, claudeModelOptions, copilotModelOptions } from "../shared/models.js";
 import {
@@ -125,6 +126,7 @@ import "./assistant-app-tools.js";
 import "./assistant-extension-tools.js";
 import "./assistant-form-tools.js";
 import "./assistant-wait-tools.js";
+import "./assistant-memory-tools.js";
 import "./assistant-analysis-tools.js";
 import "./assistant-spec-tools.js";
 import "./assistant-external-tools.js";
@@ -837,7 +839,7 @@ export function registerAssistantIpc(ctx: AssistantIpcContext): AssistantService
 		const offHere = new Set(ctx.store.settings.assistantMcpOff);
 		// The environment in force: its variables and secrets' names go to the model, the values to servers.
 		const environment = await environmentNow(ctx.store.settings, ctx.secrets);
-		const workContext = [
+		const baseContext = [
 			workContextPrompt(ctx.store.activeProfile?.name ?? null, ctx.store.settings),
 			environmentPrompt(environment.environment),
 		]
@@ -871,7 +873,17 @@ export function registerAssistantIpc(ctx: AssistantIpcContext): AssistantService
 				environment.environment,
 				environment.values,
 			),
+		); // The user's memory cards for this question: by its modes and the servers it uses.
+		const serversInUse = servers.filter((server) => server.enabled).map((server) => server.name);
+		const contextWith = (memory: string): string =>
+			[baseContext, memory].filter((part) => part !== "").join("\n\n");
+		const workContext = contextWith(
+			memoryPrompt(ctx.store.settings.assistantMemory, {
+				modes: modeList(askedModes).filter((each): each is string => typeof each === "string"),
+				servers: serversInUse,
+			}),
 		);
+
 		// The document template picked for this question, whatever the mode: the model works by it.
 		const pickedTemplate =
 			typeof request.template === "string" && request.template !== ""
@@ -1073,7 +1085,13 @@ export function registerAssistantIpc(ctx: AssistantIpcContext): AssistantService
 							mode: role.mode,
 							modes: modeSettings,
 							custom: customModes,
-							workContext,
+							workContext: contextWith(
+								memoryPrompt(ctx.store.settings.assistantMemory, {
+									modes: [role.mode],
+									servers: serversInUse,
+									role: role.name,
+								}),
+							),
 							document: tools.document,
 							template: templateGiven,
 						}),

@@ -26,6 +26,7 @@ import { groupName } from "./favorites.js";
 import type { Strings } from "./i18n.js";
 import { parseIssueLayout } from "./jira-layout.js";
 import { liftModeServers, parseMcpServers } from "./mcp-servers.js";
+import { parseMemoryCards } from "./memory.js";
 import { DEFAULT_MODE_SERVERS, isMode, parseModeSettings } from "./mode-config.js";
 import { parseOrchestration } from "./orchestration.js";
 /** The Settings window's categories, in its order. */
@@ -867,6 +868,16 @@ export const SETTINGS_SCHEMA: Schema = {
 		type: "custom",
 		parse: (raw: unknown) => (typeof raw === "string" ? raw.slice(0, 60) : ""),
 		keywords: ["ortam", "environment"],
+		assistant: "read",
+	},
+	assistantMemory: {
+		key: "assistantMemory",
+		profile: true,
+		category: "assistant",
+		label: null,
+		type: "custom",
+		parse: parseMemoryCards,
+		keywords: ["hafıza", "memory", "hatırla", "remember", "not", "note", "kart", "card", "bilgi"],
 		assistant: "read",
 	},
 	assistantMcpServers: {

@@ -105,7 +105,10 @@ test("environments: said once in Settings, told to the model in every chat; a se
 	await expect(editor.locator(".environment-plain")).toHaveCount(0);
 	await editor.getByLabel("Kullanılan ortam").selectOption({ label: "test" });
 	await expect(page.locator(".status-environment select option:checked")).toHaveText("Ortam: test");
-	await editor.locator(".environment-card").nth(1).scrollIntoViewIfNeeded();
+	// The section draws itself again once the keychain answers: scrolled to once it has.
+	await expect(async () => {
+		await editor.locator(".environment-card").nth(1).scrollIntoViewIfNeeded({ timeout: 1000 });
+	}).toPass();
 	await shot(page, "environments-settings");
 
 	// Nothing secret is in the settings file.

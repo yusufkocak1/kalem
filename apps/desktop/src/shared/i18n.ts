@@ -2423,6 +2423,28 @@ const en = {
 	envStatusNone: "No environment",
 	envEdit: "Edit environments…",
 	envSecretReplace: "new value",
+	memoryTitle: "Memory",
+	memoryHint:
+		"What the assistant is to remember, a card each: how tests are run, how things are named, who decides what. Say where each applies; the assistant reads the rest when a question touches it.",
+	memoryAdd: "Add a card",
+	memoryNewTitle: "New note",
+	memoryCardTitle: "Card title",
+	memoryCardText: "What to remember",
+	memoryRemove: "Delete the card {0}",
+	memoryScope: "Where it applies",
+	memoryEverywhere: "Everywhere",
+	memoryScopeModes: "Modes",
+	memoryScopeServers: "MCP servers",
+	memoryScopeRoles: "Team roles",
+	memoryPinned: "Always tell it in full (otherwise by its title, read when needed)",
+	memorySecretRefused:
+		"Not kept: this looks like a password or token. Keep it as a secret of an environment, and write {{secret:NAME}} here instead.",
+	memoryGoEnvironments: "Go to environments",
+	memoryEmpty: "No cards yet.",
+	memoryMoveContext:
+		"Your work context notes go with every question as they are. Move them into a card to choose where they apply.",
+	memoryMoveContextButton: "Move into a card",
+	memoryContextTitle: "Work context",
 } as const;
 
 export type Strings = { readonly [K in keyof typeof en]: string };
@@ -4856,6 +4878,28 @@ const tr: Strings = {
 	envStatusNone: "Ortam yok",
 	envEdit: "Ortamları düzenle…",
 	envSecretReplace: "yeni değer",
+	memoryTitle: "Hafıza",
+	memoryHint:
+		"Asistanın hatırlaması gerekenler, her biri bir kart: testlerin nasıl koşulduğu, nelerin nasıl adlandırıldığı, neye kimin karar verdiği. Her kartın nerede geçerli olduğunu seçin; asistan diğerlerini soru onlara değdiğinde okur.",
+	memoryAdd: "Kart ekle",
+	memoryNewTitle: "Yeni not",
+	memoryCardTitle: "Kart başlığı",
+	memoryCardText: "Hatırlanacak olan",
+	memoryRemove: "{0} kartını sil",
+	memoryScope: "Nerede geçerli",
+	memoryEverywhere: "Her yerde",
+	memoryScopeModes: "Modlar",
+	memoryScopeServers: "MCP sunucuları",
+	memoryScopeRoles: "Takım rolleri",
+	memoryPinned: "Her zaman tam metnini söyle (yoksa yalnız başlığı gider, gerektiğinde okunur)",
+	memorySecretRefused:
+		"Kaydedilmedi: bu bir şifre ya da token'a benziyor. Bir ortamın sırrı olarak saklayın ve buraya onun yerine {{secret:AD}} yazın.",
+	memoryGoEnvironments: "Ortamlara git",
+	memoryEmpty: "Henüz kart yok.",
+	memoryMoveContext:
+		"Çalışma bağlamı notlarınız her soruyla olduğu gibi gidiyor. Nerede geçerli olacağını seçmek için onları bir karta taşıyın.",
+	memoryMoveContextButton: "Karta taşı",
+	memoryContextTitle: "Çalışma bağlamı",
 };
 
 export function stringsFor(lang: Lang): Strings {
