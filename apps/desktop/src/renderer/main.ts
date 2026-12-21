@@ -730,6 +730,7 @@ const assistant = createAssistantPane({
 	modes: () => settings.assistantModes,
 	customModes: () => settings.assistantCustomModes,
 	orchestration: () => settings.assistantOrchestration,
+	memory: () => settings.assistantMemory,
 	openModeSettings: () => openSettings("modes"),
 	approvalMode: () => settings.assistantApprovals,
 	setApprovalMode: (mode) => updateSettings({ assistantApprovals: mode }),
@@ -1144,6 +1145,41 @@ function statusChip(
 const confluenceChip = statusChip("status-confluence", "Confluence", "confluence", () => {
 	if (!docks.shown().has("confluence")) updateSettings(revealPane(settings, "confluence"));
 });
+/** The environment in force, chosen in place; shown once there is one to choose. */
+const environmentSelect = el("select", {
+	class: "status-environment-select",
+	attrs: { "aria-label": t.envActive },
+});
+const environmentChip = el("label", {
+	class: "status-chip status-environment",
+	attrs: { title: t.envActive },
+	children: [icon("environment"), environmentSelect],
+});
+environmentChip.hidden = true;
+environmentSelect.addEventListener("change", () => {
+	if (environmentSelect.value === "\u0000edit") {
+		drawEnvironmentChip();
+		openSettings("assistant");
+		return;
+	}
+	updateSettings({ assistantEnvironment: environmentSelect.value });
+});
+function drawEnvironmentChip(): void {
+	const list = settings.assistantEnvironments;
+	environmentChip.hidden = list.length === 0;
+	const active = list.some((each) => each.id === settings.assistantEnvironment)
+		? settings.assistantEnvironment
+		: "";
+	environmentSelect.replaceChildren(
+		el("option", { text: t.envStatusNone, attrs: { value: "" } }),
+		...list.map((each) =>
+			el("option", { text: format(t.envStatus, each.name), attrs: { value: each.id } }),
+		),
+		el("option", { text: t.envEdit, attrs: { value: "\u0000edit" } }),
+	);
+	environmentSelect.value = active;
+	environmentChip.dataset.active = active === "" ? "" : "on";
+}
 const jiraChip = statusChip("status-jira", "Jira", "target", () => {
 	if (!docks.shown().has("jira")) updateSettings(revealPane(settings, "jira"));
 });
@@ -1396,6 +1432,7 @@ const statusBar = el("footer", {
 		docks.stripes.bottom,
 		profiles.chip,
 		profiles.hint,
+		environmentChip,
 		confluenceChip,
 		jiraChip,
 		extensionStatus,
@@ -2295,6 +2332,7 @@ function applySettings(): void {
 	assistantToggle.setAttribute("aria-expanded", String(settings.assistant));
 	if (settings.assistant) assistant.show();
 	assistant.settingsChanged();
+	drawEnvironmentChip();
 	docks.apply();
 	zoomSlider.value = String(settings.zoom);
 	zoomValue.textContent = `${settings.zoom}%`;

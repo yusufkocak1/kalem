@@ -62,6 +62,7 @@ import { connectJira, jiraConnection, registerJiraIpc } from "./jira-ipc.js";
 import { LocalNotesStore } from "./local-notes-store.js";
 import { KeptServers } from "./mcp-kept.js";
 import { programEnvironment } from "./mcp-probe.js";
+import { registerMemoryShareIpc } from "./memory-share-ipc.js";
 import { paletteCommands, runPaletteCommand } from "./menu.js";
 import { registerModeShareIpc } from "./mode-share-ipc.js";
 import { registerNetworkIpc } from "./network-ipc.js";
@@ -70,6 +71,8 @@ import type { PackageStore } from "./package.js";
 import { PACKAGE_ASSETS } from "./package.js";
 import { DOCUMENT_SCHEME } from "./protocol.js";
 import { relocateLinks } from "./relocate.js";
+import type { SecretStore } from "./secret-store.js";
+import { gateFor } from "./secret-store.js";
 import type { SettingsStore } from "./settings.js";
 import { specsOf } from "./specs.js";
 import { TemplateStore } from "./templates.js";
@@ -93,6 +96,8 @@ export interface IpcContext {
 	readonly jira: ConfluenceStore;
 	readonly assistant: AssistantStore;
 	readonly chats: ChatStore;
+	/** The environments' secrets. */
+	readonly secrets: SecretStore;
 	/** The open folders' file lists and texts, shared by Find in Files and the assistant. */
 	readonly indexes: WorkspaceIndexes;
 	/** The installed extensions' settings, for the assistant. */
@@ -174,6 +179,7 @@ export function registerIpc(ctx: IpcContext): AssistantService {
 		folder: join(app.getPath("userData"), "assistant-tools"),
 		node: process.execPath,
 		env: programEnvironment,
+		gate: (server) => gateFor(server, ctx.store.settings, ctx.secrets),
 	});
 	const { windows } = ctx;
 	const senderOf = (event: IpcMainInvokeEvent | IpcMainEvent): AppWindow => {
@@ -1021,6 +1027,12 @@ export function registerIpc(ctx: IpcContext): AssistantService {
 		senderOf,
 		changeSettings: ctx.changeSettings,
 	});
+	registerMemoryShareIpc({
+		store: ctx.store,
+		strings: ctx.strings,
+		senderOf,
+		changeSettings: ctx.changeSettings,
+	});
 	registerNetworkIpc({ log: networkLog, senderOf, setDebugMode: ctx.setDebugMode });
 
 	// The user's own notes on documents: in the app's data folder, never in a document.
@@ -1080,6 +1092,7 @@ export function registerIpc(ctx: IpcContext): AssistantService {
 			node: process.execPath,
 		}),
 		kept: keptServers,
+		secrets: ctx.secrets,
 		changeSettings: ctx.changeSettings,
 		changeLanguage: ctx.changeLanguage,
 		language: ctx.language,

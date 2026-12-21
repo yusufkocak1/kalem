@@ -6,6 +6,7 @@ import type { JiraServer, MentionUser } from "./confluence-insert.js";
 import type { ConfluenceSearchRequest, ConfluenceSearchResults } from "./confluence-search.js";
 import type { CustomMode } from "./custom-modes.js";
 import type { TextFormat } from "./encoding.js";
+import type { Environment } from "./environments.js";
 import type { ExtensionWorkspace } from "./extension-api.js";
 import type { Registry, RegistryEntry } from "./extension-registry.js";
 import type { ExtensionManifest, ExtensionPermissions, SettingValue } from "./extensions.js";
@@ -39,6 +40,7 @@ import type { WorklogContext, WorklogEntry } from "./jira-worklog.js";
 import type { LocalNote } from "./local-notes.js";
 import { defaultServers } from "./mcp-presets.js";
 import type { McpServer, McpToolList } from "./mcp-servers.js";
+import type { MemoryCard } from "./memory.js";
 import type { Mode, ModeSettings } from "./mode-config.js";
 import type { ModelOption } from "./models.js";
 import type { NetworkEntry, NetworkEvent, NetworkLogState } from "./network.js";
@@ -218,6 +220,12 @@ export interface Settings extends Typography {
 	readonly assistantCustomModes: readonly CustomMode[];
 	/** The teams: model classes, roles and playbooks, as the user changed them. */
 	readonly assistantOrchestration: OrchestrationSettings;
+	/** Where the work runs (local, test…): variables, and secrets by name (their values are in the keychain). */
+	readonly assistantEnvironments: readonly Environment[];
+	/** The environment in force, by id; empty for none. */
+	readonly assistantEnvironment: string;
+	/** What the user asked the assistant to remember, a card each, with where it applies. */
+	readonly assistantMemory: readonly MemoryCard[];
 	/** The assistant's MCP servers; each mode chooses which of them it uses. */
 	readonly assistantMcpServers: readonly McpServer[];
 	/** The extension catalogs the market lists, each trusted by its owner's key. */
@@ -366,6 +374,9 @@ export const DEFAULT_SETTINGS: Settings = {
 	assistantModes: {},
 	assistantCustomModes: [],
 	assistantOrchestration: DEFAULT_ORCHESTRATION,
+	assistantEnvironments: [],
+	assistantEnvironment: "",
+	assistantMemory: [],
 	assistantMcpServers: defaultServers(),
 	extensionRegistries: [],
 	kalemCatalog: true,
@@ -812,6 +823,11 @@ export interface AssistantStatus {
 	 * computer's folders; none was started. The user picks one to use it.
 	 */
 	readonly offered?: readonly string[];
+}
+
+/** What sharing memory came to, as the window says it. */
+export interface MemoryShareResult {
+	readonly message: string;
 }
 
 /** One question to the assistant; the reply comes through `onAssistantEvent`. */
@@ -1315,6 +1331,10 @@ export interface KalemBridge {
 	): Promise<ModeExportResult | null>;
 	/** Reads a mode from a file the user picks and, once they say so, adds it. */
 	assistantModeImport(): Promise<ModeImportResult | null>;
+	/** Writes the memory cards (and the environments, when asked) to a file the user picks. */
+	memoryExport(withEnvironments: boolean): Promise<MemoryShareResult | null>;
+	/** Takes in a shared memory file the user picks, once they say so. */
+	memoryImport(): Promise<MemoryShareResult | null>;
 	assistantToolCatalog(): Promise<
 		readonly {
 			readonly name: string;
@@ -1391,6 +1411,12 @@ export interface KalemBridge {
 	): Promise<void>;
 	/** Forgets the kinds of change allowed for this run of the app. */
 	assistantForgetPermissions(): Promise<void>;
+	/** An environment's secrets that have a value, by name; never their values. */
+	environmentSecrets(environment: string): Promise<{ names: string[]; encrypted: boolean }>;
+	/** Keeps a secret's value in the keychain; `null` forgets it. */
+	environmentSetSecret(environment: string, name: string, value: string | null): Promise<void>;
+	/** Forgets every secret of an environment that was removed. */
+	environmentForget(environment: string): Promise<void>;
 	/** Summarizes an API chat so far; a CLI compacts its own (`"cli"`). */
 	assistantCompact(sessionId: string): Promise<"done" | "cli" | "none">;
 	/** Claude Code's own slash commands on this computer: the user's, the folders', the plugins'. */
@@ -1625,6 +1651,8 @@ export const CHANNEL = {
 	assistantToolCatalog: "kalem:assistant-tool-catalog",
 	assistantModeExport: "kalem:assistant-mode-export",
 	assistantModeImport: "kalem:assistant-mode-import",
+	memoryExport: "kalem:memory-export",
+	memoryImport: "kalem:memory-import",
 	assistantLocate: "kalem:assistant-locate",
 	assistantUsePath: "kalem:assistant-use-path",
 	assistantSearch: "kalem:assistant-search",
@@ -1679,6 +1707,9 @@ export const CHANNEL = {
 	assistantToolCall: "kalem:assistant-tool-call",
 	assistantToolResult: "kalem:assistant-tool-result",
 	assistantForgetPermissions: "kalem:assistant-forget-permissions",
+	environmentSecrets: "kalem:environment-secrets",
+	environmentSetSecret: "kalem:environment-set-secret",
+	environmentForget: "kalem:environment-forget",
 	assistantCompact: "kalem:assistant-compact",
 	assistantCliCommands: "kalem:assistant-cli-commands",
 	mcpListTools: "kalem:mcp-list-tools",

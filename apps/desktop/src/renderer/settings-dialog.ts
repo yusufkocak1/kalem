@@ -43,9 +43,11 @@ import type { TemplateInfo } from "../shared/templates.js";
 import { BUILTIN_ID } from "../shared/templates.js";
 import { createAssistantSettings } from "./assistant-settings.js";
 import { el } from "./dom.js";
+import { createEnvironmentEditor } from "./environment-settings.js";
 import { createExtensionsSection } from "./extensions-settings.js";
 import { icon } from "./icons.js";
 import { createMcpSection } from "./mcp-editor.js";
+import { createMemoryEditor } from "./memory-settings.js";
 import { createModeEditor } from "./mode-settings.js";
 import { installFolds } from "./settings-fold.js";
 import { installHints } from "./settings-hints.js";
@@ -970,6 +972,48 @@ export function createSettingsDialog(options: SettingsDialogOptions): SettingsDi
 		["assistantOrchestration"],
 	);
 	refreshers.push(() => teamEditor.refresh());
+
+	// --- Environments and secrets -------------------------------------------------
+
+	const environmentEditor = createEnvironmentEditor({
+		t,
+		settings: options.settings,
+		update,
+		secrets: (environment) => bridge.environmentSecrets(environment),
+		setSecret: (environment, name, value) => bridge.environmentSetSecret(environment, name, value),
+		forget: (environment) => bridge.environmentForget(environment),
+	});
+	item(
+		"assistant",
+		[t.envTitle, t.envHint, ...settingDef("assistantEnvironments").keywords].join(" "),
+		withScope(
+			environmentEditor.element,
+			["assistantEnvironments", "assistantEnvironment"],
+			t.envTitle,
+		),
+		["assistantEnvironments", "assistantEnvironment"],
+	);
+	refreshers.push(() => environmentEditor.refresh());
+
+	// --- Memory cards ---------------------------------------------------------------
+
+	const memoryEditor = createMemoryEditor({
+		t,
+		settings: options.settings,
+		update,
+		openEnvironments: () =>
+			environmentEditor.element.scrollIntoView({ behavior: "smooth", block: "start" }),
+		exportMemory: async (withEnvironments) =>
+			(await bridge.memoryExport(withEnvironments))?.message ?? null,
+		importMemory: async () => (await bridge.memoryImport())?.message ?? null,
+	});
+	item(
+		"assistant",
+		[t.memoryTitle, t.memoryHint, ...settingDef("assistantMemory").keywords].join(" "),
+		withScope(memoryEditor.element, ["assistantMemory"], t.memoryTitle),
+		["assistantMemory"],
+	);
+	refreshers.push(() => memoryEditor.refresh());
 
 	// --- Templates ---------------------------------------------------------------
 

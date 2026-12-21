@@ -33,6 +33,7 @@ import {
 } from "../shared/claude.js";
 import type { LookupWay } from "../shared/confluence-tool.js";
 import { confluenceRequests, MAX_ROUNDS } from "../shared/confluence-tool.js";
+import { environmentPrompt, isVariableName, withEnvironment } from "../shared/environments.js";
 import type { Lang, Strings } from "../shared/i18n.js";
 import { format } from "../shared/i18n.js";
 import { jiraRequests } from "../shared/jira-tool.js";
@@ -44,6 +45,7 @@ import {
 	projectFolder,
 	withProject,
 } from "../shared/mcp-servers.js";
+import { MEMORY_GUIDE, memoryPrompt } from "../shared/memory.js";
 import type { ModelOption } from "../shared/models.js";
 import { claudeModelName, claudeModelOptions, copilotModelOptions } from "../shared/models.js";
 import {
@@ -116,12 +118,15 @@ import type { KeptServers } from "./mcp-kept.js";
 import { ModelCatalog } from "./model-catalog.js";
 import { networkLog } from "./network-log.js";
 import { ReviewRun, ReviewRuns } from "./review-run.js";
+import type { SecretStore } from "./secret-store.js";
+import { environmentNow } from "./secret-store.js";
 import { StepRun } from "./step-run.js";
 import { TaskRun } from "./task-run.js";
 import "./assistant-app-tools.js";
 import "./assistant-extension-tools.js";
 import "./assistant-form-tools.js";
 import "./assistant-wait-tools.js";
+import "./assistant-memory-tools.js";
 import "./assistant-analysis-tools.js";
 import "./assistant-spec-tools.js";
 import "./assistant-external-tools.js";
@@ -178,6 +183,8 @@ export interface AssistantIpcContext {
 	readonly tools: AssistantToolServer;
 	/** The assistant's MCP servers kept running between questions. */
 	readonly kept: KeptServers;
+	/** The environments' secrets. */
+	readonly secrets: SecretStore;
 	/** Changes settings as the menus do: every window follows. */
 	changeSettings(patch: Partial<Settings>): void;
 	changeLanguage(language: Lang | null): void;
@@ -404,6 +411,22 @@ export function registerAssistantIpc(ctx: AssistantIpcContext): AssistantService
 		if (typeof id === "string") rendererCalls.answer(id, answer);
 	});
 	ipcMain.handle(CHANNEL.assistantForgetPermissions, () => gate.forgetSession());
+	ipcMain.handle(CHANNEL.environmentSecrets, async (_event, environment: unknown) => ({
+		names: typeof environment === "string" ? await ctx.secrets.names(environment) : [],
+		encrypted: ctx.secrets.encrypted,
+	}));
+	ipcMain.handle(
+		CHANNEL.environmentSetSecret,
+		async (_event, environment: unknown, name: unknown, value: unknown) => {
+			if (typeof environment !== "string" || !isVariableName(name))
+				throw new Error("Invalid secret");
+			if (value !== null && typeof value !== "string") throw new Error("Invalid secret");
+			await ctx.secrets.set(environment, name, value === null ? null : value.slice(0, 20_000));
+		},
+	);
+	ipcMain.handle(CHANNEL.environmentForget, async (_event, environment: unknown) => {
+		if (typeof environment === "string") await ctx.secrets.forget(environment);
+	});
 
 	// Where a proposed change's file is, so the window can open it and review the change there.
 	ipcMain.handle(CHANNEL.assistantEditPath, (_event, id: unknown) =>
@@ -814,35 +837,53 @@ export function registerAssistantIpc(ctx: AssistantIpcContext): AssistantService
 		// Those kept running are started once, and the CLI is given a stand-in that reaches them.
 		ctx.kept.retain(ctx.store.settings.assistantMcpServers);
 		const offHere = new Set(ctx.store.settings.assistantMcpOff);
-		const workContext = workContextPrompt(
-			ctx.store.activeProfile?.name ?? null,
-			ctx.store.settings,
-		);
+		// The environment in force: its variables and secrets' names go to the model, the values to servers.
+		const environment = await environmentNow(ctx.store.settings, ctx.secrets);
+		const baseContext = [
+			workContextPrompt(ctx.store.activeProfile?.name ?? null, ctx.store.settings),
+			environmentPrompt(environment.environment),
+		]
+			.filter((part) => part !== "")
+			.join("\n\n");
 		const servers = await ctx.kept.bridge(
-			withProject(
-				modeServers(
-					reach,
-					modeSettings,
-					customModes,
-					ctx.store.settings.assistantMcpServers.filter((server) => !offHere.has(server.name)),
-				),
-				projectFolder(
-					// The Files pane's folders go with every question: one added besides them was picked for it.
-					collected.roots.find(
-						(root) =>
-							!ctx.store.state.workspaces.some(
-								(open) =>
-									sameKey(resolve(open), process.platform) ===
-									sameKey(resolve(root), process.platform),
-							),
+			withEnvironment(
+				withProject(
+					modeServers(
+						reach,
+						modeSettings,
+						customModes,
+						ctx.store.settings.assistantMcpServers.filter((server) => !offHere.has(server.name)),
 					),
-					ctx.store.state.workspaces[0],
-					activeTab !== undefined && activeTab.path !== null && activeTab.remote === null
-						? dirname(activeTab.path)
-						: null,
+					projectFolder(
+						// The Files pane's folders go with every question: one added besides them was picked for it.
+						collected.roots.find(
+							(root) =>
+								!ctx.store.state.workspaces.some(
+									(open) =>
+										sameKey(resolve(open), process.platform) ===
+										sameKey(resolve(root), process.platform),
+								),
+						),
+						ctx.store.state.workspaces[0],
+						activeTab !== undefined && activeTab.path !== null && activeTab.remote === null
+							? dirname(activeTab.path)
+							: null,
+					),
 				),
+				environment.environment,
+				environment.values,
 			),
+		); // The user's memory cards for this question: by its modes and the servers it uses.
+		const serversInUse = servers.filter((server) => server.enabled).map((server) => server.name);
+		const contextWith = (memory: string): string =>
+			[baseContext, memory, MEMORY_GUIDE].filter((part) => part !== "").join("\n\n");
+		const workContext = contextWith(
+			memoryPrompt(ctx.store.settings.assistantMemory, {
+				modes: modeList(askedModes).filter((each): each is string => typeof each === "string"),
+				servers: serversInUse,
+			}),
 		);
+
 		// The document template picked for this question, whatever the mode: the model works by it.
 		const pickedTemplate =
 			typeof request.template === "string" && request.template !== ""
@@ -892,6 +933,41 @@ export function registerAssistantIpc(ctx: AssistantIpcContext): AssistantService
 			renderer: (name, input) => rendererCalls.call(sender, chatId, name, input),
 			readExternal: false,
 			findings: [],
+			keepSecret: async (name, value, server) => {
+				const settings = ctx.store.settings;
+				const now =
+					settings.assistantEnvironments.find(
+						(each) => each.id === settings.assistantEnvironment,
+					) ?? null;
+				const target = now ?? {
+					id: `env-${randomUUID().slice(0, 8)}`,
+					name: t.envDefaultName,
+					variables: {},
+					secrets: [],
+				};
+				const kept = target.secrets.find((each) => each.name === name);
+				const secrets = [
+					...target.secrets.filter((each) => each.name !== name),
+					{
+						name,
+						allowedFor: [
+							...new Set([...(kept?.allowedFor ?? []), ...(server === null ? [] : [server])]),
+						],
+					},
+				];
+				const changed = { ...target, secrets };
+				await ctx.secrets.set(target.id, name, value);
+				ctx.changeSettings({
+					assistantEnvironments:
+						now === null
+							? [...settings.assistantEnvironments, changed]
+							: settings.assistantEnvironments.map((each) =>
+									each.id === target.id ? changed : each,
+								),
+					assistantEnvironment: target.id,
+				});
+				return target.name;
+			},
 		};
 		const approve = approver(gate, sender, chatId, () => tools.readExternal);
 		const offered = toolsFor(tools);
@@ -1044,7 +1120,13 @@ export function registerAssistantIpc(ctx: AssistantIpcContext): AssistantService
 							mode: role.mode,
 							modes: modeSettings,
 							custom: customModes,
-							workContext,
+							workContext: contextWith(
+								memoryPrompt(ctx.store.settings.assistantMemory, {
+									modes: [role.mode],
+									servers: serversInUse,
+									role: role.name,
+								}),
+							),
 							document: tools.document,
 							template: templateGiven,
 						}),

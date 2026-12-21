@@ -348,6 +348,17 @@ export interface KeptServersOptions {
 	readonly node: string;
 	/** The environment servers start with. */
 	readonly env: () => NodeJS.ProcessEnv;
+	/**
+	 * What a tool call to a server goes through: the environment's secrets
+	 * written in for it (`{{secret:NAME}}`), and masked in what comes back.
+	 */
+	readonly gate?: (server: string) => Promise<SecretGate | null>;
+}
+
+/** Secrets into a server's tool calls and out of its answers. */
+export interface SecretGate {
+	fill(input: unknown): { input: unknown; denied: readonly string[] };
+	mask(value: unknown): unknown;
 }
 
 /** The servers kept running, by name, and the endpoint the stand-ins reach them at. */
@@ -481,8 +492,40 @@ export class KeptServers {
 				reply(200, {});
 				return;
 			}
-			const answer = await server.answer(session, message as Message);
-			reply(200, answer === null ? {} : { message: answer });
+			const gate =
+				(message as Message).method === "tools/call" && typeof name === "string"
+					? ((await this.#options.gate?.(name).catch(() => null)) ?? null)
+					: null;
+			if (gate === null) {
+				const answer = await server.answer(session, message as Message);
+				reply(200, answer === null ? {} : { message: answer });
+				return;
+			}
+			const params = ((message as Message).params ?? {}) as Message;
+			const filled = gate.fill(params.arguments);
+			if (filled.denied.length > 0) {
+				reply(200, {
+					message: {
+						jsonrpc: "2.0",
+						id: (message as Message).id,
+						result: {
+							isError: true,
+							content: [
+								{
+									type: "text",
+									text: `Not run: ${filled.denied.map((each) => `{{secret:${each}}}`).join(", ")} may not be given to this server, or has no value. Ask the user to set it in Settings → Assistant → Environments.`,
+								},
+							],
+						},
+					},
+				});
+				return;
+			}
+			const answer = await server.answer(session, {
+				...(message as Message),
+				params: { ...params, arguments: filled.input },
+			});
+			reply(200, answer === null ? {} : { message: gate.mask(answer) });
 		} catch (error) {
 			reply(200, { error: error instanceof Error ? error.message : String(error) });
 		}

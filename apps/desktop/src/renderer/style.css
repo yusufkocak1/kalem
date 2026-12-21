@@ -15606,3 +15606,170 @@ dialog {
 .team-sample-note {
 	margin: 0;
 }
+
+/* --- Environments ------------------------------------------------------------------------ */
+
+.status-environment {
+	position: relative;
+	gap: 4px;
+}
+
+.status-environment[data-active="on"] {
+	color: var(--app-accent);
+}
+
+.status-environment-select {
+	max-width: 180px;
+	padding: 0 2px;
+	border: 0;
+	background: transparent;
+	color: inherit;
+	font: inherit;
+	cursor: pointer;
+}
+
+.environment-editor {
+	display: grid;
+	gap: 12px;
+}
+
+.environment-block {
+	display: grid;
+	gap: 6px;
+}
+
+.environment-rows {
+	display: grid;
+	gap: 6px;
+	margin: 0;
+	padding: 0;
+	list-style: none;
+}
+
+.environment-row {
+	display: grid;
+	grid-template-columns: minmax(170px, 1fr) minmax(0, 1.3fr) auto auto auto;
+	align-items: center;
+	gap: 6px;
+}
+
+.environment-secret {
+	display: grid;
+	gap: 4px;
+	padding-bottom: 6px;
+	border-bottom: 1px dashed var(--app-border);
+}
+
+.environment-allowed {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: 4px 12px;
+}
+
+.environment-state {
+	padding: 1px 8px;
+	border-radius: 999px;
+	background: var(--app-pressed);
+	color: var(--app-muted);
+	font-size: 11px;
+	font-weight: 700;
+	white-space: nowrap;
+}
+
+.environment-state.kept {
+	color: var(--app-ok, #1f7a3d);
+}
+
+.environment-dot {
+	width: 10px;
+	height: 10px;
+	border-radius: 50%;
+	background: var(--app-accent);
+	flex: none;
+}
+
+.environment-plain {
+	display: grid;
+	gap: 6px;
+	padding: 10px 12px;
+	border: 1px solid var(--app-warning, #a15c00);
+	border-radius: 8px;
+}
+
+.environment-plain .environment-row {
+	grid-template-columns: minmax(0, 1fr) auto;
+}
+
+/* --- Memory cards ------------------------------------------------------------------------ */
+
+.memory-editor {
+	display: grid;
+	gap: 12px;
+}
+
+.memory-card[data-pinned] {
+	border-color: var(--app-accent);
+}
+
+.memory-title {
+	flex: 1;
+	font-weight: 700;
+}
+
+.memory-where > summary {
+	display: flex;
+	gap: 8px;
+	align-items: baseline;
+	cursor: pointer;
+	color: var(--app-muted);
+	font-size: 12px;
+}
+
+.memory-where-now {
+	color: var(--app-accent);
+	font-weight: 600;
+}
+
+.memory-scope {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: 6px;
+	margin-top: 6px;
+}
+
+.memory-chip {
+	display: inline-flex;
+	align-items: center;
+	gap: 4px;
+	padding: 2px 8px 2px 4px;
+	border: 1px solid var(--app-border);
+	border-radius: 999px;
+	font-size: 12px;
+	cursor: pointer;
+}
+
+.memory-chip:has(input:checked) {
+	border-color: var(--app-accent);
+	color: var(--app-accent);
+}
+
+.memory-refused {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 8px;
+	align-items: center;
+}
+
+.memory-share {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: 6px 16px;
+}
+
+.memory-share > p {
+	flex-basis: 100%;
+	margin: 0;
+}

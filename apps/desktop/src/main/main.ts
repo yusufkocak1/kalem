@@ -51,6 +51,7 @@ import { PackageStore } from "./package.js";
 import { pathKey } from "./path-key.js";
 import { EXTENSION_SCHEME, handleDocumentScheme, registerDocumentScheme } from "./protocol.js";
 import { ProxyManager, registerProxyIpc } from "./proxy.js";
+import { SecretStore } from "./secret-store.js";
 import type { StoredSession } from "./session-store.js";
 import { SessionStore } from "./session-store.js";
 import { MAX_WORKSPACES, SettingsStore } from "./settings.js";
@@ -115,6 +116,7 @@ function start(): void {
 	const jira = new ConfluenceStore(join(app.getPath("userData"), "jira.json"), secrets);
 	const assistant = new AssistantStore(join(app.getPath("userData"), "assistant.json"), secrets);
 	const chats = new ChatStore(join(app.getPath("userData"), "assistant-chats.json"));
+	const secretStore = new SecretStore(join(app.getPath("userData"), "secrets.json"), secrets);
 	const extensionStore = new ExtensionStore(join(app.getPath("userData"), "extensions"), secrets);
 	const copilotLogin = new CopilotLogin(
 		new ConfluenceStore(join(app.getPath("userData"), "copilot-github.json"), secrets),
@@ -761,6 +763,7 @@ function start(): void {
 			jira,
 			assistant,
 			chats,
+			secrets: secretStore,
 			indexes,
 			extensionSettings: {
 				async list() {
