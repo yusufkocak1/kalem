@@ -908,6 +908,7 @@ export function registerAssistantIpc(ctx: AssistantIpcContext): AssistantService
 				return clis[cliProgram].launch;
 			},
 			copilotUsesMcp,
+			copilotIsolation: () => copilotIsolationArgs([MCP_SERVER]),
 			openTools: (agentTools, run) => ctx.tools.open(() => agentTools, run),
 			sender,
 			folder: agentFolder,

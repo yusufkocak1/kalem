@@ -113,7 +113,7 @@ export function createTeamEditor(options: TeamEditorOptions): {
 } {
 	const { t } = options;
 	let config: AssistantConfig | null = null;
-	const element = el("div", { class: "settings-block mode-editor team-editor" });
+	const element = el("div", { class: "settings-block team-editor" });
 
 	const current = (): OrchestrationSettings => options.settings().assistantOrchestration;
 	const save = (next: OrchestrationSettings): void => {

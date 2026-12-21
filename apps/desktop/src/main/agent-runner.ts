@@ -74,6 +74,8 @@ export interface AgentOutcome {
 export interface RunnerDeps {
 	launch(program: CliProgram): Promise<CliLaunch | null>;
 	copilotUsesMcp(): Promise<boolean>;
+	/** Copilot's arguments that turn off the MCP servers Kalem did not choose. */
+	copilotIsolation(): Promise<readonly string[]>;
 	openTools(
 		definitions: readonly ToolDefinition[],
 		run: (name: string, input: unknown) => Promise<ToolResult>,
@@ -271,6 +273,7 @@ async function runCliAgent(
 						sessionId: randomUUID(),
 						model: job.model.connection.model,
 						folders: deps.folders,
+						isolation: await deps.copilotIsolation(),
 						...(mcp === null ? {} : { mcpConfig: mcp.copilot }),
 					});
 		await runCli(
