@@ -200,6 +200,6 @@ How to search well:
 A page read says where it sits, who created and last changed it and its labels. What Confluence fills in when the page is shown is marked ⟦like this⟧ where it stands: a Jira issue table (read its JQL with jira_search), a page included from another (find and read it), a draw.io or Gliffy diagram, an attached file, a list of pages. Follow them when the question needs them.${
 		way === "block"
 			? ""
-			: " Further tools: confluence_get_attachment lists a page's attachments and reads one (text files and Word documents as text; pictures, diagrams and screenshots are shown to you); confluence_page_history lists a page's versions and shows what a version changed; confluence_find_user finds a person by name; confluence_cql pages through results with `next`."
+			: " Further tools: confluence_get_attachment lists a page's attachments and reads one (text files and Word documents as text; pictures, diagrams and screenshots are shown to you); confluence_upload_attachment attaches a file (text you write, or a workspace file), confluence_edit_attachment edits a text attachment as its new version, confluence_delete_attachment deletes one; confluence_page_history lists a page's versions and shows what a version changed; confluence_find_user finds a person by name; confluence_cql pages through results with `next`."
 	}`;
 }

@@ -12,7 +12,7 @@
 
 import { execFile } from "node:child_process";
 import type { Dirent } from "node:fs";
-import { mkdir, readdir, realpath, stat, writeFile } from "node:fs/promises";
+import { mkdir, readdir, readFile, realpath, stat, writeFile } from "node:fs/promises";
 import { basename, dirname, extname, isAbsolute, join, normalize, relative, sep } from "node:path";
 import type { ProposedEdit } from "../shared/claude.js";
 import { encodeText, willConvertToUtf8 } from "../shared/encoding.js";
@@ -594,6 +594,27 @@ export class Workspace {
 		if (raw.trim() === "" || raw.trim() === ".") return this.roots[0] ?? null;
 		const target = this.#resolve(raw);
 		return target === null ? null : join(target.root, target.path);
+	}
+
+	/** A workspace file's bytes and name, or why they cannot be had. */
+	async fileBytes(
+		raw: string,
+		maxBytes: number,
+	): Promise<{ name: string; bytes: Uint8Array } | string> {
+		const target = this.#resolve(raw);
+		if (target === null || target.path === "") return `"${raw}" is not a file of the workspace.`;
+		const absolute = join(target.root, target.path);
+		try {
+			if (!isInside(await realpath(absolute), [await realpath(target.root)])) {
+				return `"${raw}" is not a file of the workspace.`;
+			}
+			const info = await stat(absolute);
+			if (!info.isFile()) return `"${raw}" is not a file.`;
+			if (info.size > maxBytes) return `"${raw}" is too large to upload.`;
+			return { name: basename(absolute), bytes: new Uint8Array(await readFile(absolute)) };
+		} catch {
+			return `"${raw}" cannot be read; list the files to see what is there.`;
+		}
 	}
 
 	async #all(): Promise<FolderIndex[]> {

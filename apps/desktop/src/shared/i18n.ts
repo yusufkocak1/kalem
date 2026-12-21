@@ -1505,6 +1505,9 @@ const en = {
 	approvalConfluenceReplace: "Replace the whole Confluence page “{0}”",
 	approvalConfluenceCreate: "Create the Confluence page “{0}” in {1}",
 	approvalConfluenceParent: "Under the page {0}",
+	approvalConfluenceAttach: "Attach “{1}” to the Confluence page “{0}”",
+	approvalConfluenceAttachVersion: "Upload a new version of “{1}” on the Confluence page “{0}”",
+	approvalConfluenceAttachDelete: "Delete “{1}” from the Confluence page “{0}”",
 	slashTrace: "Make a traceability table",
 	tracePrompt:
 		"Make a traceability table of this document: each requirement (FR, BR, NFR) with its Jira issue, its test and a note, from what the document and Jira say. Put it under the document's traceability section with document_edit.",
@@ -3746,6 +3749,9 @@ const tr: Strings = {
 	approvalConfluenceReplace: "“{0}” Confluence sayfasının tamamını değiştir",
 	approvalConfluenceCreate: "{1} alanında “{0}” Confluence sayfasını oluştur",
 	approvalConfluenceParent: "{0} sayfasının altında",
+	approvalConfluenceAttach: "“{0}” Confluence sayfasına “{1}” dosyasını ekle",
+	approvalConfluenceAttachVersion: "“{0}” Confluence sayfasındaki “{1}” ekinin yeni sürümünü yükle",
+	approvalConfluenceAttachDelete: "“{0}” Confluence sayfasındaki “{1}” ekini sil",
 	slashTrace: "İzlenebilirlik tablosu oluştur",
 	tracePrompt:
 		"Bu belgenin izlenebilirlik tablosunu oluştur: her gereksinim (FR, BR, NFR) için Jira kaydı, testi ve notu; belgenin ve Jira'nın söylediklerinden. Tabloyu document_edit ile belgenin izlenebilirlik bölümüne koy.",
