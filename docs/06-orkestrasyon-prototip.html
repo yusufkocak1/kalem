@@ -1,0 +1,438 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Kalem — Orkestrasyon Prototipi</title>
+<style>
+:root {
+	--bg: #f6f7f6; --panel: #fff; --ink: #1d2523; --muted: #66726f; --line: #dfe5e3;
+	--accent: #0f4e4a; --accent-soft: #e3efed; --warn: #a15c00; --warn-soft: #fff3e0;
+	--ok: #1f7a3d; --ok-soft: #e5f4ea; --bad: #b3261e; --bad-soft: #fbe9e7;
+}
+* { box-sizing: border-box; }
+body { margin: 0; font: 14px/1.45 system-ui, -apple-system, "Segoe UI", sans-serif; background: var(--bg); color: var(--ink); }
+header { padding: 14px 20px; border-bottom: 1px solid var(--line); background: var(--panel); display: flex; align-items: baseline; gap: 12px; }
+header h1 { font-size: 17px; margin: 0; }
+header span { color: var(--muted); font-size: 13px; }
+main { display: grid; grid-template-columns: 330px 1fr 280px; gap: 14px; padding: 14px; align-items: start; }
+section { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 14px; }
+h2 { font-size: 13px; text-transform: uppercase; letter-spacing: .04em; color: var(--muted); margin: 0 0 10px; }
+.role { display: grid; grid-template-columns: 1fr; gap: 4px; padding: 8px 0; border-top: 1px solid var(--line); }
+.role:first-of-type { border-top: 0; }
+.role b { font-size: 13px; }
+.role small { color: var(--muted); }
+select, input[type=text] { width: 100%; padding: 6px 8px; border: 1px solid var(--line); border-radius: 6px; font: inherit; background: #fff; }
+label.row { display: flex; justify-content: space-between; align-items: center; gap: 8px; margin: 8px 0; font-size: 13px; }
+label.row input[type=range] { width: 120px; }
+button { font: inherit; border: 1px solid var(--accent); background: var(--accent); color: #fff; padding: 7px 12px; border-radius: 6px; cursor: pointer; }
+button.ghost { background: #fff; color: var(--accent); }
+button:disabled { opacity: .45; cursor: default; }
+.buttons { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 10px; }
+.goal { display: flex; gap: 8px; margin-bottom: 12px; }
+.goal input { flex: 1; }
+.board { display: flex; gap: 8px; overflow-x: auto; padding-bottom: 6px; margin-bottom: 12px; }
+.node { min-width: 128px; border: 1px solid var(--line); border-radius: 8px; padding: 8px; font-size: 12px; background: #fff; transition: border-color .2s, background .2s; }
+.node .who { font-weight: 600; font-size: 13px; }
+.node .model { color: var(--muted); }
+.node .state { margin-top: 6px; display: inline-block; padding: 1px 7px; border-radius: 99px; background: #eef1f0; }
+.node.active { border-color: var(--accent); background: var(--accent-soft); animation: pulse 1.2s infinite; }
+.node.done .state { background: var(--ok-soft); color: var(--ok); }
+.node.changes .state { background: var(--warn-soft); color: var(--warn); }
+.node.blocked .state { background: var(--bad-soft); color: var(--bad); }
+@keyframes pulse { 50% { box-shadow: 0 0 0 4px var(--accent-soft); } }
+.log { display: flex; flex-direction: column; gap: 8px; max-height: 62vh; overflow-y: auto; }
+.entry { border: 1px solid var(--line); border-radius: 8px; padding: 9px 11px; background: #fff; }
+.entry .head { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; margin-bottom: 4px; }
+.badge { font-size: 11px; padding: 1px 7px; border-radius: 99px; background: var(--accent-soft); color: var(--accent); font-weight: 600; }
+.badge.model { background: #eef1f0; color: var(--muted); font-weight: 500; }
+.badge.done { background: var(--ok-soft); color: var(--ok); }
+.badge.needs_changes { background: var(--warn-soft); color: var(--warn); }
+.badge.blocked { background: var(--bad-soft); color: var(--bad); }
+pre { margin: 6px 0 0; padding: 8px; background: #f3f5f4; border-radius: 6px; font-size: 11.5px; overflow-x: auto; white-space: pre-wrap; }
+.card { border: 1px solid var(--accent); background: var(--accent-soft); border-radius: 8px; padding: 10px 12px; }
+.card.warn { border-color: var(--warn); background: var(--warn-soft); }
+.card ol { margin: 6px 0 0 18px; padding: 0; }
+table { width: 100%; border-collapse: collapse; font-size: 12.5px; }
+td, th { padding: 5px 4px; border-bottom: 1px solid var(--line); text-align: left; }
+th { color: var(--muted); font-weight: 500; }
+td.num { text-align: right; font-variant-numeric: tabular-nums; }
+.bar { height: 6px; background: #eef1f0; border-radius: 3px; margin-top: 8px; overflow: hidden; }
+.bar > div { height: 100%; background: var(--accent); width: 0; transition: width .3s; }
+.bar.over > div { background: var(--bad); }
+.note { color: var(--muted); font-size: 12px; margin-top: 10px; }
+.empty { color: var(--muted); padding: 30px 0; text-align: center; }
+@media (max-width: 1100px) { main { grid-template-columns: 1fr; } }
+</style>
+</head>
+<body>
+<header>
+	<h1>Kalem Asistanı — Orkestrasyon Prototipi</h1>
+	<span>Simülasyon: model çağrısı yok, akış ve maliyetler temsilidir.</span>
+</header>
+<main>
+	<section>
+		<h2>Takım</h2>
+		<div id="roles"></div>
+		<h2 style="margin-top:14px">Akış ayarları</h2>
+		<label class="row">Strateji
+			<select id="strategy" style="width:150px">
+				<option value="fixed">Sabit akış</option>
+				<option value="managed">Yönetici karar verir</option>
+			</select>
+		</label>
+		<label class="row">En fazla döngü <span><input id="maxLoops" type="range" min="0" max="4" value="2"> <b id="maxLoopsOut">2</b></span></label>
+		<label class="row">Tester bulgu bulma olasılığı <span><input id="failRate" type="range" min="0" max="100" value="60"> <b id="failRateOut">%60</b></span></label>
+		<label class="row">Bütçe (bin token) <span><input id="budget" type="range" min="50" max="400" step="10" value="200"> <b id="budgetOut">200k</b></span></label>
+		<label class="row">Diff kartlarını otomatik onayla <input id="autoApprove" type="checkbox"></label>
+	</section>
+
+	<section>
+		<div class="goal">
+			<input id="goal" type="text" value="PRJ-123 story'si için analizi yaz, incele, sonra geliştir ve test et.">
+			<button type="button" id="start">Gönder</button>
+		</div>
+		<div class="board" id="board"></div>
+		<div class="log" id="log"><div class="empty">Bir görev yaz ve <b>Gönder</b>'e bas. Önce yönetici bir plan önerecek.</div></div>
+		<div class="buttons">
+			<button type="button" id="step" class="ghost" disabled>Sonraki adım</button>
+			<button type="button" id="play" class="ghost" disabled>Sonuna kadar oynat</button>
+			<button type="button" id="reset" class="ghost">Sıfırla</button>
+		</div>
+	</section>
+
+	<section>
+		<h2>Maliyet (rol bazında)</h2>
+		<table>
+			<thead><tr><th>Rol</th><th class="num">Tur</th><th class="num">Token</th><th class="num">Birim</th></tr></thead>
+			<tbody id="usage"></tbody>
+			<tfoot><tr><th>Toplam</th><th></th><th class="num" id="totalTokens">0</th><th class="num" id="totalCost">0</th></tr></tfoot>
+		</table>
+		<div class="bar" id="budgetBar"><div></div></div>
+		<p class="note">"Birim": göreli maliyet (Opus=15, Sonnet=3, Haiku=1, Gemini flash=0.5, abonelik/yerel=0 / 1k token). Gerçek fiyat değildir.</p>
+		<p class="note">Yönetici yalnız <code>summary</code> görür, bu yüzden pahalı model az token harcar. Yöneticiyi Haiku'ya, Developer'ı Opus'a alıp farkı izle.</p>
+	</section>
+</main>
+
+<script>
+const MODELS = [
+	{ id: "api-opus", label: "Claude API · Opus", rate: 15 },
+	{ id: "api-sonnet", label: "Claude API · Sonnet", rate: 3 },
+	{ id: "api-haiku", label: "Claude API · Haiku", rate: 1 },
+	{ id: "cc-sonnet", label: "Claude Code · sonnet", rate: 3 },
+	{ id: "copilot-gpt5", label: "Copilot CLI · gpt-5", rate: 0, note: "abonelik" },
+	{ id: "copilot-sonnet", label: "Copilot CLI · claude-sonnet", rate: 0, note: "abonelik" },
+	{ id: "gemini-flash", label: "Gemini · flash", rate: 0.5 },
+	{ id: "ollama", label: "Ollama · yerel", rate: 0, note: "yerel" },
+];
+
+const ROLES = [
+	{ id: "manager", name: "Yönetici", hint: "Planlar, dağıtır, özetler. Yazmaz.", model: "api-opus" },
+	{ id: "analyst", name: "Analist", hint: "Jira'yı okur, şablonla analiz yazar.", model: "cc-sonnet" },
+	{ id: "reviewer", name: "Reviewer", hint: "Analizi lint + checklist ile inceler.", model: "gemini-flash" },
+	{ id: "developer", name: "Developer", hint: "Kabul kriterlerine göre diff önerir.", model: "copilot-gpt5" },
+	{ id: "tester", name: "Tester", hint: "Diff'leri kabul kriterlerine karşı kontrol eder.", model: "api-haiku" },
+];
+
+const TOKENS = { manager: 2600, analyst: 21000, reviewer: 11000, developer: 26000, tester: 7000 };
+
+const $ = (id) => document.getElementById(id);
+const roleById = (id) => ROLES.find((role) => role.id === id);
+const modelOf = (roleId) => MODELS.find((model) => model.id === roleById(roleId).model);
+
+let state;
+
+function freshState() {
+	return {
+		queue: [],
+		nodes: [],
+		usage: Object.fromEntries(ROLES.map((role) => [role.id, { turns: 0, tokens: 0, cost: 0 }])),
+		loops: { review: 0, test: 0 },
+		phase: "idle",
+		edits: 0,
+	};
+}
+
+function renderRoles() {
+	$("roles").innerHTML = "";
+	for (const role of ROLES) {
+		const box = document.createElement("div");
+		box.className = "role";
+		const options = MODELS.map((model) =>
+			`<option value="${model.id}" ${model.id === role.model ? "selected" : ""}>${model.label}${model.note ? ` (${model.note})` : ""}</option>`).join("");
+		box.innerHTML = `<b>${role.name}</b><small>${role.hint}</small><select data-role="${role.id}">${options}</select>`;
+		box.querySelector("select").addEventListener("change", (event) => {
+			role.model = event.target.value;
+			renderBoard();
+		});
+		$("roles").append(box);
+	}
+}
+
+function renderBoard() {
+	$("board").innerHTML = "";
+	for (const node of state.nodes) {
+		const element = document.createElement("div");
+		const statusClass = { done: "done", needs_changes: "changes", blocked: "blocked" }[node.status] ?? "";
+		element.className = `node ${node.active ? "active" : ""} ${statusClass}`;
+		const label = { done: "bitti", needs_changes: "düzeltme lazım", blocked: "takıldı" }[node.status] ?? (node.active ? "çalışıyor" : "sırada");
+		element.innerHTML = `<div class="who">${roleById(node.role).name}${node.round > 1 ? ` ↺${node.round}` : ""}</div><div class="model">${modelOf(node.role).label}</div><span class="state">${label}</span>`;
+		$("board").append(element);
+	}
+}
+
+function renderUsage() {
+	let tokens = 0;
+	let cost = 0;
+	$("usage").innerHTML = ROLES.map((role) => {
+		const usage = state.usage[role.id];
+		tokens += usage.tokens;
+		cost += usage.cost;
+		return `<tr><td>${role.name}</td><td class="num">${usage.turns}</td><td class="num">${(usage.tokens / 1000).toFixed(1)}k</td><td class="num">${usage.cost.toFixed(1)}</td></tr>`;
+	}).join("");
+	$("totalTokens").textContent = `${(tokens / 1000).toFixed(1)}k`;
+	$("totalCost").textContent = cost.toFixed(1);
+	const budget = Number($("budget").value) * 1000;
+	$("budgetBar").firstElementChild.style.width = `${Math.min(100, (tokens / budget) * 100)}%`;
+	$("budgetBar").classList.toggle("over", tokens > budget);
+	return tokens > budget;
+}
+
+function addEntry(html) {
+	if ($("log").querySelector(".empty")) $("log").innerHTML = "";
+	const entry = document.createElement("div");
+	entry.innerHTML = html;
+	$("log").append(entry.firstElementChild);
+	$("log").scrollTop = $("log").scrollHeight;
+	return $("log").lastElementChild;
+}
+
+function charge(roleId, factor = 1) {
+	const tokens = Math.round(TOKENS[roleId] * factor * (0.85 + Math.random() * 0.3));
+	const usage = state.usage[roleId];
+	usage.turns += 1;
+	usage.tokens += tokens;
+	usage.cost += (tokens / 1000) * modelOf(roleId).rate;
+	return tokens;
+}
+
+function resultEntry(roleId, task, result, tokens) {
+	const model = modelOf(roleId);
+	return addEntry(`<div class="entry">
+		<div class="head"><span class="badge">${roleById(roleId).name}</span><span class="badge model">${model.label}</span><span class="badge ${result.status}">${result.status}</span><small style="color:var(--muted)">${(tokens / 1000).toFixed(1)}k token</small></div>
+		<div>${task}</div>
+		<pre>submit_result(${JSON.stringify(result, null, 2)})</pre></div>`);
+}
+
+function planEntry() {
+	const tokens = charge("manager", 0.6);
+	const strategy = $("strategy").value === "managed" ? "Yönetici her sonuçtan sonra bir sonraki adıma kendisi karar verecek." : "Sabit akış: sonuçlar önceden tanımlı geçişlerle ilerler.";
+	const card = addEntry(`<div class="card">
+		<div class="head"><span class="badge">Yönetici</span><span class="badge model">${modelOf("manager").label}</span><small>${(tokens / 1000).toFixed(1)}k token</small></div>
+		<b>Bu bir görev gibi duruyor. Önerdiğim plan:</b>
+		<ol><li>Analist: PRJ-123'ü okuyup kurum şablonuyla analiz yazar</li><li>Reviewer: analizi inceler (bulgu varsa Analist'e geri)</li><li>Developer: §4 kabul kriterlerine göre diff önerir</li><li>Tester: diff'leri kriterlere karşı kontrol eder (bulgu varsa Developer'a geri)</li><li>Yönetici: özet + bitti kriterleri</li></ol>
+		<div class="note">${strategy} Döngü sınırı: ${$("maxLoops").value}.</div>
+		<div class="buttons"><button type="button" data-act="approve">Başlat</button><button type="button" class="ghost" data-act="chat">Sohbet olarak yanıtla</button></div></div>`);
+	card.querySelector('[data-act="approve"]').addEventListener("click", () => {
+		card.querySelectorAll("button").forEach((button) => { button.disabled = true; });
+		state.phase = "running";
+		state.queue = [{ role: "analyst", kind: "write" }];
+		$("step").disabled = false;
+		$("play").disabled = false;
+		step();
+	});
+	card.querySelector('[data-act="chat"]').addEventListener("click", () => {
+		card.querySelectorAll("button").forEach((button) => { button.disabled = true; });
+		const chatTokens = charge("analyst", 0.4);
+		addEntry(`<div class="entry"><div class="head"><span class="badge">Asistan</span><span class="badge model">${modelOf("analyst").label}</span><small>${(chatTokens / 1000).toFixed(1)}k token</small></div>Tek ajanla, tek yanıtta kısa bir analiz taslağı verildi. Takım çalışmadı.</div>`);
+		renderUsage();
+	});
+	renderUsage();
+}
+
+function pushNode(role) {
+	const round = state.nodes.filter((node) => node.role === role).length + 1;
+	const node = { role, round, active: true, status: null };
+	state.nodes.forEach((each) => { each.active = false; });
+	state.nodes.push(node);
+	return node;
+}
+
+function managerDecides(text) {
+	if ($("strategy").value !== "managed") return;
+	const tokens = charge("manager", 0.25);
+	addEntry(`<div class="entry"><div class="head"><span class="badge">Yönetici</span><span class="badge model">${modelOf("manager").label}</span><small>${(tokens / 1000).toFixed(1)}k token · yalnız özeti okudu</small></div>${text}</div>`);
+}
+
+function step() {
+	const job = state.queue.shift();
+	if (!job) return finish();
+	const maxLoops = Number($("maxLoops").value);
+	const failRate = Number($("failRate").value) / 100;
+	const node = pushNode(job.role);
+	let result;
+	let task;
+	let tokens;
+
+	if (job.kind === "write") {
+		task = "PRJ-123'ü Jira'dan oku, kurum şablonuyla analiz yaz.";
+		tokens = charge("analyst");
+		result = { status: "done", summary: "6 bölümlük analiz yazıldı; 5 kabul kriteri.", artifacts: [{ kind: "document-section", heading: "§1–§6" }] };
+		state.queue.push({ role: "reviewer", kind: "review" });
+	} else if (job.kind === "fix-analysis") {
+		task = `Reviewer'ın ${job.count} bulgusunu düzelt.`;
+		tokens = charge("analyst", 0.45);
+		result = { status: "done", summary: `${job.count} bulgu düzeltildi.`, artifacts: [{ kind: "document-section", heading: "§3, §4" }] };
+		state.queue.push({ role: "reviewer", kind: "review" });
+	} else if (job.kind === "review") {
+		task = state.loops.review === 0 ? "Analizi analysis-lint ve checklist ile incele." : "Düzeltilmiş analizi tekrar incele.";
+		tokens = charge("reviewer", state.loops.review === 0 ? 1 : 0.6);
+		const fails = state.loops.review < maxLoops && Math.random() < failRate * (state.loops.review === 0 ? 1 : 0.4);
+		if (fails) {
+			const count = 1 + Math.floor(Math.random() * 3);
+			result = { status: "needs_changes", summary: `${count} bulgu`, findings: [{ severity: "high", text: "Hata durumunda kullanıcıya ne gösterileceği tanımsız" }].concat(count > 1 ? [{ severity: "medium", text: "Kabul kriteri 3 ölçülebilir değil" }] : []) };
+			state.loops.review += 1;
+			managerDecides(`Reviewer ${count} bulgu buldu → Analist'e geri gönderiyorum (tur ${state.loops.review}/${maxLoops}).`);
+			state.queue.push({ role: "analyst", kind: "fix-analysis", count });
+		} else {
+			result = { status: "done", summary: "İnceleme temiz." };
+			managerDecides("İnceleme temiz → Developer'a geçiyorum. Analizin tamamını değil, §4 kabul kriterlerini veriyorum.");
+			state.queue.push({ role: "developer", kind: "develop" });
+		}
+	} else if (job.kind === "develop" || job.kind === "fix-code") {
+		const editCount = job.kind === "develop" ? 4 : 1;
+		task = job.kind === "develop" ? "§4 kabul kriterlerine göre kodla (propose_edit)." : `Tester bulgusunu düzelt: ${job.finding}`;
+		tokens = charge("developer", job.kind === "develop" ? 1 : 0.4);
+		result = { status: "done", summary: `${editCount} dosyada değişiklik önerildi.`, artifacts: Array.from({ length: editCount }, (_, index) => ({ kind: "edit", editId: `e${state.edits + index + 1}` })) };
+		state.edits += editCount;
+		state.queue.push({ role: "tester", kind: "test" });
+	} else if (job.kind === "test") {
+		task = state.loops.test === 0 ? "Diff'leri kabul kriterlerine karşı kontrol et." : "Düzeltmeyi tekrar kontrol et.";
+		tokens = charge("tester", state.loops.test === 0 ? 1 : 0.6);
+		const fails = state.loops.test < maxLoops && Math.random() < failRate * (state.loops.test === 0 ? 1 : 0.5);
+		if (fails) {
+			const finding = "Boş liste durumunda hata mesajı gösterilmiyor (KK-3)";
+			result = { status: "needs_changes", summary: "1 kriter karşılanmıyor", findings: [{ severity: "high", text: finding }] };
+			state.loops.test += 1;
+			managerDecides(`Tester bir kriteri karşılanmamış buldu → Developer'a geri (tur ${state.loops.test}/${maxLoops}).`);
+			state.queue.push({ role: "developer", kind: "fix-code", finding });
+		} else if (state.loops.test >= maxLoops && Math.random() < failRate) {
+			result = { status: "blocked", summary: "Döngü sınırına ulaşıldı; kriter hâlâ karşılanmıyor.", question: "Devam edilsin mi?" };
+		} else {
+			result = { status: "done", summary: "5/5 kabul kriteri karşılanıyor." };
+		}
+	}
+
+	node.status = result.status;
+	node.active = state.queue.length > 0;
+	if (!node.active) node.active = false;
+	resultEntry(job.role, task, result, tokens);
+
+	if (result.artifacts?.some((artifact) => artifact.kind === "edit")) approvalCard(job.role, result.artifacts.length);
+	if (result.status === "blocked") return blocked();
+
+	renderBoard();
+	if (renderUsage()) return overBudget();
+	if (state.queue.length === 0) finish();
+}
+
+function approvalCard(roleId, count) {
+	if ($("autoApprove").checked) {
+		addEntry(`<div class="entry"><span class="badge done">Otomatik onaylandı</span> ${count} diff kartı izinli klasöre yazıldı.</div>`);
+		return;
+	}
+	const card = addEntry(`<div class="card warn"><b>${roleById(roleId).name} (${modelOf(roleId).label})</b> ${count} dosyayı değiştirmek istiyor.
+		<div class="buttons"><button type="button" data-act="ok">Uygula</button><button type="button" class="ghost" data-act="no">Reddet</button></div></div>`);
+	for (const button of card.querySelectorAll("button")) {
+		button.addEventListener("click", () => {
+			card.innerHTML = button.dataset.act === "ok" ? `✔ ${count} değişiklik uygulandı.` : "✖ Reddedildi; ajan bilgilendirildi, ısrar etmeyecek.";
+		});
+	}
+}
+
+function blocked() {
+	renderBoard();
+	renderUsage();
+	stopControls();
+	const card = addEntry(`<div class="card warn"><b>Görev kullanıcıyı bekliyor.</b> Developer↔Tester döngüsü ${$("maxLoops").value} turda bitmedi.
+		<div class="buttons"><button type="button" data-act="more">Bir tur daha</button><button type="button" class="ghost" data-act="stop">Ben düzelteyim</button></div></div>`);
+	card.querySelector('[data-act="more"]').addEventListener("click", () => {
+		card.querySelectorAll("button").forEach((button) => { button.disabled = true; });
+		state.loops.test = 0;
+		state.queue.push({ role: "developer", kind: "fix-code", finding: "KK-3 (kullanıcı bir tur daha istedi)" });
+		$("step").disabled = false;
+		$("play").disabled = false;
+		step();
+	});
+	card.querySelector('[data-act="stop"]').addEventListener("click", () => {
+		card.innerHTML = "Görev durduruldu; şimdiye kadarki diff kartları ve bulgular belgede duruyor.";
+	});
+}
+
+function overBudget() {
+	stopControls();
+	addEntry(`<div class="card warn"><b>Bütçe aşıldı.</b> Görev duraklatıldı. Bütçeyi artırıp <b>Sonraki adım</b> ile devam edebilirsin.</div>`);
+	$("step").disabled = state.queue.length === 0;
+}
+
+function finish() {
+	if (state.phase === "done") return;
+	state.phase = "done";
+	state.nodes.forEach((node) => { node.active = false; });
+	const tokens = charge("manager", 0.5);
+	renderBoard();
+	renderUsage();
+	stopControls();
+	const total = Object.values(state.usage).reduce((sum, usage) => sum + usage.tokens, 0);
+	addEntry(`<div class="card"><div class="head"><span class="badge">Yönetici</span><span class="badge model">${modelOf("manager").label}</span><small>${(tokens / 1000).toFixed(1)}k token</small></div>
+		<b>Görev tamamlandı.</b> Analiz yazıldı ve ${state.loops.review} düzeltme turuyla incelendi; ${state.edits} diff önerildi, ${state.loops.test} test turu gerekti.
+		Toplam ${(total / 1000).toFixed(1)}k token, ${$("totalCost").textContent} birim.<br>Bitti kriterleri: ✔ inceleme temiz · ✔ 5/5 kabul kriteri</div>`);
+}
+
+function stopControls() {
+	$("step").disabled = true;
+	$("play").disabled = true;
+}
+
+function play() {
+	stopControls();
+	const tick = () => {
+		if (state.phase !== "running" || state.queue.length === 0) return;
+		step();
+		if (state.phase === "running" && state.queue.length > 0 && !$("budgetBar").classList.contains("over") && !$("log").lastElementChild.classList.contains("warn")) setTimeout(tick, 650);
+		else if (state.queue.length > 0) $("step").disabled = false;
+	};
+	tick();
+}
+
+function reset() {
+	state = freshState();
+	$("log").innerHTML = '<div class="empty">Bir görev yaz ve <b>Gönder</b>\'e bas. Önce yönetici bir plan önerecek.</div>';
+	stopControls();
+	$("start").disabled = false;
+	renderBoard();
+	renderUsage();
+}
+
+$("start").addEventListener("click", () => {
+	reset();
+	$("start").disabled = true;
+	addEntry(`<div class="entry"><div class="head"><span class="badge model">Sen</span></div>${$("goal").value}</div>`);
+	state.phase = "planning";
+	planEntry();
+});
+$("step").addEventListener("click", step);
+$("play").addEventListener("click", play);
+$("reset").addEventListener("click", reset);
+for (const [input, output, format] of [["maxLoops", "maxLoopsOut", (v) => v], ["failRate", "failRateOut", (v) => `%${v}`], ["budget", "budgetOut", (v) => `${v}k`]]) {
+	$(input).addEventListener("input", () => {
+		$(output).textContent = format($(input).value);
+		if (input === "budget") renderUsage();
+	});
+}
+
+renderRoles();
+reset();
+</script>
+</body>
+</html>

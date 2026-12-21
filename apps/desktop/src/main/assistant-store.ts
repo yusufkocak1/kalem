@@ -94,6 +94,20 @@ export class AssistantStore {
 		};
 	}
 
+	/** Any service, with its address, model and key; `model` given in place of the one kept. */
+	async connectionOf(
+		provider: ProviderId,
+		model?: string,
+	): Promise<{ provider: ProviderId; connection: Connection; key: string | null }> {
+		const state = await this.#load();
+		const kept = this.connection(state, provider);
+		return {
+			provider,
+			connection: model === undefined || model === "" ? kept : { ...kept, model },
+			key: state.keys[provider] ?? null,
+		};
+	}
+
 	async key(id: ProviderId): Promise<string | null> {
 		return (await this.#load()).keys[id] ?? null;
 	}

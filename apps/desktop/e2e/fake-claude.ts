@@ -40,6 +40,8 @@ export async function fakeClaude(
 		readonly name: string;
 		readonly input: Record<string, unknown>;
 		readonly server?: string;
+		/** Called only when the question holds this text. */
+		readonly when?: string;
 	}[] = [],
 	options: {
 		/** A run whose arguments hold this fails the first time, as a rate limit would. */
@@ -113,9 +115,11 @@ const textOf = (line) => {
 	const content = JSON.parse(line).message.content;
 	return typeof content === "string" ? content : (content.find((block) => block.type === "text")?.text ?? "");
 };
-const tools = ${JSON.stringify(tools)};
+const allTools = ${JSON.stringify(tools)};
+let tools = allTools;
 /** Calls the tools through the configured MCP servers; their texts. */
-async function callTools() {
+async function callTools(prompt) {
+	tools = allTools.filter((tool) => !tool.when || prompt.includes(tool.when));
 	const at = args.indexOf("--mcp-config");
 	if (tools.length === 0 || at === -1) return [];
 	const config = JSON.parse(fs.readFileSync(args[at + 1], "utf8"));
@@ -172,7 +176,7 @@ async function turn(prompt, input) {
 		process.stdout.write(JSON.stringify({ type: "result", subtype: "error_during_execution", is_error: true, result: "rate limited", session_id: "sess-1" }) + "\\n");
 		return;
 	}
-	const used = await callTools();
+	const used = await callTools(prompt);
 	const mcpAt = args.indexOf("--mcp-config");
 	const mcp = mcpAt === -1 ? null : JSON.parse(fs.readFileSync(args[mcpAt + 1], "utf8"));
 	// What came while it worked is taken in by this turn, as Claude Code takes in a message sent meanwhile.

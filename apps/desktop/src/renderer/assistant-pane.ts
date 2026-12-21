@@ -22,6 +22,8 @@ import type {
 	ProposedEdit,
 	ReplyDiagram,
 	ReplyPart,
+	TeamGraph,
+	TeamMessage,
 } from "../shared/claude.js";
 import { composePrompt, lineDiff, MAX_PROMPT_IMAGES, splitReply } from "../shared/claude.js";
 import { withoutRequests as withoutLookups } from "../shared/confluence-tool.js";
@@ -50,12 +52,21 @@ import type { ModelOption } from "../shared/models.js";
 import { claudeModelName } from "../shared/models.js";
 import type { ModeChoice } from "../shared/modes.js";
 import { customModeOf, isMode, MODE_HINTS, MODE_LABELS, MODES } from "../shared/modes.js";
+import type { OrchestrationSettings, Playbook } from "../shared/orchestration.js";
+import {
+	AUTO_TEAM,
+	isTeamChoice,
+	resolvePlaybooks,
+	sampleNamesOf,
+	TEAM_PREFIX,
+	teamOf,
+} from "../shared/orchestration.js";
 import { clampDockSize, MIN_DOCK_SIZE } from "../shared/panes.js";
 import type { ProviderId } from "../shared/providers.js";
 import { isCli, PROVIDER_INFO, providerLabel, SUGGESTED_MODELS } from "../shared/providers.js";
 import type { SlashEntry } from "../shared/slash.js";
 import { findSlash, matchSlash, slashQuery } from "../shared/slash.js";
-import { runsByWorkers } from "../shared/step-stages.js";
+import { hasBoundSteps, runsByWorkers } from "../shared/step-stages.js";
 import type { TemplateInfo } from "../shared/templates.js";
 import type { ApprovalAnswer, ApprovalMode, ApprovalRequest } from "../shared/tool-protocol.js";
 import { APPROVAL_MODES, withoutToolCalls } from "../shared/tool-protocol.js";
@@ -80,6 +91,8 @@ import { MODE_ICONS } from "./mode-settings.js";
 import type { Previews } from "./previews.js";
 import type { DocumentImage } from "./prompt-images.js";
 import { encodeImage } from "./prompt-images.js";
+import type { TeamLive, TeamLiveState } from "./team-live.js";
+import { openTeamLive } from "./team-live.js";
 import { sourceLabel } from "./template-picker.js";
 
 /** What the assistant knows of the active document when a question is sent. */
@@ -164,6 +177,8 @@ export interface AssistantHost {
 	modes(): ModeSettings;
 	/** The modes the user made. */
 	customModes(): readonly CustomMode[];
+	/** The teams: model classes, roles and playbooks, as the user changed them. */
+	orchestration(): OrchestrationSettings;
 	/** Opens Settings on the assistant's modes. */
 	openModeSettings(): void;
 	/** How much the assistant does without asking, and setting it (kept in the settings). */
@@ -232,6 +247,13 @@ interface Message {
 	rulesRan?: boolean;
 	/** The card is of a mode's steps run by workers, not of a review's checks. */
 	stepsRan?: boolean;
+	/** The checks are a team's nodes: a row for each role's run. */
+	teamRan?: boolean;
+	/** The team's playbook, for the live view. */
+	teamGraph?: TeamGraph;
+	/** What the team's agents said to each other, and each run's whole exchange, by its row. */
+	teamMessages?: TeamMessage[];
+	teamTranscripts?: { prompt: string; reply: string }[];
 	/** What the user added while it ran, where in its text the answer took it in. */
 	steered?: SteeredText[];
 }
@@ -1069,29 +1091,45 @@ export function createAssistantPane(host: AssistantHost): AssistantPane {
 	let mode: ModeChoice = "auto";
 	try {
 		const kept = localStorage.getItem("kalem.assistant.mode");
-		if (isMode(kept) || kept === "auto" || isCustomModeId(kept)) mode = kept;
+		if (isMode(kept) || kept === "auto" || isCustomModeId(kept) || isTeamChoice(kept)) mode = kept;
 	} catch {
 		// Storage may be unavailable: the default mode is fine.
 	}
 	/** The user's own mode a choice names; `null` for Kalem's, or one that was removed. */
 	const ownMode = (choice: ModeChoice): CustomMode | null =>
 		customModeOf(choice, host.customModes());
+	const teams = (): Playbook[] => resolvePlaybooks(host.orchestration(), sampleNamesOf(t));
+	const teamPlaybook = (choice: ModeChoice): Playbook | null =>
+		isTeamChoice(choice) ? (teams().find((each) => each.id === teamOf(choice)) ?? null) : null;
 	const modeLabel = (choice: ModeChoice): string =>
 		choice === "auto"
 			? t.modeAuto
-			: isMode(choice)
-				? t[MODE_LABELS[choice]]
-				: (ownMode(choice)?.name ?? t.modeAsk);
+			: isTeamChoice(choice)
+				? teamOf(choice) === AUTO_TEAM
+					? t.teamAuto
+					: format(t.teamLabel, teamPlaybook(choice)?.name ?? teamOf(choice))
+				: isMode(choice)
+					? t[MODE_LABELS[choice]]
+					: (ownMode(choice)?.name ?? t.modeAsk);
 	const modeGlyphName = (choice: ModeChoice): IconName =>
-		choice === "auto" || isMode(choice) ? MODE_ICONS[choice] : (ownMode(choice)?.icon ?? "star");
+		isTeamChoice(choice)
+			? "team"
+			: choice === "auto" || isMode(choice)
+				? MODE_ICONS[choice]
+				: (ownMode(choice)?.icon ?? "star");
 	const modeHint = (choice: ModeChoice): string =>
 		choice === "auto"
 			? t.modeAutoHint
-			: isMode(choice)
-				? t[MODE_HINTS[choice]]
-				: ownMode(choice)?.description || t.modeCustomHint;
+			: isTeamChoice(choice)
+				? teamOf(choice) === AUTO_TEAM
+					? t.teamAutoHint
+					: (teamPlaybook(choice)?.description ?? "")
+				: isMode(choice)
+					? t[MODE_HINTS[choice]]
+					: ownMode(choice)?.description || t.modeCustomHint;
 	const modeStepCount = (choice: ModeChoice): number | null => {
 		if (choice === "auto") return null;
+		if (isTeamChoice(choice)) return null;
 		if (isMode(choice))
 			return resolveMode(choice, host.modes()).steps.filter((step) => step.on).length;
 		return ownMode(choice)?.steps.filter((step) => step.on).length ?? null;
@@ -1149,6 +1187,8 @@ export function createAssistantPane(host: AssistantHost): AssistantPane {
 	function drawModeButton(): void {
 		// A mode of the user's that was removed is no longer chosen.
 		if (isCustomModeId(mode) && ownMode(mode) === null) mode = "auto";
+		if (isTeamChoice(mode) && teamOf(mode) !== AUTO_TEAM && teamPlaybook(mode) === null)
+			mode = "auto";
 		modeIcon.replaceChildren(glyph(modeGlyphName(mode), "assistant-mode-glyph"));
 		modeText.textContent = modeLabel(mode);
 		const approvals = host.approvalMode();
@@ -1176,45 +1216,57 @@ export function createAssistantPane(host: AssistantHost): AssistantPane {
 				.filter((each) => each.enabled || each.id === mode)
 				.map((each) => each.id),
 		];
+		const teamChoices: ModeChoice[] =
+			teams().length === 0
+				? []
+				: [`${TEAM_PREFIX}${AUTO_TEAM}`, ...teams().map((each) => `${TEAM_PREFIX}${each.id}`)];
 		const heading = (text: string): HTMLElement =>
 			el("div", { class: "assistant-menu-heading", attrs: { role: "presentation" }, text });
 		const current = host.approvalMode();
+		const choiceItem = (choice: ModeChoice): HTMLElement => {
+			const count = modeStepCount(choice);
+			const steps = count === null ? "" : format(t.modeSteps, count);
+			const item = el("button", {
+				class: "assistant-mode-item",
+				attrs: {
+					type: "button",
+					role: "menuitemradio",
+					"aria-checked": String(choice === mode),
+					"data-mode": choice,
+				},
+				children: [
+					el("span", {
+						class: "assistant-mode-item-icon",
+						children: [glyph(modeGlyphName(choice), "assistant-mode-item-glyph")],
+					}),
+					el("span", {
+						class: "assistant-mode-item-text",
+						children: [
+							el("strong", { text: modeLabel(choice) }),
+							el("span", { text: modeHint(choice) }),
+						],
+					}),
+					...(steps === ""
+						? []
+						: [el("span", { class: "assistant-mode-item-steps", text: steps })]),
+				],
+			});
+			item.addEventListener("click", () => {
+				setMode(choice);
+				closeModeMenu(true);
+			});
+			return item;
+		};
 		modeMenu.replaceChildren(
 			heading(t.assistantSectionMode),
-			...choices.map((choice) => {
-				const count = modeStepCount(choice);
-				const steps = count === null ? "" : format(t.modeSteps, count);
-				const item = el("button", {
-					class: "assistant-mode-item",
-					attrs: {
-						type: "button",
-						role: "menuitemradio",
-						"aria-checked": String(choice === mode),
-						"data-mode": choice,
-					},
-					children: [
-						el("span", {
-							class: "assistant-mode-item-icon",
-							children: [glyph(modeGlyphName(choice), "assistant-mode-item-glyph")],
-						}),
-						el("span", {
-							class: "assistant-mode-item-text",
-							children: [
-								el("strong", { text: modeLabel(choice) }),
-								el("span", { text: modeHint(choice) }),
-							],
-						}),
-						...(steps === ""
-							? []
-							: [el("span", { class: "assistant-mode-item-steps", text: steps })]),
-					],
-				});
-				item.addEventListener("click", () => {
-					setMode(choice);
-					closeModeMenu(true);
-				});
-				return item;
-			}),
+			...choices.map(choiceItem),
+			...(teamChoices.length === 0
+				? []
+				: [
+						el("hr", { class: "assistant-mode-separator" }),
+						heading(t.teamSection),
+						...teamChoices.map(choiceItem),
+					]),
 			el("hr", { class: "assistant-mode-separator" }),
 			heading(t.assistantSectionApprovals),
 			...APPROVAL_MODES.map((each) => {
@@ -2795,6 +2847,8 @@ export function createAssistantPane(host: AssistantHost): AssistantPane {
 					checks: message.checks,
 					rules: message.rulesRan === true,
 					steps: message.stepsRan === true,
+					team: message.teamRan === true,
+					...(message.teamRan === true ? { watch: () => watchTeam(review, message) } : {}),
 					done: message.done,
 					now: Date.now(),
 					view: checksViewOf(message),
@@ -3734,9 +3788,57 @@ export function createAssistantPane(host: AssistantHost): AssistantPane {
 		return null;
 	}
 
+	/** The live views open, by the team run they show; each follows its reply as it changes. */
+	const liveViews = new Map<string, { view: TeamLive; message: Message; done: boolean }>();
+	const liveState = (message: Message, done: boolean): TeamLiveState => ({
+		checks: message.checks ?? [],
+		graph: message.teamGraph,
+		messages: message.teamMessages ?? [],
+		transcripts: message.teamTranscripts ?? [],
+		done: done || message.done,
+		summary: message.text,
+	});
+	function watchTeam(review: string, message: Message): void {
+		liveViews.get(review)?.view.close();
+		const entry = {
+			message,
+			done: message.done,
+			view: openTeamLive(t, host.lang, liveState(message, message.done), () => {
+				if (liveViews.get(review) === entry) liveViews.delete(review);
+			}),
+		};
+		liveViews.set(review, entry);
+	}
+	bridge.onAssistantEvent((id, event: ClaudeEvent) => {
+		if (liveViews.size === 0) return;
+		const reply = chats.get(id)?.reply;
+		for (const entry of liveViews.values()) {
+			const ofRun =
+				(event.kind === "checks" ||
+					event.kind === "team-message" ||
+					event.kind === "team-transcript") &&
+				entry.message.review === event.review;
+			if (entry.message !== reply && !ofRun) continue;
+			if (event.kind === "done" || event.kind === "error") entry.done = true;
+			queueMicrotask(() => entry.view.update(liveState(entry.message, entry.done)));
+		}
+	});
+
 	bridge.onAssistantEvent((id, event: ClaudeEvent) => {
 		const chat = chats.get(id);
 		if (chat === undefined) return;
+		if (event.kind === "team-message" || event.kind === "team-transcript") {
+			const ran = reviewReply(chat, event.review);
+			if (ran === null) return;
+			if (event.kind === "team-message")
+				ran.teamMessages = [...(ran.teamMessages ?? []), event.message];
+			else {
+				const transcripts = [...(ran.teamTranscripts ?? [])];
+				transcripts[event.index] = { prompt: event.prompt, reply: event.reply };
+				ran.teamTranscripts = transcripts;
+			}
+			return;
+		}
 		if (event.kind === "checks" || (event.kind === "findings" && event.review !== undefined)) {
 			const ran = reviewReply(chat, event.review as string);
 			if (ran === null) return;
@@ -3745,6 +3847,8 @@ export function createAssistantPane(host: AssistantHost): AssistantPane {
 				ran.checks = event.checks;
 				ran.rulesRan = event.rules;
 				if (event.steps === true) ran.stepsRan = true;
+				if (event.team === true) ran.teamRan = true;
+				if (event.graph !== undefined) ran.teamGraph = event.graph;
 				if (event.checks.some((check) => check.status === "running")) tickChecks();
 				if (chat === active) scheduleRender(ran);
 			}
@@ -4419,8 +4523,12 @@ export function createAssistantPane(host: AssistantHost): AssistantPane {
 			}
 			const selection = droppedSelection === null ? host.selection() : "";
 			const sharing = chat.documents.get(context.tabId) ?? host.autoDocument();
+			// A team's agents keep no conversation: the document goes every time.
 			const unchanged =
-				sharing && chat.sessionId !== null && chat.sent.get(context.tabId) === context.text;
+				sharing &&
+				!isTeamChoice(mode) &&
+				chat.sessionId !== null &&
+				chat.sent.get(context.tabId) === context.text;
 			if (sharing) notes.push(format(t.assistantSharedDocument, context.name));
 			// The documents added from other tabs go too: each once, until it changes.
 			const others = chatDocuments(chat)
@@ -4520,7 +4628,8 @@ export function createAssistantPane(host: AssistantHost): AssistantPane {
 			const workspace = sources.length > 0 || chat.folder !== null;
 			if (
 				usedModes.length <= 1 &&
-				isCli(PROVIDER_INFO[provider]) &&
+				(isCli(PROVIDER_INFO[provider]) ||
+					hasBoundSteps(usedMode, host.modes(), host.customModes())) &&
 				(usedMode !== "review" || sharing) &&
 				runsByWorkers(usedMode, host.modes(), host.customModes()) &&
 				(chat.sessionId === null ||
@@ -4591,6 +4700,7 @@ export function createAssistantPane(host: AssistantHost): AssistantPane {
 					mode: usedMode,
 					...(usedModes.length > 1 ? { modes: usedModes } : {}),
 					...(mode === "auto" ? { auto: true } : {}),
+					...(isTeamChoice(usedMode) ? { goal: question } : {}),
 					...(usedTemplate === null ? {} : { template: usedTemplate.id }),
 					...(fullPrompt === undefined ? {} : { fullPrompt }),
 					...(reviewPrompt === undefined ? {} : { reviewPrompt }),

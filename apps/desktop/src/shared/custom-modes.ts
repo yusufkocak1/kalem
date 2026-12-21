@@ -7,6 +7,7 @@
 import { parseServerRefs } from "./mcp-servers.js";
 import type { Detail, ReplyLanguage, StoredStep } from "./mode-config.js";
 import { DETAILS, REPLY_LANGUAGES } from "./mode-config.js";
+import { formatBinding, parseBinding } from "./orchestration.js";
 
 export type { McpServer } from "./mcp-servers.js";
 export { serverName } from "./mcp-servers.js";
@@ -95,6 +96,9 @@ export function parseCustomModes(raw: unknown): CustomMode[] {
 								instruction,
 								custom: true,
 								...(step.parallel === true ? { parallel: true } : {}),
+								...(typeof step.model === "string" && formatBinding(parseBinding(step.model)) !== ""
+									? { model: formatBinding(parseBinding(step.model)) }
+									: {}),
 							},
 						];
 					})

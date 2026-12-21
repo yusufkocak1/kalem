@@ -482,6 +482,10 @@ export type ClaudeEvent =
 			readonly rules: boolean;
 			/** A mode's steps run by workers, not a review's checks. */
 			readonly steps?: boolean;
+			/** A team's task: a row for each node run, by its role. */
+			readonly team?: boolean;
+			/** The team's playbook, as the live view draws it. */
+			readonly graph?: TeamGraph;
 	  }
 	/** A setting the assistant changed, with what puts it back. */
 	| {
@@ -495,6 +499,16 @@ export type ClaudeEvent =
 			readonly input: number;
 			readonly output: number;
 			readonly cached: number;
+	  }
+	/** A team's agents talking: a hand-off, work sent back, a question to a teammate and its answer. */
+	| { readonly kind: "team-message"; readonly review: string; readonly message: TeamMessage }
+	/** What a team's agent was asked and what it answered, in full, for its row on the board. */
+	| {
+			readonly kind: "team-transcript";
+			readonly review: string;
+			readonly index: number;
+			readonly prompt: string;
+			readonly reply: string;
 	  }
 	/** What the user added while it answered, now taken in by it (by the ids the window gave them). */
 	| { readonly kind: "steered"; readonly messages: readonly Steered[] }
@@ -522,6 +536,54 @@ export interface CheckProgress {
 	readonly parallel?: boolean;
 	/** It cannot be run again on its own (a step whose result the later steps needed). */
 	readonly noRetry?: boolean;
+	/** A team's node: the model that works on it, what it was asked, and what it handed in. */
+	readonly agent?: string;
+	readonly task?: string;
+	readonly verdict?: "done" | "needs_changes" | "blocked";
+	readonly summary?: string;
+	/** The playbook step it ran, and which time. */
+	readonly node?: string;
+	readonly round?: number;
+}
+
+export const TEAM_MESSAGE_KINDS = [
+	"task",
+	"handoff",
+	"sendback",
+	"question",
+	"answer",
+	"lead",
+] as const;
+export type TeamMessageKind = (typeof TEAM_MESSAGE_KINDS)[number];
+
+/** One message between a team's agents, as the user reads it; roles by name, "" for the user's task. */
+export interface TeamMessage {
+	readonly id: string;
+	readonly at: number;
+	readonly kind: TeamMessageKind;
+	readonly from: string;
+	readonly to: string;
+	/** The steps it is between, for the live view to draw it. */
+	readonly fromNode?: string;
+	readonly toNode?: string;
+	readonly text: string;
+}
+
+/** A team's playbook as the live view draws it. */
+export interface TeamGraph {
+	readonly playbook: string;
+	readonly goal: string;
+	/** The role that leads, by name. */
+	readonly lead?: string;
+	readonly nodes: readonly {
+		readonly id: string;
+		readonly role: string;
+		readonly task: string;
+		/** The steps it waits for. */
+		readonly after: readonly string[];
+		/** Where it sends work back when it asks for changes. */
+		readonly back?: string;
+	}[];
 }
 
 export interface PlanStep {

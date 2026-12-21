@@ -26,6 +26,7 @@ import type { Strings } from "./i18n.js";
 import { parseIssueLayout } from "./jira-layout.js";
 import { liftModeServers, parseMcpServers } from "./mcp-servers.js";
 import { DEFAULT_MODE_SERVERS, isMode, parseModeSettings } from "./mode-config.js";
+import { parseOrchestration } from "./orchestration.js";
 /** The Settings window's categories, in its order. */
 import { PALETTE_IDS, parsePaletteCustom } from "./palette.js";
 import {
@@ -811,6 +812,28 @@ export const SETTINGS_SCHEMA: Schema = {
 		keywords: ["özel mod", "custom mode", "mcp", "araç", "tool", "prompt", "sunucu", "server"],
 		// It can run programs on this computer (an MCP server's command): never the assistant's to change.
 		assistant: "hidden",
+	},
+	assistantOrchestration: {
+		key: "assistantOrchestration",
+		profile: true,
+		category: "modes",
+		label: null,
+		type: "custom",
+		parse: parseOrchestration,
+		keywords: [
+			"takım",
+			"team",
+			"orkestrasyon",
+			"orchestration",
+			"rol",
+			"role",
+			"yönetici",
+			"manager",
+			"tester",
+			"developer",
+			"model",
+		],
+		assistant: "read",
 	},
 	assistantMcpServers: {
 		key: "assistantMcpServers",

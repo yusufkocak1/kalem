@@ -15494,3 +15494,115 @@ dialog {
 	display: flex;
 	margin: 4px 0;
 }
+
+/* --- Teams in Settings ------------------------------------------------------------------ */
+
+.team-editor {
+	display: grid;
+	grid-template-columns: minmax(0, 1fr);
+	gap: 14px;
+}
+
+.team-list {
+	display: grid;
+	gap: 8px;
+	margin: 0;
+	padding: 0;
+	list-style: none;
+}
+
+.team-row {
+	display: grid;
+	gap: 6px;
+	padding: 10px 12px;
+	border: 1px solid var(--app-border);
+	border-radius: 8px;
+}
+
+.team-row[data-off] {
+	opacity: 0.6;
+}
+
+.team-row .mode-section-hint {
+	margin: 0;
+}
+
+.team-row-name {
+	display: flex;
+	align-items: center;
+	gap: 8px;
+}
+
+.team-chain {
+	margin: 0;
+	color: var(--app-muted);
+	font-size: 12px;
+}
+
+.team-options {
+	display: grid;
+	grid-template-columns: repeat(auto-fill, minmax(180px, 1fr));
+	gap: 8px 12px;
+	align-items: end;
+}
+
+.team-select {
+	max-width: 100%;
+}
+
+.team-json {
+	font-family: ui-monospace, "Cascadia Mono", Consolas, monospace;
+	font-size: 12px;
+}
+
+.team-row-head {
+	display: flex;
+	align-items: center;
+	gap: 8px;
+}
+
+.team-row-head .team-remove {
+	margin-inline-start: auto;
+}
+
+.team-row > summary {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: baseline;
+	gap: 4px 10px;
+	cursor: pointer;
+}
+
+.team-row[open] > summary {
+	margin-bottom: 6px;
+}
+
+.team-wide {
+	grid-column: 1 / -1;
+}
+
+.team-node {
+	display: grid;
+	grid-template-columns: auto minmax(0, 1fr) auto;
+	align-items: start;
+	gap: 8px;
+	padding: 8px 0;
+	border-top: 1px solid var(--app-border);
+}
+
+.team-node:first-child {
+	border-top: 0;
+}
+
+.team-subtitle {
+	margin: 4px 0 0;
+	color: var(--app-muted);
+	font-size: 11px;
+	font-weight: 700;
+	letter-spacing: 0.04em;
+	text-transform: uppercase;
+}
+
+.team-sample-note {
+	margin: 0;
+}

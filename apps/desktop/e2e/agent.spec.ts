@@ -5,63 +5,9 @@ import { join } from "node:path";
 import { expect, test } from "@playwright/test";
 import type { Call } from "./fake-claude.js";
 import { fakeClaude } from "./fake-claude.js";
+import { fakeCopilot } from "./fake-copilot.js";
 import { clickMenu, closeSettings, launch, stubMessageBox, tempDir } from "./launch.js";
 import { shot } from "./shots.js";
-
-/**
- * A stand-in for the GitHub Copilot CLI that answers by what the question
- * holds (the first answer whose needle is in it, else the last). With
- * `mcp`, its help offers `--additional-mcp-config`, and a run given one
- * fails as a Copilot that cannot start the server would. `delay` is how long
- * it works before it answers, in ms.
- */
-async function fakeCopilot(
-	folder: string,
-	answers: readonly (readonly [string, string])[],
-	mcp = false,
-	delay = 0,
-): Promise<{ path: string; calls: () => Promise<Call[]> }> {
-	const log = join(folder, "copilot-calls.jsonl");
-	const script = join(folder, "fake-copilot.cjs");
-	await writeFile(
-		script,
-		`const fs = require("node:fs");
-const args = process.argv.slice(2);
-if (args.includes("--version")) {
-	console.log("9.9.9-copilot");
-	process.exit(0);
-}
-if (args.includes("--help")) {
-	console.log("Usage: copilot [options]\\n  -s, --silent  Output only the agent response${mcp ? "\\n  --additional-mcp-config <json>  More MCP servers" : ""}");
-	process.exit(0);
-}
-let prompt = "";
-process.stdin.setEncoding("utf8");
-process.stdin.on("data", (chunk) => (prompt += chunk));
-process.stdin.on("end", () => {
-	fs.appendFileSync(${JSON.stringify(log)}, JSON.stringify({ args, prompt, cwd: process.cwd() }) + "\\n");
-	if (args.includes("--additional-mcp-config")) {
-		process.stderr.write("Error: failed to start MCP server kalem");
-		process.exit(1);
-	}
-	const answers = ${JSON.stringify(answers)};
-	const reply = (answers.find(([needle]) => prompt.includes(needle)) ?? answers[answers.length - 1])[1];
-	setTimeout(() => process.stdout.write(reply), ${delay});
-});
-`,
-	);
-	const path = join(folder, "copilot");
-	await writeFile(path, `#!/usr/bin/env node\nrequire(${JSON.stringify(script)});\n`);
-	await chmod(path, 0o755);
-	return {
-		path,
-		calls: async () =>
-			(await readFile(log, "utf8").catch(() => ""))
-				.split("\n")
-				.filter((line) => line !== "")
-				.map((line) => JSON.parse(line) as Call),
-	};
-}
 
 const isDark = (page: import("@playwright/test").Page) =>
 	page.evaluate(() => matchMedia("(prefers-color-scheme: dark)").matches);
@@ -905,7 +851,11 @@ test("modes: shaped in Settings (a step off, one of the user's own), and picked 
 	const picker = pane.locator(".assistant-mode");
 	await expect(picker).toHaveAttribute("data-mode", "auto");
 	await picker.click();
-	await expect(pane.locator(".assistant-mode-item[data-mode]")).toHaveCount(7);
+	await expect(
+		pane.locator('.assistant-mode-item[data-mode]:not([data-mode^="team:"])'),
+	).toHaveCount(7);
+	// The teams come after the modes: the manager's choice, then each playbook.
+	await expect(pane.locator('.assistant-mode-item[data-mode^="team:"]')).toHaveCount(5);
 	await expect(pane.locator('.assistant-mode-item[data-mode="review"]')).toContainText("9 steps");
 	await pane.getByRole("menuitem", { name: "Customize modes…" }).click();
 
@@ -2092,6 +2042,85 @@ test("the answer waits while the user does something, and goes on with what they
 		.poll(async () => (await claude.calls())[1]?.tools?.[0]?.text)
 		.toContain("The user skipped it");
 	await expect(pane.locator(".assistant-assistant")).toHaveCount(2);
+	expect(errors).toEqual([]);
+	await app.close();
+});
+
+test("a team splits the task: the developer works, the tester sends it back once, and the board shows who did what", async () => {
+	const folder = await tempDir("agent-team");
+	const doc = join(folder, "giris.md");
+	await writeFile(doc, "# Giriş sayfası\n\nKullanıcı e-posta ile girer.\n");
+	const result = (status: string, summary: string, problem?: string): string =>
+		[
+			"",
+			"```kalem-result",
+			JSON.stringify({
+				status,
+				summary,
+				...(problem === undefined ? {} : { findings: [{ severity: "high", problem }] }),
+			}),
+			"```",
+		].join("\n");
+	const copilot = await fakeCopilot(folder, [
+		["## Your role: Manager", "Özet: giriş sayfası hazır, boş liste durumu düzeltildi."],
+		["Round 2", `Düzelttim.${result("done", "Boş liste durumunu düzelttim.")}`],
+		[
+			"Boş liste durumunu düzelttim",
+			`Kontrol ettim.${result("done", "Tüm kriterler karşılanıyor.")}`,
+		],
+		[
+			"## Your role: Tester",
+			`Bir eksik var.${result("needs_changes", "KK-3 karşılanmıyor.", "Boş listede hata mesajı yok")}`,
+		],
+		["## Your role: Developer", `Yaptım.${result("done", "Giriş sayfasını yazdım.")}`],
+		["", "?"],
+	]);
+	const { app, page, errors } = await launch({
+		args: [doc],
+		settings: { assistant: true },
+		env: { KALEM_COPILOT: copilot.path, KALEM_CLAUDE: join(folder, "none") },
+	});
+	const pane = page.locator(".assistant");
+	await pane.getByRole("button", { name: "Connection settings" }).click();
+	await pane.locator(".assistant-settings").getByLabel("Service").selectOption("copilot");
+	await pane.locator(".assistant-settings").getByRole("button", { name: "Save" }).click();
+	await expect(pane.locator(".assistant-subtitle")).toHaveText("9.9.9-copilot");
+
+	await pane.locator(".assistant-mode").click();
+	await pane.locator('.assistant-mode-item[data-mode="team:code"]').click();
+	await expect(pane.locator(".assistant-mode")).toHaveAttribute("data-mode", "team:code");
+	await pane.locator(".assistant-input").fill("Giriş sayfasını yap");
+	await pane.locator(".assistant-input").press("Enter");
+
+	// The plan first: who does what, with which model.
+	const card = pane.locator(".assistant-approval");
+	await expect(card).toContainText("Start the team: Code team?");
+	await expect(card).toContainText("Developer");
+	await expect(card).toContainText("Tester");
+	await card.getByRole("button", { name: "Allow" }).click();
+
+	const reply = pane.locator(".assistant-assistant").last();
+	await expect(reply.locator(".assistant-markdown").last()).toContainText(
+		"Özet: giriş sayfası hazır",
+		{ timeout: 30_000 },
+	);
+	const rows = reply.locator(".assistant-check");
+	await expect(rows).toHaveCount(4);
+	await expect(rows.nth(0)).toContainText("Developer");
+	await expect(rows.nth(1)).toContainText("needs changes");
+	await expect(rows.nth(2)).toContainText("Developer ↺2");
+	await expect(rows.nth(3)).toContainText("Tüm kriterler karşılanıyor.");
+	await expect(reply).toContainText("Boş listede hata mesajı yok");
+
+	const calls = await copilot.calls();
+	const prompts = calls.map((call) => call.prompt);
+	// Each agent ran on its own, and the developer was told what came back.
+	expect(new Set(calls.map((call) => call.args[call.args.indexOf("--session-id") + 1])).size).toBe(
+		calls.length,
+	);
+	expect(prompts.find((prompt) => prompt.includes("Round 2"))).toContain(
+		"Boş listede hata mesajı yok",
+	);
 	expect(errors).toEqual([]);
 	await app.close();
 });
