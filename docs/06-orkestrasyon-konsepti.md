@@ -36,6 +36,23 @@ Kodda orkestrasyonun yarısı aslında var:
 - **Sohbet ile iş karışık.** "Bu cümle ne demek?" ile "PRJ-123 için analiz yaz, incele, geliştirme promptu çıkar" aynı kutudan, aynı akışla gidiyor. İkincisinin hedefi, bitti kriteri, ara ürünleri ve süresi var; sohbet bunları taşıyamıyor.
 - **Adım düzenleyici güçlü ama soyut.** Adım listesi + "paralel" işareti, kafada bir iş akışı canlandırmıyor; kim, hangi modelle, neyi teslim ediyor görünmüyor.
 
+### 1.2 Piyasada görülen "master + işçiler" yaklaşımı neden yetmiyor
+
+Örnek bir arayüz: Ayarlar → Orkestrasyon; bir **master motor** seçilir (ör. GitHub Copilot), **işçi motorlar** işaretlenir, her işçiye "Ne için iyi?" notu ve "Dosya değiştirebilir" kutusu; "Orkestrasyonla yeni oturum aç" düğmesi.
+
+| Sorun | Neden | Bu konseptte |
+|---|---|---|
+| **Motor merkezli, iş merkezli değil** | Kullanıcı "Copilot" ve "Claude" seçiyor; kimin hangi işi yapacağını master serbest metin nota bakıp **tahmin ediyor** | **Rol** seçilir (Developer, Tester…); model rolün bir özelliği. Hangi işi kimin yapacağı akışta belli |
+| **Yönlendirme öngörülemez** | "Kod okumada hızlı" gibi bir not, iki çalıştırmada farklı dağıtıma yol açar | Sabit akış ya da akışla sınırlanmış yönetici (hibrit, §3.2) |
+| **Önceden karar zorunlu** | Orkestrasyon ayrı bir oturum türü; işe başlamadan "orkestrasyonlu mu" seçmek gerekiyor | Yönetici triyajı: aynı kutuya yazılır, gerekirse plan kartı çıkar (§2) |
+| **Döngü ve bitti kriteri yok** | Master "gerekirse yeni tur açar" — ne zaman, kaç kez, neye göre belirsiz | `onResult` geçişleri, `maxLoops`, `doneWhen` |
+| **Master'ın bağlamı şişer** | Master, oturum boyunca süren tek bir CLI konuşması; işçi çıktıları birikir | Yönetici yalnız `summary` görür; artifact'lar referansla taşınır |
+| **Tek boyutlu izin** | "Dosya değiştirebilir" evet/hayır | Kalem'in izin kapısı + rol bazlı `canWrite` + akış kontrol noktaları |
+| **Görünürlük yok** | Kim ne yaptı, kaç token, nerede takıldı görünmüyor | İş panosu + rol bazlı maliyet |
+| **Ayar formu, deneyim değil** | Kullanıcı soyut bir form dolduruyor; sonucu çalıştırmadan göremiyor | Hazır takım şablonları + panoda canlı akış |
+
+Kısacası o yaklaşım "birden fazla model bağla" sorusunu çözüyor; asıl ihtiyaç olan "**işi böl, sırayla/döngüyle ilerlet, sonucu doğrula**" kısmını modele bırakıyor.
+
 ---
 
 ## 2. Yeni Bakış Açısı: "Mod" Değil "Sohbet" + "Görev"
