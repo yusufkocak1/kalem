@@ -136,6 +136,11 @@ export interface ToolContext {
 	readExternal: boolean;
 	/** The findings sent to the review card in this answer, for the score the model is told. */
 	readonly findings?: Finding[];
+	/**
+	 * Keeps a secret the user typed on a form in the environment in force
+	 * (made when there is none), allowed for `server`; the environment's name.
+	 */
+	keepSecret?(name: string, value: string, server: string | null): Promise<string>;
 }
 
 export interface KalemTool {

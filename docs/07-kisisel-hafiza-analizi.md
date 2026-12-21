@@ -1,6 +1,6 @@
 # Kalem Asistanı — Kişisel Hafıza, Ortamlar ve Sırlar (Analiz)
 
-> Tarih: 2026-12-21 · Kapsam: `apps/desktop` · Durum: **H1, H2 ve H3 uygulandı (Masaüstü 3.55.0)**, H4–H5 bekliyor
+> Tarih: 2026-12-21 · Kapsam: `apps/desktop` · Durum: **H1–H5 uygulandı (Masaüstü 3.55.0)**
 >
 > Sorun: "Testlerimizi şu URL'de koşuyoruz, kullanıcı adı bu, localde şifresiz
 > girilir" bilgisini her seferinde baştan anlatmak gerekiyor; Playwright ve
@@ -142,7 +142,8 @@ Durum çubuğunda ortamı **local**'e çevirince aynı soru `localhost:4200`'de,
 | H1 — Ortamlar + sır kasası | ✅ | `shared/environments.ts`, `main/secret-store.ts`; Ayarlar → Asistan → Ortamlar ve sırlar; durum çubuğunda ortam seçici; MCP ayarında `${env:…}` / `${secret:…}`; düz metin token için "Sırra taşı" |
 | H2 — Sır kapısı | ✅ (kısmen) | `{{secret:…}}` çözümleme, `allowedFor` kontrolü ve yanıt maskeleme Kalem'in açık tuttuğu sunucuların köprüsünde (`main/mcp-kept.ts`): Playwright hazır ayarı bu yoldan gider. Her soruda CLI'ın kendisinin başlattığı sunucularda yer tutucu çözülmez; onlara sır `${secret:…}` ile ayar üzerinden verilir. Playwright'ın `--secrets` dosyası **kullanılmadı**: sırları diske düz metin dosya olarak yazmak gerekirdi; maskelemeyi Kalem'in köprüsü zaten yapıyor |
 | H3 — Bilgi kartları | ✅ | `shared/memory.ts`, Ayarlar → Asistan → Hafıza; kapsam (mod, MCP sunucusu, takım rolü), sabitlenen kart tam metin gider, diğerleri başlıkla ve `memory_read` ile; sır içeren kart reddedilir; eski çalışma bağlamı tek tıkla karta taşınır (kendiliğinden taşınmaz, kullanıcı karar verir) |
-| H4–H5 | ⏳ | Öğrenme (onaylı `memory_propose`), takım/paylaşım |
+| H4 — Öğrenme | ✅ | `memory_propose`: asistan, kalıcı bir bilgi söylendiğinde ya da bir şey tekrar anlatıldığında onay kartıyla kart önerir (yönlendirme her soruda modele gider). Öneri şifre içeriyorsa kart olmaz: form kartı açılır, değer kullanıcıya yazdırılır ve ortamın sırrı olarak saklanır, modele dönmez. `/hatirla <metin>` (İngilizce arayüzde `/remember`) onaysız kart ekler. Sınır: kullanıcının sohbete kendi yazdığı şifre o mesajla modele zaten gitmiştir; form yalnız karta, ayara ve paylaşıma girmesini önler |
+| H5 — Takım ve paylaşım | ✅ | Rol kapsamı (H3) + Hafıza → "Paylaş…" / "Paylaşılan dosyayı al…": kartlar ve istenirse ortamlar (değişkenler, sırların yalnız adları) JSON dosyası olarak; sır içeren kart dışarıda bırakılır; içe aktarımda yeni olan eklenir, aynı kimlikli kart / aynı adlı ortam güncellenir, hiçbir şey silinmez; değeri girilmesi gereken sırlar listelenir |
 
 ## 4. Yol Haritası
 

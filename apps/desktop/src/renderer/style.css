@@ -15761,3 +15761,15 @@ dialog {
 	gap: 8px;
 	align-items: center;
 }
+
+.memory-share {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: 6px 16px;
+}
+
+.memory-share > p {
+	flex-basis: 100%;
+	margin: 0;
+}

@@ -20,6 +20,10 @@ export interface MemoryEditorOptions {
 	update(patch: Partial<Settings>): void;
 	/** Shows the environments, where a secret is kept. */
 	openEnvironments(): void;
+	/** Writes the cards (and the environments, when asked) to a file; what it came to. */
+	exportMemory(withEnvironments: boolean): Promise<string | null>;
+	/** Takes in a teammate's file; what it came to. */
+	importMemory(): Promise<string | null>;
 }
 
 const today = (): string => new Date().toISOString().slice(0, 10);
@@ -201,6 +205,54 @@ export function createMemoryEditor(options: MemoryEditorOptions): {
 		});
 	}
 
+	let shared = "";
+	let withEnvironments = false;
+
+	function shareRow(): HTMLElement {
+		const box = el("input", { attrs: { type: "checkbox" } });
+		box.checked = withEnvironments;
+		box.addEventListener("change", () => {
+			withEnvironments = box.checked;
+		});
+		const run = (work: () => Promise<string | null>) => async () => {
+			try {
+				shared = (await work()) ?? shared;
+			} catch (error) {
+				shared = error instanceof Error ? error.message : String(error);
+			}
+			draw();
+		};
+		const exportButton = el("button", {
+			class: "assistant-link",
+			text: t.memoryExport,
+			attrs: { type: "button" },
+		});
+		exportButton.addEventListener(
+			"click",
+			run(() => options.exportMemory(withEnvironments)),
+		);
+		const importButton = el("button", {
+			class: "assistant-link",
+			text: t.memoryImport,
+			attrs: { type: "button" },
+		});
+		importButton.addEventListener(
+			"click",
+			run(() => options.importMemory()),
+		);
+		return el("div", {
+			class: "memory-share",
+			children: [
+				exportButton,
+				el("label", { class: "settings-check", children: [box, t.memoryExportWithEnvironments] }),
+				importButton,
+				...(shared === ""
+					? []
+					: [el("p", { class: "mode-section-hint", attrs: { role: "status" }, text: shared })]),
+			],
+		});
+	}
+
 	function draw(): void {
 		const list = cards();
 		const notes = options.settings().assistantContext.trim();
@@ -260,6 +312,7 @@ export function createMemoryEditor(options: MemoryEditorOptions): {
 							],
 						}),
 					]),
+			shareRow(),
 			el("ul", { class: "team-list", children: list.map(cardView) }),
 			...(list.length === 0 ? [el("p", { class: "mode-section-hint", text: t.memoryEmpty })] : []),
 			add,

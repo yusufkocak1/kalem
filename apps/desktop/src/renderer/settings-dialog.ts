@@ -1003,6 +1003,9 @@ export function createSettingsDialog(options: SettingsDialogOptions): SettingsDi
 		update,
 		openEnvironments: () =>
 			environmentEditor.element.scrollIntoView({ behavior: "smooth", block: "start" }),
+		exportMemory: async (withEnvironments) =>
+			(await bridge.memoryExport(withEnvironments))?.message ?? null,
+		importMemory: async () => (await bridge.memoryImport())?.message ?? null,
 	});
 	item(
 		"assistant",

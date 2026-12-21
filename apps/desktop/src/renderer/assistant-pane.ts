@@ -45,6 +45,8 @@ import {
 } from "../shared/findings.js";
 import type { Lang, Strings } from "../shared/i18n.js";
 import { format } from "../shared/i18n.js";
+import type { MemoryCard } from "../shared/memory.js";
+import { holdsSecret } from "../shared/memory.js";
 import type { ModeSettings } from "../shared/mode-config.js";
 import { resolveMode } from "../shared/mode-config.js";
 import { detectMode } from "../shared/mode-detect.js";
@@ -179,6 +181,8 @@ export interface AssistantHost {
 	customModes(): readonly CustomMode[];
 	/** The teams: model classes, roles and playbooks, as the user changed them. */
 	orchestration(): OrchestrationSettings;
+	/** The user's memory cards. */
+	memory(): readonly MemoryCard[];
 	/** Opens Settings on the assistant's modes. */
 	openModeSettings(): void;
 	/** How much the assistant does without asking, and setting it (kept in the settings). */
@@ -1421,9 +1425,21 @@ export function createAssistantPane(host: AssistantHost): AssistantPane {
 		log.scrollTo({ top: log.scrollHeight, behavior: "smooth" });
 		input.focus();
 	});
+	/** A short word that something was done (a note kept), over the box for a few seconds. */
+	const toastLine = el("div", { class: "assistant-toast", attrs: { role: "status", hidden: "" } });
+	let toastTimer: ReturnType<typeof setTimeout> | undefined;
+	const toast = (text: string): void => {
+		toastLine.textContent = text;
+		toastLine.hidden = false;
+		clearTimeout(toastTimer);
+		toastTimer = setTimeout(() => {
+			toastLine.hidden = true;
+		}, 5000);
+	};
 	const composer = el("div", {
 		class: "assistant-composer",
 		children: [
+			toastLine,
 			editSummary.element,
 			context,
 			sourceList,
@@ -1676,6 +1692,43 @@ export function createAssistantPane(host: AssistantHost): AssistantPane {
 			},
 		},
 		{ name: "trace", label: t.slashTrace, run: () => ask(t.tracePrompt) },
+		{
+			name: t.slashRememberName,
+			label: t.slashRemember,
+			argument: t.slashRememberArgument,
+			run(arg) {
+				const note = arg.trim();
+				if (note === "") {
+					input.value = `/${t.slashRememberName} `;
+					input.focus();
+					updateMenu();
+					return;
+				}
+				if (holdsSecret(note)) {
+					toast(t.memorySecretRefused);
+					return;
+				}
+				const cards = host.memory();
+				const taken = new Set(cards.map((card) => card.id));
+				let id = `note-${Math.random().toString(36).slice(2, 8)}`;
+				while (taken.has(id)) id = `note-${Math.random().toString(36).slice(2, 8)}`;
+				const title = (note.split("\n")[0] ?? note).slice(0, 60);
+				host.changeSettings({
+					assistantMemory: [
+						...cards,
+						{
+							id,
+							title,
+							text: note,
+							scope: { modes: [], servers: [], roles: [] },
+							pinned: false,
+							updated: new Date().toISOString().slice(0, 10),
+						},
+					],
+				});
+				toast(format(t.memoryRemembered, title));
+			},
+		},
 		{
 			name: "compact",
 			label: t.assistantCompact,

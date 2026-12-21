@@ -45,7 +45,7 @@ import {
 	projectFolder,
 	withProject,
 } from "../shared/mcp-servers.js";
-import { memoryPrompt } from "../shared/memory.js";
+import { MEMORY_GUIDE, memoryPrompt } from "../shared/memory.js";
 import type { ModelOption } from "../shared/models.js";
 import { claudeModelName, claudeModelOptions, copilotModelOptions } from "../shared/models.js";
 import {
@@ -876,7 +876,7 @@ export function registerAssistantIpc(ctx: AssistantIpcContext): AssistantService
 		); // The user's memory cards for this question: by its modes and the servers it uses.
 		const serversInUse = servers.filter((server) => server.enabled).map((server) => server.name);
 		const contextWith = (memory: string): string =>
-			[baseContext, memory].filter((part) => part !== "").join("\n\n");
+			[baseContext, memory, MEMORY_GUIDE].filter((part) => part !== "").join("\n\n");
 		const workContext = contextWith(
 			memoryPrompt(ctx.store.settings.assistantMemory, {
 				modes: modeList(askedModes).filter((each): each is string => typeof each === "string"),
@@ -933,6 +933,41 @@ export function registerAssistantIpc(ctx: AssistantIpcContext): AssistantService
 			renderer: (name, input) => rendererCalls.call(sender, chatId, name, input),
 			readExternal: false,
 			findings: [],
+			keepSecret: async (name, value, server) => {
+				const settings = ctx.store.settings;
+				const now =
+					settings.assistantEnvironments.find(
+						(each) => each.id === settings.assistantEnvironment,
+					) ?? null;
+				const target = now ?? {
+					id: `env-${randomUUID().slice(0, 8)}`,
+					name: t.envDefaultName,
+					variables: {},
+					secrets: [],
+				};
+				const kept = target.secrets.find((each) => each.name === name);
+				const secrets = [
+					...target.secrets.filter((each) => each.name !== name),
+					{
+						name,
+						allowedFor: [
+							...new Set([...(kept?.allowedFor ?? []), ...(server === null ? [] : [server])]),
+						],
+					},
+				];
+				const changed = { ...target, secrets };
+				await ctx.secrets.set(target.id, name, value);
+				ctx.changeSettings({
+					assistantEnvironments:
+						now === null
+							? [...settings.assistantEnvironments, changed]
+							: settings.assistantEnvironments.map((each) =>
+									each.id === target.id ? changed : each,
+								),
+					assistantEnvironment: target.id,
+				});
+				return target.name;
+			},
 		};
 		const approve = approver(gate, sender, chatId, () => tools.readExternal);
 		const offered = toolsFor(tools);

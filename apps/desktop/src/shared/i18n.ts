@@ -2445,6 +2445,36 @@ const en = {
 		"Your work context notes go with every question as they are. Move them into a card to choose where they apply.",
 	memoryMoveContextButton: "Move into a card",
 	memoryContextTitle: "Work context",
+	memorySecretFormTitle: "Keep this as a secret, not as a note?",
+	memorySecretFormLine:
+		"What you told the assistant holds a password or token. It is kept in your system's keychain as a secret of the environment in force; the assistant uses it by name and never sees it again. Type its value here.",
+	memorySecretFormValue: "Value",
+	memoryProposeTitle: "Remember this? {0}",
+	memoryProposeWhere: "Where: {0}",
+	slashRemember: "Remember a note",
+	slashRememberName: "remember",
+	slashRememberArgument: "what to remember",
+	memoryRemembered: "I will remember it: {0}",
+	memoryExport: "Share…",
+	memoryImport: "Take in a shared file…",
+	memoryExportWithEnvironments:
+		"With the environments (their variables and secrets' names, never a value)",
+	memoryExportTitle: "Share memory",
+	memoryFiles: "Kalem memory",
+	memoryExported: "Saved to {0}.",
+	memoryExportedLeftOut: "Saved to {0}. {1} card(s) holding a secret were left out.",
+	memoryImportTitle: "Take in shared memory",
+	memoryImportAsk: "Take in {0} card(s) and {1} environment(s)?",
+	memoryImportDetail:
+		"What is new is added; a card with the same id and an environment with the same name are updated. Nothing of yours is removed.",
+	memoryImportFill: "Secrets that come by name, for you to give a value: {0}",
+	memoryImportGo: "Take in",
+	memoryImported: "Taken in: {0} added, {1} updated.",
+	memoryImportFailed: "{0} could not be taken in",
+	memoryImportNotJson: "It is not a JSON file.",
+	memoryImportNotMemory: "It is not a Kalem memory file.",
+	memoryImportNewer: "It was made by a newer Kalem.",
+	memoryImportEmpty: "It holds no card or environment that can be taken in.",
 } as const;
 
 export type Strings = { readonly [K in keyof typeof en]: string };
@@ -4900,6 +4930,36 @@ const tr: Strings = {
 		"Çalışma bağlamı notlarınız her soruyla olduğu gibi gidiyor. Nerede geçerli olacağını seçmek için onları bir karta taşıyın.",
 	memoryMoveContextButton: "Karta taşı",
 	memoryContextTitle: "Çalışma bağlamı",
+	memorySecretFormTitle: "Bu not olarak değil, sır olarak saklansın mı?",
+	memorySecretFormLine:
+		"Asistana söylediğiniz bir şifre ya da token içeriyor. Sisteminizin anahtar zincirinde, kullanılan ortamın sırrı olarak saklanır; asistan onu adıyla kullanır ve bir daha görmez. Değerini buraya yazın.",
+	memorySecretFormValue: "Değer",
+	memoryProposeTitle: "Bunu hatırlayayım mı? {0}",
+	memoryProposeWhere: "Nerede: {0}",
+	slashRemember: "Bir not hatırlat",
+	slashRememberName: "hatirla",
+	slashRememberArgument: "hatırlanacak olan",
+	memoryRemembered: "Hatırlayacağım: {0}",
+	memoryExport: "Paylaş…",
+	memoryImport: "Paylaşılan dosyayı al…",
+	memoryExportWithEnvironments:
+		"Ortamlarla birlikte (değişkenleri ve sırların adları; değerleri asla)",
+	memoryExportTitle: "Hafızayı paylaş",
+	memoryFiles: "Kalem hafızası",
+	memoryExported: "{0} konumuna kaydedildi.",
+	memoryExportedLeftOut: "{0} konumuna kaydedildi. Sır içeren {1} kart dışarıda bırakıldı.",
+	memoryImportTitle: "Paylaşılan hafızayı al",
+	memoryImportAsk: "{0} kart ve {1} ortam alınsın mı?",
+	memoryImportDetail:
+		"Yeni olanlar eklenir; aynı kimlikteki kart ve aynı adlı ortam güncellenir. Sizin hiçbir şeyiniz silinmez.",
+	memoryImportFill: "Adıyla gelen, değerini sizin gireceğiniz sırlar: {0}",
+	memoryImportGo: "Al",
+	memoryImported: "Alındı: {0} eklendi, {1} güncellendi.",
+	memoryImportFailed: "{0} alınamadı",
+	memoryImportNotJson: "Bu bir JSON dosyası değil.",
+	memoryImportNotMemory: "Bu bir Kalem hafıza dosyası değil.",
+	memoryImportNewer: "Daha yeni bir Kalem sürümüyle yapılmış.",
+	memoryImportEmpty: "Alınabilecek bir kart ya da ortam yok.",
 };
 
 export function stringsFor(lang: Lang): Strings {

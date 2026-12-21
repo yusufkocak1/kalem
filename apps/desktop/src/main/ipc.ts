@@ -62,6 +62,7 @@ import { connectJira, jiraConnection, registerJiraIpc } from "./jira-ipc.js";
 import { LocalNotesStore } from "./local-notes-store.js";
 import { KeptServers } from "./mcp-kept.js";
 import { programEnvironment } from "./mcp-probe.js";
+import { registerMemoryShareIpc } from "./memory-share-ipc.js";
 import { paletteCommands, runPaletteCommand } from "./menu.js";
 import { registerModeShareIpc } from "./mode-share-ipc.js";
 import { registerNetworkIpc } from "./network-ipc.js";
@@ -1021,6 +1022,12 @@ export function registerIpc(ctx: IpcContext): AssistantService {
 	});
 	registerTemplateIpc({ templates, windows, strings: ctx.strings, senderOf });
 	registerModeShareIpc({
+		store: ctx.store,
+		strings: ctx.strings,
+		senderOf,
+		changeSettings: ctx.changeSettings,
+	});
+	registerMemoryShareIpc({
 		store: ctx.store,
 		strings: ctx.strings,
 		senderOf,

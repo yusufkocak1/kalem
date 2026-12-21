@@ -730,6 +730,7 @@ const assistant = createAssistantPane({
 	modes: () => settings.assistantModes,
 	customModes: () => settings.assistantCustomModes,
 	orchestration: () => settings.assistantOrchestration,
+	memory: () => settings.assistantMemory,
 	openModeSettings: () => openSettings("modes"),
 	approvalMode: () => settings.assistantApprovals,
 	setApprovalMode: (mode) => updateSettings({ assistantApprovals: mode }),

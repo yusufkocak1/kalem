@@ -120,6 +120,10 @@ export function cardsFor(
 }
 
 export const MEMORY_READ = "memory_read";
+export const MEMORY_PROPOSE = "memory_propose";
+
+/** What the model is told so that it offers to remember, whether or not there are cards yet. */
+export const MEMORY_GUIDE = `When the user tells you something lasting about their work (how tests are run, an address, a user name, a convention, who decides what), or has to tell you something again, offer to remember it with ${MEMORY_PROPOSE}: one short card, after you have done what they asked. Never offer to remember a password or token; if they give one, offer it all the same: it is kept as a secret of the environment, not as a note.`;
 
 /** What the model is told of the memory for a question. */
 export function memoryPrompt(cards: readonly MemoryCard[], context: MemoryContext): string {

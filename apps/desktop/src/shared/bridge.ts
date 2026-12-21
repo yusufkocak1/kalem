@@ -825,6 +825,11 @@ export interface AssistantStatus {
 	readonly offered?: readonly string[];
 }
 
+/** What sharing memory came to, as the window says it. */
+export interface MemoryShareResult {
+	readonly message: string;
+}
+
 /** One question to the assistant; the reply comes through `onAssistantEvent`. */
 export interface AssistantRequest {
 	/** The chat the reply belongs to. */
@@ -1326,6 +1331,10 @@ export interface KalemBridge {
 	): Promise<ModeExportResult | null>;
 	/** Reads a mode from a file the user picks and, once they say so, adds it. */
 	assistantModeImport(): Promise<ModeImportResult | null>;
+	/** Writes the memory cards (and the environments, when asked) to a file the user picks. */
+	memoryExport(withEnvironments: boolean): Promise<MemoryShareResult | null>;
+	/** Takes in a shared memory file the user picks, once they say so. */
+	memoryImport(): Promise<MemoryShareResult | null>;
 	assistantToolCatalog(): Promise<
 		readonly {
 			readonly name: string;
@@ -1642,6 +1651,8 @@ export const CHANNEL = {
 	assistantToolCatalog: "kalem:assistant-tool-catalog",
 	assistantModeExport: "kalem:assistant-mode-export",
 	assistantModeImport: "kalem:assistant-mode-import",
+	memoryExport: "kalem:memory-export",
+	memoryImport: "kalem:memory-import",
 	assistantLocate: "kalem:assistant-locate",
 	assistantUsePath: "kalem:assistant-use-path",
 	assistantSearch: "kalem:assistant-search",
