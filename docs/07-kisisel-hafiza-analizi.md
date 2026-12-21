@@ -1,6 +1,6 @@
 # Kalem Asistanı — Kişisel Hafıza, Ortamlar ve Sırlar (Analiz)
 
-> Tarih: 2026-12-21 · Kapsam: `apps/desktop` · Durum: **analiz, değerlendirme için**
+> Tarih: 2026-12-21 · Kapsam: `apps/desktop` · Durum: **H1 ve H2 uygulandı (Masaüstü 3.55.0)**, H3–H5 bekliyor
 >
 > Sorun: "Testlerimizi şu URL'de koşuyoruz, kullanıcı adı bu, localde şifresiz
 > girilir" bilgisini her seferinde baştan anlatmak gerekiyor; Playwright ve
@@ -134,6 +134,14 @@ Durum çubuğunda ortamı **local**'e çevirince aynı soru `localhost:4200`'de,
 İlk kez sözlü anlatırsan: *"testleri test.siparis.firma.com'da koşacağız, kullanıcı qa.otomasyon, şifre Abc123!"* → asistan üç kart önerir: ortam değişkeni (`BASE_URL`, `TEST_USER`) için onay kartı, şifre için **sır form kartı** (değer sohbette maskelenir), davranış için bilgi kartı.
 
 ---
+
+## 3.1 Uygulama Durumu (Masaüstü 3.55.0)
+
+| Faz | Durum | Not |
+|---|---|---|
+| H1 — Ortamlar + sır kasası | ✅ | `shared/environments.ts`, `main/secret-store.ts`; Ayarlar → Asistan → Ortamlar ve sırlar; durum çubuğunda ortam seçici; MCP ayarında `${env:…}` / `${secret:…}`; düz metin token için "Sırra taşı" |
+| H2 — Sır kapısı | ✅ (kısmen) | `{{secret:…}}` çözümleme, `allowedFor` kontrolü ve yanıt maskeleme Kalem'in açık tuttuğu sunucuların köprüsünde (`main/mcp-kept.ts`): Playwright hazır ayarı bu yoldan gider. Her soruda CLI'ın kendisinin başlattığı sunucularda yer tutucu çözülmez; onlara sır `${secret:…}` ile ayar üzerinden verilir. Playwright'ın `--secrets` dosyası **kullanılmadı**: sırları diske düz metin dosya olarak yazmak gerekirdi; maskelemeyi Kalem'in köprüsü zaten yapıyor |
+| H3–H5 | ⏳ | Bilgi kartları, öğrenme, takım/paylaşım |
 
 ## 4. Yol Haritası
 
