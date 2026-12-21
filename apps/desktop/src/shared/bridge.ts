@@ -6,6 +6,7 @@ import type { JiraServer, MentionUser } from "./confluence-insert.js";
 import type { ConfluenceSearchRequest, ConfluenceSearchResults } from "./confluence-search.js";
 import type { CustomMode } from "./custom-modes.js";
 import type { TextFormat } from "./encoding.js";
+import type { Environment } from "./environments.js";
 import type { ExtensionWorkspace } from "./extension-api.js";
 import type { Registry, RegistryEntry } from "./extension-registry.js";
 import type { ExtensionManifest, ExtensionPermissions, SettingValue } from "./extensions.js";
@@ -218,6 +219,10 @@ export interface Settings extends Typography {
 	readonly assistantCustomModes: readonly CustomMode[];
 	/** The teams: model classes, roles and playbooks, as the user changed them. */
 	readonly assistantOrchestration: OrchestrationSettings;
+	/** Where the work runs (local, test…): variables, and secrets by name (their values are in the keychain). */
+	readonly assistantEnvironments: readonly Environment[];
+	/** The environment in force, by id; empty for none. */
+	readonly assistantEnvironment: string;
 	/** The assistant's MCP servers; each mode chooses which of them it uses. */
 	readonly assistantMcpServers: readonly McpServer[];
 	/** The extension catalogs the market lists, each trusted by its owner's key. */
@@ -366,6 +371,8 @@ export const DEFAULT_SETTINGS: Settings = {
 	assistantModes: {},
 	assistantCustomModes: [],
 	assistantOrchestration: DEFAULT_ORCHESTRATION,
+	assistantEnvironments: [],
+	assistantEnvironment: "",
 	assistantMcpServers: defaultServers(),
 	extensionRegistries: [],
 	kalemCatalog: true,
@@ -1391,6 +1398,12 @@ export interface KalemBridge {
 	): Promise<void>;
 	/** Forgets the kinds of change allowed for this run of the app. */
 	assistantForgetPermissions(): Promise<void>;
+	/** An environment's secrets that have a value, by name; never their values. */
+	environmentSecrets(environment: string): Promise<{ names: string[]; encrypted: boolean }>;
+	/** Keeps a secret's value in the keychain; `null` forgets it. */
+	environmentSetSecret(environment: string, name: string, value: string | null): Promise<void>;
+	/** Forgets every secret of an environment that was removed. */
+	environmentForget(environment: string): Promise<void>;
 	/** Summarizes an API chat so far; a CLI compacts its own (`"cli"`). */
 	assistantCompact(sessionId: string): Promise<"done" | "cli" | "none">;
 	/** Claude Code's own slash commands on this computer: the user's, the folders', the plugins'. */
@@ -1679,6 +1692,9 @@ export const CHANNEL = {
 	assistantToolCall: "kalem:assistant-tool-call",
 	assistantToolResult: "kalem:assistant-tool-result",
 	assistantForgetPermissions: "kalem:assistant-forget-permissions",
+	environmentSecrets: "kalem:environment-secrets",
+	environmentSetSecret: "kalem:environment-set-secret",
+	environmentForget: "kalem:environment-forget",
 	assistantCompact: "kalem:assistant-compact",
 	assistantCliCommands: "kalem:assistant-cli-commands",
 	mcpListTools: "kalem:mcp-list-tools",

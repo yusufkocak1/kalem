@@ -2386,6 +2386,43 @@ const en = {
 	teamTalkQuestion: "question",
 	teamTalkAnswer: "answer",
 	teamTalkLead: "lead",
+	envTitle: "Environments and secrets",
+	envHint:
+		"Where your work runs: say it once, and the assistant and its tools know it in every chat. Variables are told to the model; a secret only by its name, its value goes to the servers you allow.",
+	envActive: "Environment in force",
+	envNone: "None",
+	envAdd: "Add an environment",
+	envNewName: "Environment",
+	envDefaultName: "default",
+	envEnvironmentName: "Environment name",
+	envVariables: "Variables",
+	envVariablesHint:
+		"Addresses, user names, anything the model may read: BASE_URL, TEST_USER, AUTH=none for no sign-in.",
+	envSecrets: "Secrets",
+	envSecretsHint:
+		"Passwords and tokens. Kept in your system's keychain, never in the settings or the chat. The model writes {{secret:NAME}} and Kalem fills it in for the servers ticked below, and masks it in what comes back. In an MCP server's settings write ${secret:NAME}.",
+	envName: "Name",
+	envValueOf: "Value of {0}",
+	envSecretValueOf: "Value of the secret {0}",
+	envSecretSave: "Keep",
+	envSecretKept: "kept",
+	envSecretMissing: "no value",
+	envAllowedFor: "Given to",
+	envNoServers: "Add an MCP server first.",
+	envRemove: "Remove {0}",
+	envAddVariable: "Add a variable",
+	envAddSecret: "Add a secret",
+	envPlainTitle: "Secrets kept in plain text",
+	envPlainHint:
+		"These values in your MCP servers' settings look like tokens or passwords, written as they are in the settings file. Move them to the environment: the server gets them from the keychain instead.",
+	envPlainLine: "{0}: {1}",
+	envPlainMove: "Move to a secret",
+	envNotEncrypted:
+		"Your system has no keychain Kalem can use: secrets are kept only until the app quits.",
+	envStatus: "Environment: {0}",
+	envStatusNone: "No environment",
+	envEdit: "Edit environments…",
+	envSecretReplace: "new value",
 } as const;
 
 export type Strings = { readonly [K in keyof typeof en]: string };
@@ -4782,6 +4819,43 @@ const tr: Strings = {
 	teamTalkQuestion: "soru",
 	teamTalkAnswer: "cevap",
 	teamTalkLead: "lider",
+	envTitle: "Ortamlar ve sırlar",
+	envHint:
+		"İşinizin çalıştığı yer: bir kez söyleyin, asistan ve araçları her sohbette bilsin. Değişkenler modele söylenir; sırrın yalnız adı söylenir, değeri izin verdiğiniz sunuculara gider.",
+	envActive: "Kullanılan ortam",
+	envNone: "Yok",
+	envAdd: "Ortam ekle",
+	envNewName: "Ortam",
+	envDefaultName: "varsayılan",
+	envEnvironmentName: "Ortam adı",
+	envVariables: "Değişkenler",
+	envVariablesHint:
+		"Adresler, kullanıcı adları, modelin okuyabileceği her şey: BASE_URL, TEST_USER, girişsiz ortam için AUTH=none.",
+	envSecrets: "Sırlar",
+	envSecretsHint:
+		"Şifreler ve tokenlar. Sisteminizin anahtar zincirinde saklanır; ayar dosyasına da sohbete de yazılmaz. Model {{secret:AD}} yazar, Kalem değeri aşağıda işaretli sunuculara giderken yerine koyar ve dönen yanıtta maskeler. MCP sunucusu ayarında ${secret:AD} yazın.",
+	envName: "Ad",
+	envValueOf: "{0} değeri",
+	envSecretValueOf: "{0} sırrının değeri",
+	envSecretSave: "Sakla",
+	envSecretKept: "saklandı",
+	envSecretMissing: "değer yok",
+	envAllowedFor: "Verilebileceği sunucular",
+	envNoServers: "Önce bir MCP sunucusu ekleyin.",
+	envRemove: "{0} kaldır",
+	envAddVariable: "Değişken ekle",
+	envAddSecret: "Sır ekle",
+	envPlainTitle: "Düz metin duran sırlar",
+	envPlainHint:
+		"MCP sunucularınızın ayarlarındaki bu değerler token ya da şifreye benziyor ve ayar dosyasında olduğu gibi yazılı. Ortama taşıyın: sunucu onları anahtar zincirinden alır.",
+	envPlainLine: "{0}: {1}",
+	envPlainMove: "Sırra taşı",
+	envNotEncrypted:
+		"Sisteminizde Kalem'in kullanabileceği bir anahtar zinciri yok: sırlar yalnız uygulama kapanana kadar tutulur.",
+	envStatus: "Ortam: {0}",
+	envStatusNone: "Ortam yok",
+	envEdit: "Ortamları düzenle…",
+	envSecretReplace: "yeni değer",
 };
 
 export function stringsFor(lang: Lang): Strings {

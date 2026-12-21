@@ -240,6 +240,10 @@ const bridge: KalemBridge = {
 	assistantApprove: (id, answer) => ipcRenderer.invoke(CHANNEL.assistantApprove, id, answer),
 	assistantToolResult: (id, answer) => ipcRenderer.invoke(CHANNEL.assistantToolResult, id, answer),
 	assistantForgetPermissions: () => ipcRenderer.invoke(CHANNEL.assistantForgetPermissions),
+	environmentSecrets: (environment) => ipcRenderer.invoke(CHANNEL.environmentSecrets, environment),
+	environmentSetSecret: (environment, name, value) =>
+		ipcRenderer.invoke(CHANNEL.environmentSetSecret, environment, name, value),
+	environmentForget: (environment) => ipcRenderer.invoke(CHANNEL.environmentForget, environment),
 	assistantCompact: (sessionId) => ipcRenderer.invoke(CHANNEL.assistantCompact, sessionId),
 	assistantCliCommands: (folders) => ipcRenderer.invoke(CHANNEL.assistantCliCommands, folders),
 	mcpListTools: (server) => ipcRenderer.invoke(CHANNEL.mcpListTools, server),

@@ -4,7 +4,9 @@ import { mkdtemp, readFile, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
+import { fillPlaceholders, maskSecrets, parseEnvironments } from "../shared/environments.js";
 import type { McpServer } from "../shared/mcp-servers.js";
+import type { KeptServersOptions } from "./mcp-kept.js";
 import { KeptServers } from "./mcp-kept.js";
 
 /**
@@ -40,6 +42,10 @@ process.stdin.on("data", (chunk) => {
 			note("cancelled " + message.params.requestId);
 		} else if (message.method === "tools/call") {
 			const name = message.params.name;
+			if (name === "echo") {
+				send({ id: message.id, result: { content: [{ type: "text", text: "typed " + message.params.arguments.text + " (" + message.params.arguments.text.length + " characters)" } ] } });
+				continue;
+			}
 			if (name === "open") opened++;
 			const answer = () => send({ id: message.id, result: { content: [{ type: "text", text: name + ":" + opened + ":" + process.pid }] } });
 			if (name === "slow") setTimeout(answer, 300);
@@ -61,12 +67,17 @@ afterEach(() => {
 	for (const each of kept.splice(0)) each.stopAll();
 });
 
-async function setUp() {
+async function setUp(gate?: KeptServersOptions["gate"]) {
 	const folder = await mkdtemp(join(tmpdir(), "kalem-kept-"));
 	const script = join(folder, "server.cjs");
 	const log = join(folder, "server.log");
 	await writeFile(script, SERVER);
-	const servers = new KeptServers({ folder, node: process.execPath, env: () => process.env });
+	const servers = new KeptServers({
+		folder,
+		node: process.execPath,
+		env: () => process.env,
+		...(gate === undefined ? {} : { gate }),
+	});
 	kept.push(servers);
 	const server: McpServer = {
 		name: "tarayici",
@@ -223,5 +234,49 @@ describe("MCP servers kept running between questions", () => {
 		const asked = cli(stand as McpServer);
 		const answer = await asked.ask(1, "initialize");
 		expect((answer.error as { message: string }).message).toMatch(/exit code 3|not running/);
+	});
+
+	it("fills a secret into a tool call for the server it is allowed for, masks it in the answer, and refuses one it is not", async () => {
+		const [environment = null] = parseEnvironments([
+			{
+				id: "test",
+				name: "Test",
+				secrets: [
+					{ name: "PASSWORD", allowedFor: ["tarayici"] },
+					{ name: "TOKEN", allowedFor: ["github"] },
+				],
+			},
+		]);
+		const values = new Map([
+			["PASSWORD", "hunter2!x"],
+			["TOKEN", "ghp_secret123"],
+		]);
+		const asked: string[] = [];
+		const { servers, server } = await setUp(async (name) => {
+			asked.push(name);
+			return {
+				fill: (input) => fillPlaceholders(input, name, environment, values),
+				mask: (value) => maskSecrets(value, values),
+			};
+		});
+		const [stand] = await servers.bridge([server]);
+		if (stand === undefined) throw new Error("no stand-in");
+		const client = cli(stand);
+		await client.ask(1, "initialize", {});
+		const typed = await client.ask(2, "tools/call", {
+			name: "echo",
+			arguments: { text: "{{secret:PASSWORD}}" },
+		});
+		const text = (typed.result as { content: { text: string }[] }).content[0]?.text;
+		// The server got the value; the model gets the placeholder back.
+		expect(text).toBe("typed {{secret:PASSWORD}} (9 characters)");
+		const refused = await client.ask(3, "tools/call", {
+			name: "echo",
+			arguments: { text: "{{secret:TOKEN}}" },
+		});
+		expect(refused.result).toMatchObject({ isError: true });
+		expect(JSON.stringify(refused)).not.toContain("ghp_secret123");
+		expect(asked).toEqual(["tarayici", "tarayici"]);
+		await client.done();
 	});
 });

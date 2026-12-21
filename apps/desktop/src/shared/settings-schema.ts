@@ -20,6 +20,7 @@ import {
 	ZOOM_STEP,
 } from "./bridge.js";
 import { parseCustomModes } from "./custom-modes.js";
+import { parseEnvironments } from "./environments.js";
 import { parseRegistries } from "./extension-registry.js";
 import { groupName } from "./favorites.js";
 import type { Strings } from "./i18n.js";
@@ -833,6 +834,39 @@ export const SETTINGS_SCHEMA: Schema = {
 			"developer",
 			"model",
 		],
+		assistant: "read",
+	},
+	assistantEnvironments: {
+		key: "assistantEnvironments",
+		profile: true,
+		category: "assistant",
+		label: null,
+		type: "custom",
+		parse: parseEnvironments,
+		keywords: [
+			"ortam",
+			"environment",
+			"değişken",
+			"variable",
+			"sır",
+			"secret",
+			"şifre",
+			"password",
+			"token",
+			"url",
+			"test",
+			"local",
+		],
+		assistant: "read",
+	},
+	assistantEnvironment: {
+		key: "assistantEnvironment",
+		profile: true,
+		category: "assistant",
+		label: null,
+		type: "custom",
+		parse: (raw: unknown) => (typeof raw === "string" ? raw.slice(0, 60) : ""),
+		keywords: ["ortam", "environment"],
 		assistant: "read",
 	},
 	assistantMcpServers: {

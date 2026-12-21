@@ -70,6 +70,8 @@ import type { PackageStore } from "./package.js";
 import { PACKAGE_ASSETS } from "./package.js";
 import { DOCUMENT_SCHEME } from "./protocol.js";
 import { relocateLinks } from "./relocate.js";
+import type { SecretStore } from "./secret-store.js";
+import { gateFor } from "./secret-store.js";
 import type { SettingsStore } from "./settings.js";
 import { specsOf } from "./specs.js";
 import { TemplateStore } from "./templates.js";
@@ -93,6 +95,8 @@ export interface IpcContext {
 	readonly jira: ConfluenceStore;
 	readonly assistant: AssistantStore;
 	readonly chats: ChatStore;
+	/** The environments' secrets. */
+	readonly secrets: SecretStore;
 	/** The open folders' file lists and texts, shared by Find in Files and the assistant. */
 	readonly indexes: WorkspaceIndexes;
 	/** The installed extensions' settings, for the assistant. */
@@ -174,6 +178,7 @@ export function registerIpc(ctx: IpcContext): AssistantService {
 		folder: join(app.getPath("userData"), "assistant-tools"),
 		node: process.execPath,
 		env: programEnvironment,
+		gate: (server) => gateFor(server, ctx.store.settings, ctx.secrets),
 	});
 	const { windows } = ctx;
 	const senderOf = (event: IpcMainInvokeEvent | IpcMainEvent): AppWindow => {
@@ -1080,6 +1085,7 @@ export function registerIpc(ctx: IpcContext): AssistantService {
 			node: process.execPath,
 		}),
 		kept: keptServers,
+		secrets: ctx.secrets,
 		changeSettings: ctx.changeSettings,
 		changeLanguage: ctx.changeLanguage,
 		language: ctx.language,

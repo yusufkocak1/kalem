@@ -43,6 +43,7 @@ import type { TemplateInfo } from "../shared/templates.js";
 import { BUILTIN_ID } from "../shared/templates.js";
 import { createAssistantSettings } from "./assistant-settings.js";
 import { el } from "./dom.js";
+import { createEnvironmentEditor } from "./environment-settings.js";
 import { createExtensionsSection } from "./extensions-settings.js";
 import { icon } from "./icons.js";
 import { createMcpSection } from "./mcp-editor.js";
@@ -970,6 +971,28 @@ export function createSettingsDialog(options: SettingsDialogOptions): SettingsDi
 		["assistantOrchestration"],
 	);
 	refreshers.push(() => teamEditor.refresh());
+
+	// --- Environments and secrets -------------------------------------------------
+
+	const environmentEditor = createEnvironmentEditor({
+		t,
+		settings: options.settings,
+		update,
+		secrets: (environment) => bridge.environmentSecrets(environment),
+		setSecret: (environment, name, value) => bridge.environmentSetSecret(environment, name, value),
+		forget: (environment) => bridge.environmentForget(environment),
+	});
+	item(
+		"assistant",
+		[t.envTitle, t.envHint, ...settingDef("assistantEnvironments").keywords].join(" "),
+		withScope(
+			environmentEditor.element,
+			["assistantEnvironments", "assistantEnvironment"],
+			t.envTitle,
+		),
+		["assistantEnvironments", "assistantEnvironment"],
+	);
+	refreshers.push(() => environmentEditor.refresh());
 
 	// --- Templates ---------------------------------------------------------------
 
