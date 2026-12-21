@@ -484,6 +484,8 @@ export interface ChecksOptions {
 	readonly steps?: boolean;
 	/** A team's task: each row is a role's run, with its model and what it handed in. */
 	readonly team?: boolean;
+	/** Opens the team's live view. */
+	watch?(): void;
 	/** Whether the whole answer has ended: the summary is written. */
 	readonly done: boolean;
 	readonly now: number;
@@ -609,6 +611,21 @@ export function checksCard(t: Strings, lang: string, options: ChecksOptions): HT
 		}),
 	});
 
+	const watch = (): HTMLElement[] => {
+		if (options.watch === undefined) return [];
+		const button = el("button", {
+			class: "assistant-link assistant-checks-watch",
+			text: t.teamLiveOpen,
+			attrs: { type: "button" },
+		});
+		button.addEventListener("click", (event) => {
+			event.preventDefault();
+			event.stopPropagation();
+			options.watch?.();
+		});
+		return [button];
+	};
+
 	if (allEnded && options.done) {
 		const started = Math.min(...checks.map((check) => check.started).filter((at) => at > 0));
 		const ended = Math.max(...checks.map((check) => check.ended ?? check.started));
@@ -644,6 +661,7 @@ export function checksCard(t: Strings, lang: string, options: ChecksOptions): HT
 					: []),
 			],
 		});
+		summary.append(...watch());
 		const card = el("details", {
 			class: "assistant-checks assistant-checks-done",
 			children: [summary, rows],
@@ -699,6 +717,7 @@ export function checksCard(t: Strings, lang: string, options: ChecksOptions): HT
 						text: options.team ? t.teamBoard : t.checksTitle,
 					}),
 					el("span", { class: "assistant-checks-stages", children: stages }),
+					...watch(),
 				],
 			}),
 			bar,

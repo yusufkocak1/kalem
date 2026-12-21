@@ -484,6 +484,8 @@ export type ClaudeEvent =
 			readonly steps?: boolean;
 			/** A team's task: a row for each node run, by its role. */
 			readonly team?: boolean;
+			/** The team's playbook, as the live view draws it. */
+			readonly graph?: TeamGraph;
 	  }
 	/** A setting the assistant changed, with what puts it back. */
 	| {
@@ -529,6 +531,26 @@ export interface CheckProgress {
 	readonly task?: string;
 	readonly verdict?: "done" | "needs_changes" | "blocked";
 	readonly summary?: string;
+	/** The playbook step it ran, and which time. */
+	readonly node?: string;
+	readonly round?: number;
+}
+
+/** A team's playbook as the live view draws it. */
+export interface TeamGraph {
+	readonly playbook: string;
+	readonly goal: string;
+	/** The role that leads, by name. */
+	readonly lead?: string;
+	readonly nodes: readonly {
+		readonly id: string;
+		readonly role: string;
+		readonly task: string;
+		/** The steps it waits for. */
+		readonly after: readonly string[];
+		/** Where it sends work back when it asks for changes. */
+		readonly back?: string;
+	}[];
 }
 
 export interface PlanStep {

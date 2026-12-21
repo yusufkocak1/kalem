@@ -168,3 +168,134 @@ test("roles and playbooks are the user's: one is added in Settings, put in a pla
 	expect(errors).toEqual([]);
 	await app.close();
 });
+
+test("the live view draws the team at work: nodes light up, work flows and comes back, the result arrives", async () => {
+	const folder = await tempDir("team-live");
+	const doc = join(folder, "odeme.md");
+	await writeFile(doc, "# Ödeme\n\nKullanıcı kartla öder.\n");
+	const copilot = await fakeCopilot(
+		folder,
+		[
+			[
+				"## Your role: Takım şefi",
+				"Ödeme akışı tasarlandı, güvenlik ve performans denetimi geçti, 5/5 kabul kriteri karşılanıyor.",
+			],
+			[
+				"## Your role: QA uzmanı",
+				`Test ettim.${result("done", "5/5 kabul kriteri karşılanıyor.")}`,
+			],
+			[
+				"## Your role: Performans analisti",
+				`Ölçtüm.${result("done", "p95 gecikme 180 ms, hedefin altında.")}`,
+			],
+			["Round 2", `Düzelttim.${result("done", "Kart verisini maskeleyen katmanı ekledim.")}`],
+			[
+				"maskeleyen katmanı ekledim",
+				`Denetledim.${result("done", "Kart verisi artık loglarda görünmüyor.")}`,
+			],
+			[
+				"## Your role: Güvenlik denetçisi",
+				`Bir açık var.${result("needs_changes", "Kart numarası loglara yazılıyor.", "Kart numarası maskelenmeden loglanıyor")}`,
+			],
+			["## Your role: Mimar", `Tasarladım.${result("done", "Ödeme akışının mimarisini yazdım.")}`],
+			["", "?"],
+		],
+		false,
+		1200,
+	);
+	const role = (id: string, name: string, mode: string): Record<string, string> => ({
+		id,
+		name,
+		mode,
+		binding: "",
+		instructions: name,
+	});
+	const { page, app, errors } = await launch({
+		args: [doc],
+		settings: {
+			language: "tr",
+			assistant: true,
+			assistantOrchestration: {
+				classes: {},
+				lead: "sef",
+				roles: [
+					role("sef", "Takım şefi", "ask"),
+					role("mimar", "Mimar", "write"),
+					role("guvenlik", "Güvenlik denetçisi", "review"),
+					role("performans", "Performans analisti", "review"),
+					role("qa", "QA uzmanı", "review"),
+				],
+				playbooks: [
+					{
+						id: "odeme",
+						name: "Güvenli ödeme akışı",
+						description: "Tasarım, paralel denetim, test.",
+						nodes: [
+							{ id: "tasarla", role: "mimar", task: "Ödeme akışını tasarla." },
+							{
+								id: "guvenlik",
+								role: "guvenlik",
+								task: "Tasarımı OWASP'a göre denetle.",
+								onChanges: "tasarla",
+							},
+							{
+								id: "performans",
+								role: "performans",
+								task: "Gecikme ve yük hedeflerini kontrol et.",
+								after: ["tasarla"],
+							},
+							{
+								id: "test",
+								role: "qa",
+								task: "Kabul kriterlerini test et.",
+								after: ["guvenlik", "performans"],
+							},
+						],
+						doneWhen: ["Denetimler temiz.", "Kabul kriterleri karşılanıyor."],
+						maxLoops: 2,
+						maxTokens: 0,
+						approvePlan: false,
+						strategy: "fixed",
+					},
+				],
+			},
+		},
+		env: { KALEM_COPILOT: copilot.path, KALEM_CLAUDE: join(folder, "none") },
+	});
+	if (process.env.KALEM_SHOTS) {
+		await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0]?.setSize(1500, 900));
+	}
+	const pane = page.locator(".assistant");
+	await pane.getByRole("button", { name: "Bağlantı ayarları" }).click();
+	await pane.locator(".assistant-settings").getByLabel("Hizmet").selectOption("copilot");
+	await pane.locator(".assistant-settings").getByRole("button", { name: "Kaydet" }).click();
+	await expect(pane.locator(".assistant-subtitle")).toHaveText("9.9.9-copilot");
+	await pane.locator(".assistant-mode").click();
+	await pane.locator('.assistant-mode-item[data-mode="team:odeme"]').click();
+	await pane.locator(".assistant-input").fill("Ödeme akışını tasarla, denetle ve test et");
+	await pane.locator(".assistant-input").press("Enter");
+
+	await pane.getByRole("button", { name: "Canlı izle" }).click();
+	const live = page.locator(".team-live");
+	await expect(live).toBeVisible();
+	await expect(live.locator(".team-live-title")).toHaveText("Güvenli ödeme akışı");
+	await expect(live.locator(".team-live-node")).toHaveCount(4);
+	await expect(live.locator(".team-live-lead")).toContainText("Takım şefi");
+	// The two checks run side by side after the design.
+	await expect(live.locator(".team-live-node.running")).toHaveCount(2, { timeout: 15_000 });
+	await shot(page, "team-live-running");
+	await expect(live.locator('.team-live-node[data-node="tasarla"] .team-live-round')).toHaveText(
+		"↺ 2",
+		{ timeout: 20_000 },
+	);
+	await expect(live.locator(".team-live-edge.back.used")).toHaveCount(1);
+	await shot(page, "team-live-back");
+	await expect(live).toHaveClass(/finished/, { timeout: 30_000 });
+	await expect(live.locator(".team-live-result")).toContainText("5/5 kabul kriteri");
+	await expect(live.locator(".team-live-node.done")).toHaveCount(4);
+	await shot(page, "team-live-done");
+	await page.keyboard.press("Escape");
+	await expect(live).toHaveCount(0);
+	expect(errors).toEqual([]);
+	await app.close();
+});

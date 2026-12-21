@@ -22,6 +22,7 @@ import type {
 	ProposedEdit,
 	ReplyDiagram,
 	ReplyPart,
+	TeamGraph,
 } from "../shared/claude.js";
 import { composePrompt, lineDiff, MAX_PROMPT_IMAGES, splitReply } from "../shared/claude.js";
 import { withoutRequests as withoutLookups } from "../shared/confluence-tool.js";
@@ -89,6 +90,8 @@ import { MODE_ICONS } from "./mode-settings.js";
 import type { Previews } from "./previews.js";
 import type { DocumentImage } from "./prompt-images.js";
 import { encodeImage } from "./prompt-images.js";
+import type { TeamLive, TeamLiveState } from "./team-live.js";
+import { openTeamLive } from "./team-live.js";
 import { sourceLabel } from "./template-picker.js";
 
 /** What the assistant knows of the active document when a question is sent. */
@@ -245,6 +248,8 @@ interface Message {
 	stepsRan?: boolean;
 	/** The checks are a team's nodes: a row for each role's run. */
 	teamRan?: boolean;
+	/** The team's playbook, for the live view. */
+	teamGraph?: TeamGraph;
 	/** What the user added while it ran, where in its text the answer took it in. */
 	steered?: SteeredText[];
 }
@@ -2839,6 +2844,7 @@ export function createAssistantPane(host: AssistantHost): AssistantPane {
 					rules: message.rulesRan === true,
 					steps: message.stepsRan === true,
 					team: message.teamRan === true,
+					...(message.teamRan === true ? { watch: () => watchTeam(review, message) } : {}),
 					done: message.done,
 					now: Date.now(),
 					view: checksViewOf(message),
@@ -3778,6 +3784,39 @@ export function createAssistantPane(host: AssistantHost): AssistantPane {
 		return null;
 	}
 
+	/** The live views open, by the team run they show; each follows its reply as it changes. */
+	const liveViews = new Map<string, { view: TeamLive; message: Message; done: boolean }>();
+	const liveState = (message: Message, done: boolean): TeamLiveState => ({
+		checks: message.checks ?? [],
+		graph: message.teamGraph,
+		done: done || message.done,
+		summary: message.text,
+	});
+	function watchTeam(review: string, message: Message): void {
+		liveViews.get(review)?.view.close();
+		const entry = {
+			message,
+			done: message.done,
+			view: openTeamLive(t, host.lang, liveState(message, message.done), () => {
+				if (liveViews.get(review) === entry) liveViews.delete(review);
+			}),
+		};
+		liveViews.set(review, entry);
+	}
+	bridge.onAssistantEvent((id, event: ClaudeEvent) => {
+		if (liveViews.size === 0) return;
+		const reply = chats.get(id)?.reply;
+		for (const entry of liveViews.values()) {
+			if (
+				entry.message !== reply &&
+				!(event.kind === "checks" && entry.message.review === event.review)
+			)
+				continue;
+			if (event.kind === "done" || event.kind === "error") entry.done = true;
+			queueMicrotask(() => entry.view.update(liveState(entry.message, entry.done)));
+		}
+	});
+
 	bridge.onAssistantEvent((id, event: ClaudeEvent) => {
 		const chat = chats.get(id);
 		if (chat === undefined) return;
@@ -3790,6 +3829,7 @@ export function createAssistantPane(host: AssistantHost): AssistantPane {
 				ran.rulesRan = event.rules;
 				if (event.steps === true) ran.stepsRan = true;
 				if (event.team === true) ran.teamRan = true;
+				if (event.graph !== undefined) ran.teamGraph = event.graph;
 				if (event.checks.some((check) => check.status === "running")) tickChecks();
 				if (chat === active) scheduleRender(ran);
 			}

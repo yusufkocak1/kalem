@@ -7,7 +7,7 @@
  * spent. The board is the review's checks card: a row for each node run.
  */
 import { randomUUID } from "node:crypto";
-import type { CheckProgress, ClaudeEvent } from "../shared/claude.js";
+import type { CheckProgress, ClaudeEvent, TeamGraph } from "../shared/claude.js";
 import type { Finding } from "../shared/findings.js";
 import type { Strings } from "../shared/i18n.js";
 import { format } from "../shared/i18n.js";
@@ -23,6 +23,7 @@ import {
 	AUTO_TEAM,
 	budgetTokens,
 	decisionIn,
+	dependencies,
 	Flow,
 	leadInstructions,
 	nodeQuestion,
@@ -101,8 +102,12 @@ export class TaskRun {
 			rules: false,
 			steps: true,
 			team: true,
+			...(this.#graph === null ? {} : { graph: this.#graph }),
 		});
 	}
+
+	/** The playbook's shape, for the live view: its steps, where work goes, who leads. */
+	#graph: TeamGraph | null = null;
 
 	#say(text: string): void {
 		this.#options.forward({ kind: "text", text });
@@ -257,6 +262,19 @@ export class TaskRun {
 			return;
 		}
 		this.#budget = playbook.maxTokens;
+		const lead = this.#leadRole();
+		this.#graph = {
+			playbook: playbook.name,
+			goal: this.#options.goal.slice(0, 300),
+			...(lead === null ? {} : { lead: lead.name }),
+			nodes: playbook.nodes.map((node) => ({
+				id: node.id,
+				role: this.#role(node.role).name,
+				task: node.task,
+				after: [...dependencies(playbook, node)],
+				...(node.onChanges === undefined ? {} : { back: node.onChanges }),
+			})),
+		};
 		const flow = new Flow(playbook);
 		const active = new Map<string, Promise<{ id: string; result: AgentResult | null }>>();
 		let stoppedByUser = false;
@@ -421,6 +439,8 @@ export class TaskRun {
 			findings: 0,
 			noRetry: true,
 			task: run.node.task,
+			node: id,
+			round: run.round,
 		};
 		this.#checks.push(check);
 		const tools = this.#options.roleTools(role);
