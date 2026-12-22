@@ -1229,7 +1229,7 @@ export function createAssistantPane(host: AssistantHost): AssistantPane {
 		const current = host.approvalMode();
 		const choiceItem = (choice: ModeChoice): HTMLElement => {
 			const count = modeStepCount(choice);
-			const steps = count === null ? "" : format(t.modeSteps, count);
+			const steps = count === null || count === 0 ? "" : format(t.modeSteps, count);
 			const item = el("button", {
 				class: "assistant-mode-item",
 				attrs: {
