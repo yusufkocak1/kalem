@@ -94,6 +94,9 @@ test("servers kept in modes by an earlier version move to the assistant, and eac
 	// The list says how many modes use each; the chosen one's settings say which.
 	await expect(block.locator('.mcp-pick[data-server="i18n-db"]')).toContainText("1 modes");
 	const usedIn = async (server: string): Promise<void> => {
+		if (await block.locator(".settings-back").isVisible()) {
+			await block.locator(".settings-back").click();
+		}
 		await block.locator(`.mcp-pick[data-server="${server}"]`).click();
 	};
 	await usedIn("files-2");
@@ -128,8 +131,10 @@ test("servers kept in modes by an earlier version move to the assistant, and eac
 	);
 	await shot(page, "02-code-mode-choice");
 	// It was off in the Ask mode: Ask uses none.
+	await settings.locator(".settings-back:visible").click();
 	await settings.locator('.mode-tab[data-mode="ask"]').click();
 	await expect(choice.getByRole("switch", { checked: true })).toHaveCount(0);
+	await settings.locator(".settings-back:visible").click();
 	await settings.locator('.mode-tab[data-mode="custom-1"]').click();
 	await expect(settings.getByRole("switch", { name: "files-2" })).toBeChecked();
 	await expect(settings.getByRole("switch", { name: "serena" })).not.toBeChecked();
@@ -168,6 +173,7 @@ test("a server renamed in the assistant is renamed in its modes, and removed fro
 	});
 	const { app, page, errors } = await launch({ userData, args: [doc] });
 	const settings = await openSettings(app, page, "mcp");
+	await settings.locator('.mcp-pick[data-server="db"]').click();
 	const card = settings.locator('.mcp-card[data-server="db"]');
 	await expect(card.locator(".mcp-used-in")).toHaveText("Used in: Ask, Code");
 	await card.getByRole("textbox", { name: "Server name" }).fill("database");
@@ -191,6 +197,7 @@ test("a server renamed in the assistant is renamed in its modes, and removed fro
 	await settings.locator('.mode-tab[data-mode="code"]').click();
 	await expect(settings.getByRole("switch", { name: "database" })).toBeChecked();
 	await settings.locator('[data-category="mcp"]').click();
+	await settings.locator('.mcp-pick[data-server="database"]').click();
 	await renamed.getByRole("button", { name: "Remove the server" }).click();
 	await expect(settings.locator('.mcp-card[data-server="database"]')).toHaveCount(0);
 	await expect
@@ -236,6 +243,7 @@ test("Serena turned off in a mode stays off after a restart, and the CLI is not 
 	settings = await openSettings(app, page, "modes");
 	await settings.locator('.mode-tab[data-mode="code"]').click();
 	await expect(settings.getByRole("switch", { name: "serena" })).not.toBeChecked();
+	await settings.locator(".settings-back:visible").click();
 	await settings.locator('.mode-tab[data-mode="review"]').click();
 	await expect(settings.getByRole("switch", { name: "serena" })).toBeChecked();
 	await closeSettings(page);
@@ -426,6 +434,7 @@ test("a server kept running between questions still holds what it held at the ne
 
 	// Set to run per question in Settings: each CLI starts it anew.
 	const settings = await openSettings(app, page, "mcp");
+	await settings.locator('.mcp-pick[data-server="sayac"]').click();
 	const keep = settings.locator('.mcp-card[data-server="sayac"] input[data-setting="keepAlive"]');
 	await expect(keep).toBeChecked();
 	await expect(settings.locator('.mcp-card[data-server="sayac"]')).toContainText(

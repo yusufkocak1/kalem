@@ -70,6 +70,8 @@ interface BaseDef {
 	readonly category: SettingCategory;
 	/** Its name in the interface; `null` for one the Settings window does not show on its own row. */
 	readonly label: StringKey | null;
+	/** What it does, in a line under its name. */
+	readonly note?: StringKey;
 	/** More words it is found by, in both languages: "koyu" and "dark" find the theme. */
 	readonly keywords: readonly string[];
 	readonly assistant: AssistantAccess;
@@ -356,6 +358,7 @@ export const SETTINGS_SCHEMA: Schema = {
 		key: "tabsInTitleBar",
 		category: "appearance",
 		label: "tabsInTitleBar",
+		note: "tabsInTitleBarNote",
 		type: "boolean",
 		keywords: [
 			"başlık çubuğu",
@@ -402,6 +405,7 @@ export const SETTINGS_SCHEMA: Schema = {
 		key: "windowMaterial",
 		category: "appearance",
 		label: "windowMaterial",
+		note: "windowMaterialNote",
 		type: "boolean",
 		keywords: [
 			"mica",
@@ -944,6 +948,7 @@ export const SETTINGS_SCHEMA: Schema = {
 		key: "restoreSession",
 		category: "system",
 		label: "restoreSession",
+		note: "restoreSessionNote",
 		type: "boolean",
 		keywords: [
 			"oturum",
@@ -1109,6 +1114,7 @@ export const SETTINGS_SCHEMA: Schema = {
 		key: "tray",
 		category: "system",
 		label: "settingsTray",
+		note: "settingsTrayNote",
 		type: "boolean",
 		keywords: ["tepsi", "tray", "bildirim alanı", "notification", "hızlı not", "quick note"],
 		assistant: "write",
@@ -1147,6 +1153,7 @@ export const SETTINGS_SCHEMA: Schema = {
 		key: "jiraBugAlerts",
 		category: "connections",
 		label: "jiraBugAlerts",
+		note: "jiraBugAlertsNote",
 		type: "boolean",
 		keywords: ["jira", "bug", "hata", "bildirim", "notification", "rozet", "badge"],
 		assistant: "write",
@@ -1155,6 +1162,7 @@ export const SETTINGS_SCHEMA: Schema = {
 		key: "jiraBugWatchFields",
 		category: "connections",
 		label: "jiraBugWatchFields",
+		note: "jiraBugWatchFieldsNote",
 		type: "string",
 		maxLength: 500,
 		keywords: ["jira", "bug", "developer", "analist", "analyst", "alan", "field"],
@@ -1164,6 +1172,7 @@ export const SETTINGS_SCHEMA: Schema = {
 		key: "jiraBugWatchWatched",
 		category: "connections",
 		label: "jiraBugWatchWatched",
+		note: "jiraBugWatchWatchedNote",
 		type: "boolean",
 		keywords: ["jira", "bug", "watcher", "izleyici", "izle", "watch"],
 		assistant: "write",
@@ -1337,6 +1346,7 @@ export function searchText(t: Strings, def: SettingDef): string {
 	const words = [
 		def.key,
 		...(def.label === null ? [] : [t[def.label]]),
+		...(def.note === undefined ? [] : [t[def.note]]),
 		...(def.type === "enum" ? def.values.map((value) => valueLabel(t, def, value)) : []),
 		...def.keywords,
 	];

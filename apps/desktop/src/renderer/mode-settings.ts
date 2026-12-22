@@ -22,6 +22,7 @@ import { el } from "./dom.js";
 import type { IconName } from "./icons.js";
 import { icon } from "./icons.js";
 import { createMcpChoice } from "./mcp-editor.js";
+import { backButton, toPageTop } from "./settings-back.js";
 import { parallelMarks, runOrder, stepRunButton } from "./step-run-ui.js";
 import type { BindingChoice } from "./team-settings.js";
 import { bindingSelect } from "./team-settings.js";
@@ -61,7 +62,8 @@ function mark(name: IconName, className: string): Element {
 }
 
 /**
- * The assistant's modes in Settings: a tab for each, its steps (turned on
+ * The assistant's modes in Settings: a list, and from it each mode's own
+ * settings with a way back: its steps (turned on
  * and off, moved, rewritten, added, removed), how it answers, the words
  * that choose it automatically, and what the model is told, drawn as it
  * changes. Every change is saved at once.
@@ -69,8 +71,12 @@ function mark(name: IconName, className: string): Element {
 export function createModeEditor(options: ModeEditorOptions): {
 	readonly element: HTMLElement;
 	refresh(): void;
+	/** Back to the list of the modes. */
+	close(): void;
 } {
 	const { t } = options;
+	/** A mode's own settings are shown, in place of the list. */
+	let open = false;
 	let selected: Mode = "review";
 	/** The user's mode shown instead of one of Kalem's; `null` for Kalem's. */
 	let customId: string | null = null;
@@ -88,9 +94,15 @@ export function createModeEditor(options: ModeEditorOptions): {
 
 	const tabs = el("div", {
 		class: "mode-tabs",
-		attrs: { role: "tablist", "aria-label": t.settingsCatModes },
+		attrs: { role: "group", "aria-label": t.settingsCatModes },
 	});
-	const panel = el("section", { class: "mode-panel", attrs: { role: "tabpanel" } });
+	const panel = el("section", { class: "mode-panel" });
+	const back = backButton(t.settingsBackModes, () => {
+		const shown = customId ?? selected;
+		close();
+		tabs.querySelector<HTMLElement>(`[data-mode="${shown}"]`)?.focus();
+	});
+	const hint = el("p", { class: "confluence-hint", text: t.modesHint });
 	/** What came of an export or an import. */
 	const shareStatus = el("p", {
 		class: "mode-share-status",
@@ -99,12 +111,37 @@ export function createModeEditor(options: ModeEditorOptions): {
 	const element = el("div", {
 		class: "settings-block mode-editor",
 		attrs: { "data-block": "modes" },
-		children: [el("p", { class: "confluence-hint", text: t.modesHint }), tabs, shareStatus, panel],
+		children: [hint, tabs, back, shareStatus, panel],
 	});
 
 	function say(text: string): void {
 		shareStatus.textContent = text;
 		shareStatus.hidden = text === "";
+	}
+
+	/** Shows a mode's own settings: one of the user's, or one of Kalem's. */
+	function openMode(which: { readonly custom: string } | { readonly kalem: Mode }): void {
+		open = true;
+		editing = null;
+		if ("custom" in which) customId = which.custom;
+		else {
+			customId = null;
+			selected = which.kalem;
+			mode = resolveMode(selected, options.settings().assistantModes);
+		}
+		say("");
+		draw();
+		toPageTop(element);
+		back.focus({ preventScroll: true });
+	}
+
+	function close(): void {
+		if (!open) return;
+		open = false;
+		editing = null;
+		say("");
+		draw();
+		toPageTop(element);
 	}
 
 	/** Writes the mode shown to a file, and says where and what was left out. */
@@ -147,14 +184,8 @@ export function createModeEditor(options: ModeEditorOptions): {
 		for (let wait = 0; !has() && wait < 20; wait++) {
 			await new Promise((resolve) => setTimeout(resolve, 50));
 		}
-		editing = null;
-		if (imported.custom !== undefined) customId = imported.custom;
-		else if (imported.kalem !== undefined) {
-			customId = null;
-			selected = imported.kalem;
-			mode = resolveMode(selected, options.settings().assistantModes);
-		}
-		draw();
+		if (imported.custom !== undefined) openMode({ custom: imported.custom });
+		else if (imported.kalem !== undefined) openMode({ kalem: imported.kalem });
 		say(
 			[
 				format(t.modeImported, imported.name),
@@ -197,32 +228,47 @@ export function createModeEditor(options: ModeEditorOptions): {
 
 	function drawTabs(): void {
 		const custom = options.settings().assistantCustomModes;
-		const customTabs = custom.map((own) => {
+		const row = (
+			id: string,
+			look: { icon: IconName; name: string; about: string; steps: number; on: boolean },
+			own: boolean,
+			run: () => void,
+		): HTMLElement => {
 			const tab = el("button", {
-				class: "mode-tab mode-tab-custom",
-				attrs: {
-					type: "button",
-					role: "tab",
-					"aria-selected": String(own.id === customId),
-					"data-mode": own.id,
-					...(own.enabled ? {} : { "data-off": "" }),
-				},
+				class: `mode-tab${own ? " mode-tab-custom" : ""}`,
+				attrs: { type: "button", "data-mode": id, ...(look.on ? {} : { "data-off": "" }) },
 				children: [
-					mark(own.icon, "mode-tab-icon"),
-					el("span", { class: "mode-tab-label", text: own.name }),
+					mark(look.icon, "mode-tab-icon"),
+					el("span", { class: "mode-tab-label", text: look.name }),
+					el("span", { class: "mode-tab-about", text: look.about }),
 					el("span", {
 						class: "mode-tab-count",
-						text: format(t.modeSteps, own.steps.filter((step) => step.on).length),
+						text: look.on
+							? format(t.modeSteps, look.steps)
+							: `${format(t.modeSteps, look.steps)} · ${t.settingsOff}`,
 					}),
+					mark("arrowDown", "mode-tab-go"),
 				],
 			});
-			tab.addEventListener("click", () => {
-				customId = own.id;
-				editing = null;
-				draw();
-			});
+			tab.addEventListener("click", run);
 			return tab;
-		});
+		};
+		const stepsOn = (steps: readonly { readonly on: boolean }[]): number =>
+			steps.filter((step) => step.on).length;
+		const customTabs = custom.map((own) =>
+			row(
+				own.id,
+				{
+					icon: own.icon,
+					name: own.name,
+					about: own.description,
+					steps: stepsOn(own.steps),
+					on: own.enabled,
+				},
+				true,
+				() => openMode({ custom: own.id }),
+			),
+		);
 		const add = el("button", {
 			class: "mode-tab mode-tab-new",
 			attrs: { type: "button" },
@@ -235,8 +281,7 @@ export function createModeEditor(options: ModeEditorOptions): {
 			const all = options.settings().assistantCustomModes;
 			const made = newCustomMode(t.customNewName, all);
 			options.update({ assistantCustomModes: [...all, made] });
-			customId = made.id;
-			draw();
+			openMode({ custom: made.id });
 			panel.querySelector<HTMLInputElement>(".mode-field input")?.select();
 		});
 		const load = el("button", {
@@ -252,35 +297,21 @@ export function createModeEditor(options: ModeEditorOptions): {
 			...MODES.map((each) => {
 				const resolved =
 					each === selected ? mode : resolveMode(each, options.settings().assistantModes);
-				const on = resolved.steps.filter((step) => step.on).length;
-				const tab = el("button", {
-					class: "mode-tab",
-					attrs: {
-						type: "button",
-						role: "tab",
-						"aria-selected": String(each === selected && customId === null),
-						"data-mode": each,
-						...(resolved.enabled ? {} : { "data-off": "" }),
+				return row(
+					each,
+					{
+						icon: MODE_ICONS[each],
+						name: t[MODE_LABELS[each]],
+						about: t[MODE_HINTS[each]],
+						steps: stepsOn(resolved.steps),
+						on: resolved.enabled,
 					},
-					children: [
-						mark(MODE_ICONS[each], "mode-tab-icon"),
-						el("span", { class: "mode-tab-label", text: t[MODE_LABELS[each]] }),
-						el("span", { class: "mode-tab-count", text: format(t.modeSteps, on) }),
-					],
-				});
-				tab.addEventListener("click", () => {
-					if (each === selected && customId === null) return;
-					customId = null;
-					selected = each;
-					editing = null;
-					mode = resolveMode(each, options.settings().assistantModes);
-					draw();
-				});
-				return tab;
+					false,
+					() => openMode({ kalem: each }),
+				);
 			}),
 			...customTabs,
-			add,
-			load,
+			el("div", { class: "mode-tabs-more", children: [add, load] }),
 		);
 	}
 
@@ -299,9 +330,9 @@ export function createModeEditor(options: ModeEditorOptions): {
 				save(next) {
 					const all = options.settings().assistantCustomModes;
 					if (next === null) {
-						customId = null;
 						options.update({ assistantCustomModes: all.filter((each) => each.id !== id) });
-						draw();
+						customId = null;
+						close();
 						return;
 					}
 					options.update({
@@ -538,11 +569,17 @@ export function createModeEditor(options: ModeEditorOptions): {
 
 	function draw(): void {
 		drawTabs();
-		if (customId !== null) {
-			if (drawCustom(customId)) return;
+		// A mode of the user's that is gone: the list again.
+		if (customId !== null && !drawCustom(customId)) {
 			customId = null;
-			drawTabs();
+			open = false;
 		}
+		element.toggleAttribute("data-open", open);
+		hint.hidden = open;
+		tabs.hidden = open;
+		back.hidden = !open;
+		panel.hidden = !open;
+		if (customId !== null || !open) return;
 		const steps = el("ol", {
 			class: "mode-steps",
 			children: mode.steps.map((step, index) => stepRow(step, index)),
@@ -757,8 +794,11 @@ export function createModeEditor(options: ModeEditorOptions): {
 		drawPreview();
 	}
 
+	draw();
+
 	return {
 		element,
+		close,
 		refresh() {
 			// Text being typed is not redrawn under the cursor.
 			if (

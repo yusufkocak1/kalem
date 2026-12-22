@@ -295,7 +295,7 @@ verir.
   kalmaz. Sistemin pencere düğmeleri (küçült, büyüt, kapat) Windows ve
   Linux'ta satırın sağ ucunda, macOS'ta trafik ışıkları solundadır;
   renkleri tema ve paletle değişir. Satırın boş yeri pencereyi sürükler,
-  çift tıklamak büyütür. **Ayarlar → Görünüm → Sekmeler Başlık Çubuğunda**
+  çift tıklamak büyütür. **Ayarlar → Tema ve Pencere → Gelişmiş → Sekmeler Başlık Çubuğunda**
   kapatılırsa sistemin başlık çubuğu döner ve sekmeler şeridin altına iner;
   değişiklik yeni açılan pencerelerde geçerlidir. **Dosya** düğmesi ile
   Kaydet / Geri Al / Yinele de bu satırda, sekmelerin solundadır.
@@ -304,7 +304,7 @@ verir.
   tıklamak içindekileri listeler; listede bir klasör onun içine girer, bir
   dosya onu açar. Dosyanın adına tıklamak yanındaki dosyaları listeler.
   Sayfa kaydırılınca çubuk çekilir; odak modunda ve yazdırırken görünmez.
-- **Yarı saydam pencere** (**Ayarlar → Görünüm**, açık): Windows 11'de
+- **Yarı saydam pencere** (**Ayarlar → Tema ve Pencere → Gelişmiş**, açık): Windows 11'de
   (22H2 ve sonrası) Mica, macOS'ta vibrancy pencerenin çerçevesinden,
   sayfanın çevresinden ve yan panellerden hafifçe görünür; sayfa opak kalır.
   Yüksek kontrastta kapalıdır; değişiklik yeni pencerelerde geçerlidir.
@@ -406,7 +406,7 @@ verir.
   blok) aynı yerde tutar. Pencere açık yan panellere ve okunabilir bir
   sayfaya yetmeyecek kadar darsa önce sol, gerekirse sağ yuva geçici olarak
   gizlenir; pencere genişleyince geri gelir, ayar değişmez.
-- **Kaldığım yerden devam** (Notepad++ gibi; Ayarlar → Sistem, varsayılan
+- **Kaldığım yerden devam** (Notepad++ gibi; Ayarlar → Genel, varsayılan
   açık): uygulama kapanırken hiçbir şey sorulmaz. Açık sekmeler sırasıyla,
   etkin sekme, her sekmenin kaydırma yeri ve pencerenin konumu/boyutu
   `session.json`'a yazılır. **Kaydedilmemiş metin taslak olarak saklanır,
@@ -639,7 +639,7 @@ verir.
     değişiklik **Bu değişikliği geri al** ile tek başına, ya da **Tümünü
     Geri Al** ile hepsi birden geri alınır (editörde tek adım: `Ctrl+Z` geri
     getirir). **Confluence'a Kaydet** buradan kaydeder ve ayrıca sormaz.
-    Varsayılan olarak **Kaydet** önce bu ekranı açar; Ayarlar → Düzenleyici →
+    Varsayılan olarak **Kaydet** önce bu ekranı açar; Ayarlar → Bağlantılar →
     *Confluence'a kaydetmeden önce değişiklikleri göster* ile kapatılır.
   - Siz açtıktan sonra sayfa Confluence'ta değiştiyse kaydetme durur;
     **Confluence Sürümünü Yükle** ya da **Üzerine Yaz** seçilir.
@@ -911,7 +911,7 @@ verir.
 >   araçlarıyla yapılır. Her değişiklikten önce sohbette bir **onay kartı**
 >   çıkar: **Uygula / Reddet**, ve isteğe göre *Her seferinde sor*, *Bu
 >   oturumda tekrar sorma* ya da *Her zaman izin ver*. Her zaman izin
->   verilenler **Dosya → Ayarlar → Asistan**'da listelenir ve kaldırılabilir.
+>   verilenler **Dosya → Ayarlar → İzinler ve Araçlar**'da listelenir ve kaldırılabilir.
 >   Yapılan her değişiklik yanıtın altında **Geri al** ile durur (birden
 >   fazlaysa **Tüm Değişiklikleri Geri Al**). Program yolları, API
 >   anahtarları ve bağlantılar asistana hiç gösterilmez.
@@ -943,7 +943,7 @@ verir.
 >     Kod; "ayar", "tema" → Uygulama; açık belge ya da çalışma alanı da
 >     hesaba katılır). Model sorulmaz, anında seçer; seçilen mod sorunun
 >     üstünde "Mod: Analizi İncele (otomatik seçildi)" diye yazar.
->   - **Dosya → Ayarlar → Asistan Modları** (ya da seçicideki **Modları
+>   - **Dosya → Ayarlar → Modlar** (ya da seçicideki **Modları
 >     özelleştir…**): her mod bir **adım listesidir** ve modele bu sırayla
 >     söylenir. Örneğin İnceleme: kural denetimi (lint), kapsam kontrolü,
 >     çelişkiler, hata ve uç durumlar, test edilebilirlik, güvenlik ve
@@ -1100,7 +1100,7 @@ verir.
 >     geçerlidir.
 >     Ayrıntılı kullanım: [`docs/05-mcp-sunuculari.md`](../../docs/05-mcp-sunuculari.md).
 > - **Doküman şablonları:** **Dosya → Doküman Şablonundan Yeni…** ve
->   **Dosya → Ayarlar → Doküman Şablonları**. Şablonlar yalnız analiz için
+>   **Dosya → Ayarlar → Şablonlar**. Şablonlar yalnız analiz için
 >   değildir (rapor, toplantı notu, test planı…): asistanda **+ → Doküman
 >   Şablonu Kullan** ile seçilen şablon, hangi modda olunursa olsun soruyla
 >   gider; asistan o şablona göre yazar, inceler, analiz eder ya da rapor
@@ -1187,13 +1187,13 @@ verir.
 >   araç adımları yanıtın üstünde listelenir, soru kutusunda `@` yazınca
 >   belgenin bölümleri listelenir ve seçilen bölüm (belge paylaşılmasa da)
 >   soruya eklenir. Asistan paneli **sağda, solda ya da belgenin altında**
->   durabilir (**Dosya → Ayarlar → Asistan** ya da asistana "kendini alta
+>   durabilir (**Dosya → Ayarlar → Paneller** ya da asistana "kendini alta
 >   al" demek); **✦ Asistan** düğmesi her zaman sağ kenardadır.
 > - **Araçlara erişim:** API'lerde araçlar doğrudan; Claude Code'da her
 >   soruya özel açılan Kalem MCP sunucusundan (`mcp__kalem__*`); GitHub
 >   Copilot'ta CLI `--additional-mcp-config` destekliyorsa MCP ile, yoksa
 >   yanıttaki ` ```kalem-tool ` bloklarıyla — MCP başlatılamazsa otomatik
->   olarak bloklara geçer (**Ayarlar → Asistan → Copilot, Kalem araçlarını
+>   olarak bloklara geçer (**Ayarlar → İzinler ve Araçlar → Gelişmiş → Copilot, Kalem araçlarını
 >   nasıl kullansın**).
 
 - Pencerenin sağ kenarında her zaman duran **✦ Asistan** düğmesi,
@@ -1313,7 +1313,7 @@ verir.
       girdi almadan, sistem kabuğunda çalışır; en çok 120 saniye (model
       600'e kadar isteyebilir) sonra durdurulur, çıktısının başı ve sonu
       modele döner.
-    - **Onay ayarı** (**Dosya → Ayarlar → Asistan → Asistan neyi onay
+    - **Onay ayarı** (**Dosya → Ayarlar → İzinler ve Araçlar → Asistan neyi onay
       sormadan yapsın**):
       - *Her değişiklikten önce sor* (varsayılan): yukarıdaki gibi.
       - *Kod ve belge değişikliklerini otomatik onayla*: `propose_edit`
@@ -1451,7 +1451,7 @@ verir.
     bloklar ayrı birer değişikliktir (`src/shared/edit-review.ts`). Karar
     verilmemiş değişiklik asistanın yazdığı gibi kalır; kullanıcı belgeye
     yazmaya başlarsa inceleme o anki hâliyle biter. Eski davranış (önce
-    onay kartı, hepsi birden) **Dosya → Ayarlar → Asistan → Asistanın
+    onay kartı, hepsi birden) **Dosya → Ayarlar → İzinler ve Araçlar → Asistanın
     değişikliklerini belgede göster** kapatılarak geri gelir.
 - **Sohbet ekranı:** soru kutusu ile paylaşım, kaynak ekleme ve model
   seçimi tek bir çerçevededir. Belgede metin seçiliyken kutunun üstünde
@@ -1536,7 +1536,7 @@ verir.
   **+ › Belgeyi paylaş**, `/share` ve `@ belge` de ekler. Belgeyle ilgili
   girişler belgeyi kendiliğinden ekler: boş sohbetin belgeye göre önerileri
   ve seçimin yanındaki **✦ Asistan** / `Ctrl+J`. Belgenin her sohbete
-  kendiliğinden eklenmesi istenirse **Ayarlar → Asistan → Etkin belgeyi her
+  kendiliğinden eklenmesi istenirse **Ayarlar → Hafıza ve Ortamlar → Etkin belgeyi her
   sohbete kendiliğinden ekle** açılır (önceki sürümlerin davranışı; bu ayar
   yeni olduğu için eski "her soruyla paylaş" değeri taşınmaz).
 - Belge sohbetteyken her soruyla birlikte belgenin Markdown'ı, belgedeki

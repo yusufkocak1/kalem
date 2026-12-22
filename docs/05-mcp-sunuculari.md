@@ -38,8 +38,9 @@ görür ve size ne kurmanız gerektiğini söyler.
 
 ### 2.1 Sunucuyu asistana ekleyin
 
-1. **Dosya → Ayarlar → Asistan → MCP sunucuları** sayfasını açın. Solda
-   sunucuların listesi, sağda seçtiğiniz sunucunun ayarları durur.
+1. **Dosya → Ayarlar → Asistan → MCP sunucuları** sayfasını açın.
+   Sunucuların listesi açılır; bir sunucuya tıklayınca ayarları gelir,
+   **Tüm sunucular** listeye döndürür.
 2. İki yolunuz var:
    - **Hazır sunucular**'ı açıp bir karta tıklayın. Sunucu, yaygın
      kullanıldığı ayarlarla ve "ne için" metniyle dolu olarak eklenir.
@@ -61,7 +62,7 @@ görür ve size ne kurmanız gerektiğini söyler.
 
 1. **Dosya → Ayarlar → Asistan → Modlar** sayfasını açın. Asistan panelindeki
    mod seçicinin en altındaki **Modları özelleştir…** de aynı yere gider.
-2. Modun sekmesine tıklayın, örneğin **Kod** (ya da kendi modunuzu).
+2. Listeden moda tıklayın, örneğin **Kod** (ya da kendi modunuzu).
 3. **Bu modun kullandığı MCP sunucuları** bölümünde, asistanın her sunucusu
    için bir anahtar vardır: bu modda kullanılacakları açın.
 4. Aynı sunucuyu istediğiniz kadar modda açabilirsiniz; ayarları (komut,
@@ -275,7 +276,7 @@ Notlar:
    onu kullanamaz.
 4. **Ne için** metnini kendi kurallarınıza göre düzenleyin (anahtar
    adlandırması, değerlerin anlamı…).
-5. **Ayarlar → Asistan → Modlar → Kod** sekmesinde, **Bu modun kullandığı
+5. **Ayarlar → Asistan → Modlar → Kod** sayfasında, **Bu modun kullandığı
    MCP sunucuları** bölümünde `db` anahtarını açın. Parametre sorularını
    Sor modunda da istiyorsanız aynı anahtarı **Sor** sekmesinde de açın.
 
