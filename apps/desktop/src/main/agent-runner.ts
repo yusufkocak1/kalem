@@ -11,6 +11,8 @@ import { randomUUID } from "node:crypto";
 import type { WebContents } from "electron";
 import type { ClaudeEvent } from "../shared/claude.js";
 import { claudeArgs, copilotArgs, withInstructions } from "../shared/claude.js";
+import type { McpServer } from "../shared/mcp-servers.js";
+import { claudeAllowed, claudeServers, copilotServers } from "../shared/mcp-servers.js";
 import type { AgentResult } from "../shared/orchestration.js";
 import {
 	BLOCK_RESULT_RULE,
@@ -22,6 +24,7 @@ import {
 import type { Connection, ProviderId } from "../shared/providers.js";
 import { PROVIDER_INFO } from "../shared/providers.js";
 import type { ToolDefinition } from "../shared/tool-protocol.js";
+import { blockResults, toolCalls } from "../shared/tool-protocol.js";
 import type { McpRun } from "./assistant-mcp.js";
 import { mcpToolName } from "./assistant-mcp.js";
 import type { ToolResult } from "./assistant-tools.js";
@@ -50,9 +53,15 @@ export const addUsage = (a: Usage, b: Usage): Usage => ({
 	cached: a.cached + b.cached,
 });
 
+/** How an agent reaches its tools: the API's own calls, Kalem's MCP server, blocks in its reply, or none. */
+export type AgentWay = "tools" | "mcp" | "block" | "none";
+
 export interface AgentJob {
 	readonly model: AgentModel;
-	readonly system: string;
+	/** What it is told; given the way it reaches its tools, when that changes what it is told. */
+	readonly system: string | ((way: AgentWay) => string);
+	/** The MCP servers of the user's it may use besides Kalem's tools (a CLI only). */
+	readonly servers?: readonly McpServer[];
 	readonly question: string;
 	readonly tools: readonly ToolDefinition[];
 	run(name: string, input: unknown): Promise<ToolResult>;
@@ -74,11 +83,17 @@ export interface AgentOutcome {
 export interface RunnerDeps {
 	launch(program: CliProgram): Promise<CliLaunch | null>;
 	copilotUsesMcp(): Promise<boolean>;
-	/** Copilot's arguments that turn off the MCP servers Kalem did not choose. */
-	copilotIsolation(): Promise<readonly string[]>;
+	/** A Copilot that could not start the MCP servers: asked with blocks from now on. */
+	noMcp?(path: string): void;
+	/** Copilot's arguments that turn off the MCP servers Kalem did not choose (`keep` are chosen). */
+	copilotIsolation(keep: readonly string[]): Promise<readonly string[]>;
 	openTools(
 		definitions: readonly ToolDefinition[],
 		run: (name: string, input: unknown) => Promise<ToolResult>,
+		servers?: {
+			readonly claude: Record<string, unknown>;
+			readonly copilot: Record<string, unknown>;
+		},
 	): Promise<McpRun | null>;
 	readonly sender: WebContents;
 	/** Where a CLI runs, and the other folders it may read. */
@@ -126,6 +141,9 @@ export const SUBMIT_RESULT_TOOL: ToolDefinition = {
 		required: ["status", "summary"],
 	},
 };
+
+const systemOf = (job: AgentJob, way: AgentWay): string =>
+	typeof job.system === "string" ? job.system : job.system(way);
 
 const programOf = (provider: ProviderId): CliProgram | null =>
 	provider === "claude-code" ? "claude" : provider === "copilot" ? "copilot" : null;
@@ -185,7 +203,7 @@ async function runApi(
 			provider: info,
 			connection: job.model.connection,
 			key: job.model.key,
-			system: job.system,
+			system: systemOf(job, "tools"),
 			messages: [{ role: "user", content: job.question }],
 			signal: controller.signal,
 			text: (chunk) => {
@@ -223,6 +241,15 @@ async function runApi(
 	}
 }
 
+/** Rounds of tool calls written in blocks one job may take; the last must answer. */
+const MAX_BLOCK_ROUNDS = 12;
+
+/** A tool's answer as text for a block: pictures cannot go that way. */
+const blockText = (result: ToolResult): string =>
+	(result.images?.length ?? 0) === 0
+		? result.text
+		: `${result.text}\n\n[${result.images?.length} picture(s) came with this, but they cannot be shown to you this way.]`;
+
 async function runCliAgent(
 	program: CliProgram,
 	job: AgentJob,
@@ -238,67 +265,109 @@ async function runCliAgent(
 			usage: NO_USAGE,
 		};
 	}
-	const viaMcp = program === "claude" || (await deps.copilotUsesMcp());
-	const mcp =
-		viaMcp && definitions.length > 0
-			? await deps.openTools(definitions, run).catch(() => null)
-			: null;
-	const system =
-		job.wantsResult && mcp === null ? `${job.system}\n\n${BLOCK_RESULT_RULE}` : job.system;
-	let text = "";
-	let error: string | null = null;
+	const servers = (job.servers ?? []).filter((server) => server.enabled);
+	const needsMcp = definitions.length > 0 || servers.length > 0;
+	let viaMcp = needsMcp && (program === "claude" || (await deps.copilotUsesMcp()));
 	let usage = NO_USAGE;
-	try {
-		const args =
-			program === "claude"
-				? [
-						...claudeArgs({
-							sessionId: null,
-							systemPrompt: system,
-							model: job.model.connection.model,
-							folders: deps.folders,
-							...(mcp === null
-								? {}
-								: {
-										mcp: {
-											config: mcp.claude,
-											tools: definitions.map((tool) => mcpToolName(tool.name)),
-										},
-										denied: deps.denied,
-									}),
-						}),
-						...((await deps.noPersistence()) ? ["--no-session-persistence"] : []),
-					]
-				: copilotArgs({
-						sessionId: randomUUID(),
-						model: job.model.connection.model,
-						folders: deps.folders,
-						isolation: await deps.copilotIsolation(),
-						...(mcp === null ? {} : { mcpConfig: mcp.copilot }),
-					});
-		await runCli(
-			launch,
-			deps.folder,
-			args,
-			program === "claude" ? job.question : withInstructions(system, job.question),
-			program === "claude" ? claudeOutput() : textOutput(),
-			(event) => {
-				if (event.kind === "text") text += event.text;
-				else if (event.kind === "error") error = event.message;
-				else if (event.kind === "usage") usage = addUsage(usage, event);
-				if (event.kind !== "session" && event.kind !== "done") job.onEvent(event);
-			},
-			deps.sender,
-			(child) => {
-				deps.started(child);
-				if (job.stopped()) child.kill();
-			},
-			program === "claude" ? deps.env : {},
-		);
-	} finally {
-		await mcp?.close();
+	let text = "";
+	for (;;) {
+		const mcp = viaMcp
+			? await deps
+					.openTools(
+						definitions,
+						run,
+						servers.length === 0
+							? undefined
+							: { claude: claudeServers(servers), copilot: copilotServers(servers) },
+					)
+					.catch(() => null)
+			: null;
+		const way =
+			mcp !== null ? "mcp" : definitions.length > 0 && program === "copilot" ? "block" : "none";
+		const base = systemOf(job, way);
+		const system = job.wantsResult && way !== "mcp" ? `${base}\n\n${BLOCK_RESULT_RULE}` : base;
+		const session = randomUUID();
+		let error: string | null = null;
+		let question = program === "claude" ? job.question : withInstructions(system, job.question);
+		try {
+			for (let round = 0; ; round++) {
+				let said = "";
+				const args =
+					program === "claude"
+						? [
+								...claudeArgs({
+									sessionId: null,
+									systemPrompt: system,
+									model: job.model.connection.model,
+									folders: deps.folders,
+									...(mcp === null
+										? {}
+										: {
+												mcp: {
+													config: mcp.claude,
+													tools: [
+														...definitions.map((tool) => mcpToolName(tool.name)),
+														...claudeAllowed(servers),
+													],
+												},
+												denied: deps.denied,
+											}),
+								}),
+								...((await deps.noPersistence()) ? ["--no-session-persistence"] : []),
+							]
+						: copilotArgs({
+								sessionId: session,
+								model: job.model.connection.model,
+								folders: deps.folders,
+								isolation: await deps.copilotIsolation(servers.map((server) => server.name)),
+								...(mcp === null ? {} : { mcpConfig: mcp.copilot }),
+							});
+				await runCli(
+					launch,
+					deps.folder,
+					args,
+					question,
+					program === "claude" ? claudeOutput() : textOutput(),
+					(event) => {
+						if (event.kind === "text") said += event.text;
+						else if (event.kind === "error") error = event.message;
+						else if (event.kind === "usage") usage = addUsage(usage, event);
+						if (event.kind !== "session" && event.kind !== "done") job.onEvent(event);
+					},
+					deps.sender,
+					(child) => {
+						deps.started(child);
+						if (job.stopped()) child.kill();
+					},
+					program === "claude" ? deps.env : {},
+				);
+				text += said;
+				if (way !== "block" || error !== null || job.stopped() || round >= MAX_BLOCK_ROUNDS) break;
+				// The tools it wrote in blocks are run, and their results go back in the same session.
+				const calls = toolCalls(said);
+				if (calls.length === 0) break;
+				const results: { tool: string; text: string }[] = [];
+				for (const call of calls) {
+					if (job.stopped()) break;
+					results.push({ tool: call.tool, text: blockText(await run(call.tool, call.input)) });
+				}
+				text += "\n\n";
+				question =
+					round + 1 >= MAX_BLOCK_ROUNDS
+						? `${blockResults(results)}\n\nThis was the last round of tools: hand your work in now.`
+						: blockResults(results);
+			}
+		} finally {
+			await mcp?.close();
+		}
+		// A Copilot that cannot start the MCP servers fails at once: it is asked again with blocks.
+		if (program === "copilot" && way === "mcp" && error !== null && text === "" && !job.stopped()) {
+			deps.noMcp?.(launch.path);
+			viaMcp = false;
+			continue;
+		}
+		return { text, error: job.stopped() ? "stopped" : error, usage };
 	}
-	return { text, error: job.stopped() ? "stopped" : error, usage };
 }
 
 function stepDetail(input: unknown): string {

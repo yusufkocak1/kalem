@@ -17,7 +17,7 @@ import { assistantInstructions } from "../shared/assistant-prompt.js";
 import type { AssistantStatus, Settings } from "../shared/bridge.js";
 import { CHANNEL } from "../shared/bridge.js";
 import { parseChat } from "../shared/chats.js";
-import type { ClaudeEvent, PromptImage } from "../shared/claude.js";
+import type { ClaudeEvent, PromptImage, ProposedEdit } from "../shared/claude.js";
 import {
 	claudeArgs,
 	claudeInputLine,
@@ -793,6 +793,13 @@ export function registerAssistantIpc(ctx: AssistantIpcContext): AssistantService
 			listOnly: program !== null,
 			workspace: true,
 		});
+		/** The changes proposed in this answer, as they stand: a team's later roles are shown them. */
+		const proposedEdits: ProposedEdit[] = [];
+		const noteEdit = (edit: ProposedEdit): void => {
+			const at = proposedEdits.findIndex((each) => each.id === edit.id);
+			if (at === -1) proposedEdits.push(edit);
+			else proposedEdits[at] = edit;
+		};
 		const workspace =
 			collected.roots.length === 0
 				? null
@@ -805,17 +812,20 @@ export function registerAssistantIpc(ctx: AssistantIpcContext): AssistantService
 							try {
 								await applyEdit(proposed);
 								indexes.forget(proposed.absolute);
+								noteEdit({ ...shown, applied: true });
 								forward({ kind: "edit", edit: { ...shown, applied: true } });
 								return { kind: "applied" };
 							} catch (error) {
 								const text = errorMessage(error);
 								// Left for the user, with what went wrong.
 								proposals.set(proposed.id, proposed);
+								noteEdit({ ...shown, failed: text });
 								forward({ kind: "edit", edit: { ...shown, failed: text } });
 								return { kind: "failed", text };
 							}
 						}
 						proposals.set(proposed.id, proposed);
+						noteEdit(shown);
 						forward({ kind: "edit", edit: shown });
 						return { kind: "proposed" };
 					});
@@ -986,8 +996,9 @@ export function registerAssistantIpc(ctx: AssistantIpcContext): AssistantService
 				return clis[cliProgram].launch;
 			},
 			copilotUsesMcp,
-			copilotIsolation: () => copilotIsolationArgs([MCP_SERVER]),
-			openTools: (agentTools, run) => ctx.tools.open(() => agentTools, run),
+			noMcp: (path) => noMcp.add(path),
+			copilotIsolation: (keep) => copilotIsolationArgs([MCP_SERVER, ...keep]),
+			openTools: (agentTools, run, extra) => ctx.tools.open(() => agentTools, run, extra),
 			sender,
 			folder: agentFolder,
 			folders: collected.folders,
@@ -1111,9 +1122,35 @@ export function registerAssistantIpc(ctx: AssistantIpcContext): AssistantService
 							]),
 							auto: false,
 						}).map((tool) => tool.definition),
-					roleSystem: (role, roleTools, api) =>
+					roleServers: async (role) =>
+						ctx.kept.bridge(
+							withEnvironment(
+								withProject(
+									modeServers(
+										role.mode,
+										modeSettings,
+										customModes,
+										ctx.store.settings.assistantMcpServers.filter(
+											(server) => !offHere.has(server.name),
+										),
+									),
+									projectFolder(
+										collected.roots[0],
+										ctx.store.state.workspaces[0],
+										activeTab !== undefined && activeTab.path !== null && activeTab.remote === null
+											? dirname(activeTab.path)
+											: null,
+									),
+								),
+								environment.environment,
+								environment.values,
+							),
+						),
+					edits: () => proposedEdits,
+					warnings: [...(workspace === null ? [t.teamNoCodeFolder] : [])],
+					roleSystem: (role, roleTools, way) =>
 						assistantInstructions(t, {
-							way: api ? "tools" : "mcp",
+							way: way === "none" ? "mcp" : way,
 							confluence: lookups?.site ?? null,
 							jira: jiraLookups?.site ?? null,
 							tools: roleTools,
