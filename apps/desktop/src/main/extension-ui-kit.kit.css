@@ -10,7 +10,8 @@
 	--k-text: var(--app-text, #22201d);
 	--k-muted: var(--app-muted, #6f6a62);
 	--k-line: var(--app-border, #dcd8d1);
-	--k-soft-line: color-mix(in srgb, var(--k-line) 70%, transparent);
+	--k-soft-line: color-mix(in srgb, var(--k-line) 60%, transparent);
+	--k-head: color-mix(in srgb, var(--k-text) 3%, var(--k-panel));
 	--k-hover: var(--app-hover, rgb(34 32 29 / 7%));
 	--k-accent: var(--app-accent, #0f4e4a);
 	--k-accent-text: var(--app-accent-text, #fff);
@@ -156,10 +157,8 @@ pre,
 .k-section-title {
 	margin: 0;
 	color: var(--k-muted);
-	font-size: 11px;
-	font-weight: 700;
-	letter-spacing: 0.06em;
-	text-transform: uppercase;
+	font-size: 12px;
+	font-weight: 600;
 }
 
 .k-split {
@@ -211,16 +210,16 @@ pre,
 		box-shadow 120ms ease;
 }
 
+:is(.k-input, .k-select, .k-textarea, .k-group):hover:not(:focus, :focus-within, :disabled) {
+	border-color: color-mix(in srgb, var(--k-text) 16%, var(--k-line));
+}
+
 .k-select {
 	padding-right: 28px;
 	appearance: none;
-	background-image:
-		linear-gradient(45deg, transparent 50%, var(--k-muted) 50%),
-		linear-gradient(135deg, var(--k-muted) 50%, transparent 50%);
-	background-position:
-		calc(100% - 15px) 50%,
-		calc(100% - 10px) 50%;
-	background-size: 5px 5px;
+	background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='%23898379' stroke-width='1.75' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M4 6l4 4 4-4'/%3E%3C/svg%3E");
+	background-position: calc(100% - 8px) 50%;
+	background-size: 14px 14px;
 	background-repeat: no-repeat;
 	cursor: pointer;
 }
@@ -329,15 +328,17 @@ pre,
 	font-weight: 500;
 	white-space: nowrap;
 	cursor: pointer;
+	box-shadow: 0 1px 2px rgb(0 0 0 / 5%);
 	transition:
 		background 120ms ease,
 		border-color 120ms ease,
-		box-shadow 120ms ease,
+		color 120ms ease,
 		transform 80ms ease;
 }
 
 .k-button:hover:not(:disabled) {
-	background: var(--k-hover);
+	border-color: color-mix(in srgb, var(--k-text) 20%, var(--k-line));
+	background: color-mix(in srgb, var(--k-text) 5%, var(--k-panel));
 }
 
 .k-button:active:not(:disabled) {
@@ -358,12 +359,11 @@ pre,
 	border-color: var(--k-accent);
 	background: var(--k-accent);
 	color: var(--k-accent-text);
-	box-shadow: 0 1px 2px rgb(0 0 0 / 12%);
 }
 
 .k-button.primary:hover:not(:disabled) {
-	background: color-mix(in srgb, var(--k-accent) 88%, var(--k-text));
-	box-shadow: 0 2px 10px color-mix(in srgb, var(--k-accent) 35%, transparent);
+	border-color: transparent;
+	background: color-mix(in srgb, var(--k-accent) 86%, var(--k-panel));
 }
 
 .k-button.go {
@@ -373,7 +373,8 @@ pre,
 }
 
 .k-button.go:hover:not(:disabled) {
-	background: color-mix(in srgb, var(--k-ok) 88%, #000);
+	border-color: transparent;
+	background: color-mix(in srgb, var(--k-ok) 88%, var(--k-text));
 }
 
 .k-button.stop {
@@ -382,6 +383,7 @@ pre,
 }
 
 .k-button.stop:hover:not(:disabled) {
+	border-color: color-mix(in srgb, var(--k-error) 55%, transparent);
 	background: var(--k-error-bg);
 }
 
@@ -389,9 +391,11 @@ pre,
 	border-color: transparent;
 	background: transparent;
 	color: var(--k-muted);
+	box-shadow: none;
 }
 
 .k-button.ghost:hover:not(:disabled) {
+	border-color: transparent;
 	background: var(--k-hover);
 	color: var(--k-text);
 }
@@ -415,6 +419,7 @@ pre,
 	height: 100%;
 	margin: -1px -1px -1px 0;
 	border-radius: 0 var(--k-radius) var(--k-radius) 0;
+	box-shadow: none;
 }
 
 :focus-visible {
@@ -449,15 +454,25 @@ input[type="checkbox"] {
 	display: flex;
 	flex: none;
 	align-items: stretch;
-	gap: 4px;
-	padding: 0 12px;
+	gap: 2px;
+	padding: 0 10px;
 	overflow: auto hidden;
 	border-bottom: 1px solid var(--k-soft-line);
 	scrollbar-width: none;
 }
 
+/* A title and the tabs under it are one head. */
+.k-toolbar:has(+ .k-tabs) {
+	border-bottom-color: transparent;
+}
+
+.k-toolbar + .k-tabs {
+	background: var(--k-panel);
+}
+
 .k-tab {
 	position: relative;
+	z-index: 0;
 	display: inline-flex;
 	align-items: center;
 	gap: 6px;
@@ -470,25 +485,32 @@ input[type="checkbox"] {
 	font-weight: 500;
 	white-space: nowrap;
 	cursor: pointer;
+	transition: color 120ms ease;
+}
+
+.k-tab::before {
+	content: "";
+	position: absolute;
+	inset: 5px 0;
+	z-index: -1;
+	border-radius: 6px;
+	transition: background 120ms ease;
 }
 
 .k-tab:hover {
 	color: var(--k-text);
 }
 
-.k-tab[aria-selected="true"] {
-	color: var(--k-text);
+.k-tab:hover::before {
+	background: var(--k-hover);
 }
 
-.k-tab[aria-selected="true"]::after {
-	content: "";
-	position: absolute;
-	right: 8px;
-	bottom: 0;
-	left: 8px;
-	height: 2px;
-	border-radius: 2px 2px 0 0;
-	background: var(--k-accent);
+.k-tab[aria-selected="true"] {
+	color: var(--k-accent);
+}
+
+.k-tab[aria-selected="true"]::before {
+	background: var(--k-accent-soft);
 }
 
 .k-tab-count {
@@ -501,6 +523,16 @@ input[type="checkbox"] {
 	font-weight: 700;
 	line-height: 17px;
 	text-align: center;
+}
+
+@media (forced-colors: active) {
+	.k-tab[aria-selected="true"]::before {
+		outline: 1px solid;
+	}
+}
+
+.k-tab[aria-selected="true"] .k-tab-count {
+	background: var(--k-panel);
 }
 
 .k-segmented {
@@ -522,12 +554,21 @@ input[type="checkbox"] {
 	font-size: 12px;
 	font-weight: 500;
 	cursor: pointer;
+	transition:
+		background 120ms ease,
+		color 120ms ease;
+}
+
+.k-segmented button:hover {
+	color: var(--k-text);
 }
 
 .k-segmented button[aria-pressed="true"] {
 	background: var(--k-panel);
 	color: var(--k-text);
-	box-shadow: 0 1px 2px rgb(0 0 0 / 10%);
+	box-shadow:
+		0 0 0 0.5px var(--k-line),
+		0 1px 2px rgb(0 0 0 / 8%);
 }
 
 /* --- Badges ----------------------------------------------------------------------- */
@@ -538,7 +579,7 @@ input[type="checkbox"] {
 	gap: 5px;
 	height: 22px;
 	padding: 0 8px;
-	border-radius: 999px;
+	border-radius: 7px;
 	background: color-mix(in srgb, var(--k-text) 8%, transparent);
 	color: var(--k-muted);
 	font-size: 11.5px;
@@ -635,6 +676,7 @@ input[type="checkbox"] {
 	padding: 6px 8px;
 	border-radius: 7px;
 	cursor: pointer;
+	transition: background 100ms ease;
 }
 
 .k-list-item:hover {
@@ -674,6 +716,7 @@ input[type="checkbox"] {
 	width: 100%;
 	border-collapse: separate;
 	border-spacing: 0;
+	background: var(--k-panel);
 }
 
 .k-table th {
@@ -681,21 +724,20 @@ input[type="checkbox"] {
 	top: 0;
 	z-index: 1;
 	padding: 7px 10px;
-	border-bottom: 1px solid var(--k-line);
-	background: var(--k-panel);
+	border-bottom: 1px solid var(--k-soft-line);
+	background: var(--k-head);
 	color: var(--k-muted);
-	font-size: 11px;
-	font-weight: 700;
-	letter-spacing: 0.04em;
+	font-size: 12px;
+	font-weight: 600;
 	text-align: left;
-	text-transform: uppercase;
 	white-space: nowrap;
 }
 
 .k-table td {
-	padding: 6px 10px;
+	padding: 7px 10px;
 	border-bottom: 1px solid var(--k-soft-line);
 	vertical-align: top;
+	transition: background 100ms ease;
 }
 
 .k-table tbody tr:hover td {
@@ -737,10 +779,8 @@ input[type="checkbox"] {
 
 .k-kv-head {
 	color: var(--k-muted);
-	font-size: 11px;
-	font-weight: 700;
-	letter-spacing: 0.04em;
-	text-transform: uppercase;
+	font-size: 12px;
+	font-weight: 600;
 	padding: 4px 10px;
 }
 
@@ -842,6 +882,7 @@ input[type="checkbox"] {
 	align-items: flex-start;
 	gap: 8px;
 	padding: 9px 12px;
+	border: 1px solid color-mix(in srgb, currentColor 14%, transparent);
 	border-radius: var(--k-radius);
 	background: var(--k-info-bg);
 	font-size: 12.5px;
@@ -896,6 +937,10 @@ input[type="checkbox"] {
 }
 
 @media (prefers-reduced-motion: reduce) {
+	* {
+		transition-duration: 0s !important;
+	}
+
 	.k-spinner {
 		animation-duration: 2s;
 	}
