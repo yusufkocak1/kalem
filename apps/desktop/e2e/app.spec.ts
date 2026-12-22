@@ -1815,8 +1815,9 @@ test("keeps several documents open in tabs", async () => {
 	await tab("ikinci").locator(".doc-tab-close").click();
 	await expect(tabs).toHaveCount(1);
 	expect(errors).toEqual([]);
-	await tab("birinci").locator(".doc-tab-close").click();
-	await exited;
+	// The window may be gone before the click is answered: its closing is what counts.
+	const closing = tab("birinci").locator(".doc-tab-close").click();
+	await Promise.all([exited, closing.catch(() => {})]);
 });
 
 test("asks about every unsaved tab when the window closes", async () => {

@@ -24,6 +24,10 @@
 	--app-shadow-soft: 0 1px 2px rgb(34 32 29 / 5%), 0 4px 14px rgb(34 32 29 / 6%);
 	--app-scrollbar: rgb(34 32 29 / 22%);
 	--app-scrollbar-hover: rgb(34 32 29 / 38%);
+	/* The accent as text on its own tint: a shade nearer the text, so every palette reads. */
+	--app-accent-ink: color-mix(in srgb, var(--app-accent) 78%, var(--app-text));
+	/* Inside a panel: rules between its parts, quieter than the panel's own edge. */
+	--app-line-soft: color-mix(in srgb, var(--app-border) 60%, transparent);
 	--app-ease: cubic-bezier(0.2, 0.8, 0.2, 1);
 	/* The one keyboard focus ring: every control draws it, in the palette's accent. */
 	--app-focus-ring: 2px solid var(--app-accent);
@@ -156,9 +160,12 @@ button {
 	height: 26px;
 	padding: 0;
 	border: 0;
-	border-radius: 5px;
+	border-radius: 6px;
 	background: none;
 	color: var(--app-muted);
+	transition:
+		background-color 120ms ease,
+		color 120ms ease;
 }
 
 .icon-button:hover {
@@ -463,7 +470,7 @@ button {
 	flex-direction: column;
 	justify-content: space-between;
 	padding: 0 6px;
-	border-right: 1px solid var(--app-border);
+	border-right: 1px solid var(--app-line-soft);
 }
 
 .ribbon-group:last-child {
@@ -514,8 +521,9 @@ button {
 }
 
 .ribbon-button[aria-pressed="true"] {
-	border-color: color-mix(in srgb, var(--app-accent) 40%, transparent);
+	border-color: transparent;
 	background: var(--app-pressed);
+	color: var(--app-accent-ink);
 }
 
 .ribbon-button:disabled,
@@ -536,7 +544,7 @@ button {
 	width: 1px;
 	height: 20px;
 	margin: 0 4px;
-	background: var(--app-border);
+	background: var(--app-line-soft);
 }
 
 .ribbon-zoom-value {
@@ -552,7 +560,7 @@ button {
 .ribbon-style {
 	height: 30px;
 	padding: 0 6px;
-	border: 1px solid color-mix(in srgb, var(--app-border) 70%, transparent);
+	border: 1px solid var(--app-line-soft);
 	border-radius: 6px;
 	background: var(--app-raised);
 	transition:
@@ -564,10 +572,9 @@ button {
 }
 
 .ribbon-style[aria-pressed="true"] {
-	border-color: var(--app-accent);
-	box-shadow:
-		inset 0 0 0 1px var(--app-accent),
-		0 0 0 3px color-mix(in srgb, var(--app-accent) 14%, transparent);
+	border-color: color-mix(in srgb, var(--app-accent) 60%, transparent);
+	background: var(--app-pressed);
+	box-shadow: none;
 }
 
 .ribbon-style-heading-1 {
@@ -848,7 +855,7 @@ button {
 	border: 0;
 	border-radius: 6px;
 	background: color-mix(in srgb, var(--app-accent) 11%, transparent);
-	color: var(--app-accent);
+	color: var(--app-accent-ink);
 	font: inherit;
 	font-weight: 600;
 	white-space: nowrap;
@@ -1036,8 +1043,8 @@ button {
 	display: flex;
 	align-items: center;
 	gap: 10px;
-	padding: 5px 8px 5px 14px;
-	border-bottom: 1px solid var(--app-border);
+	padding: 7px 8px 7px 14px;
+	border-bottom: 1px solid var(--app-line-soft);
 	background: var(--app-info-bg);
 }
 
@@ -1058,14 +1065,14 @@ button {
 .notice-action {
 	padding: 3px 10px;
 	border: 1px solid var(--app-border);
-	border-radius: 5px;
+	border-radius: 6px;
 	background: var(--app-raised);
 	color: var(--app-text);
 	font: inherit;
 }
 
 .notice-action:hover {
-	border-color: var(--app-accent);
+	border-color: color-mix(in srgb, var(--app-accent) 45%, var(--app-border));
 }
 
 .notice-close {
@@ -1160,7 +1167,7 @@ button {
 
 .icon-button[aria-pressed="true"] {
 	background: var(--app-pressed);
-	color: var(--app-accent);
+	color: var(--app-accent-ink);
 }
 
 /* --- Side pane: headings and files ---------------------------------------- */
@@ -1173,11 +1180,14 @@ button {
 .side-pane-tab {
 	padding: 3px 9px;
 	border: 0;
-	border-radius: 5px;
+	border-radius: 6px;
 	background: none;
 	color: var(--app-muted);
 	font: inherit;
 	font-weight: 600;
+	transition:
+		background-color 120ms ease,
+		color 120ms ease;
 }
 
 .side-pane-tab:hover {
@@ -1187,7 +1197,7 @@ button {
 
 .side-pane-tab[aria-selected="true"] {
 	background: var(--app-pressed);
-	color: var(--app-accent);
+	color: var(--app-accent-ink);
 }
 
 .files-pane,
@@ -1271,9 +1281,9 @@ button {
 	align-items: center;
 	gap: 5px;
 	width: 100%;
-	padding: 3px 6px 3px calc(6px + var(--depth, 0) * 14px);
+	padding: 4px 6px 4px calc(6px + var(--depth, 0) * 14px);
 	border: 0;
-	border-radius: 5px;
+	border-radius: 6px;
 	background: none;
 	color: var(--app-text);
 	font: inherit;
@@ -1375,7 +1385,7 @@ button {
 
 .files-list {
 	--files-indent: 12px;
-	--files-row: 24px;
+	--files-row: 26px;
 	padding: 2px 6px 12px;
 	outline: none;
 }
@@ -1388,7 +1398,7 @@ button {
 	width: 100%;
 	height: var(--files-row);
 	padding: 0 6px 0 4px;
-	border-radius: 5px;
+	border-radius: 6px;
 	color: var(--app-text);
 	font-size: 13px;
 	cursor: default;
@@ -1551,10 +1561,8 @@ button {
 
 .files-root-name {
 	margin-top: 4px;
-	font-size: 11px;
-	font-weight: 700;
-	letter-spacing: 0.04em;
-	text-transform: uppercase;
+	font-size: 12px;
+	font-weight: 600;
 }
 
 .files-root-name:first-child {
@@ -1597,7 +1605,7 @@ button {
 	position: fixed;
 	z-index: 50;
 	min-width: 220px;
-	padding: 4px;
+	padding: 5px;
 	border: 1px solid var(--app-border);
 	border-radius: 8px;
 	background: var(--app-raised);
@@ -1610,9 +1618,9 @@ button {
 	justify-content: space-between;
 	gap: 24px;
 	width: 100%;
-	padding: 5px 10px;
+	padding: 6px 10px;
 	border: 0;
-	border-radius: 5px;
+	border-radius: 6px;
 	background: none;
 	color: var(--app-text);
 	font: inherit;
@@ -1636,8 +1644,8 @@ button {
 
 .files-menu-separator {
 	height: 1px;
-	margin: 4px 6px;
-	background: var(--app-border);
+	margin: 5px 8px;
+	background: var(--app-line-soft);
 }
 
 /* --- Files: search --- */
@@ -1645,10 +1653,8 @@ button {
 .search-group-title {
 	padding: 6px 6px 2px;
 	color: var(--app-muted);
-	font-size: 11px;
-	font-weight: 700;
-	letter-spacing: 0.04em;
-	text-transform: uppercase;
+	font-size: 12px;
+	font-weight: 600;
 }
 
 .search-names {
@@ -1764,9 +1770,9 @@ button {
 .quick-open-input {
 	box-sizing: border-box;
 	width: 100%;
-	padding: 8px 10px;
+	padding: 9px 12px;
 	border: 1px solid var(--app-border);
-	border-radius: 6px;
+	border-radius: 8px;
 	background: var(--app-surface);
 	color: var(--app-text);
 	font: inherit;
@@ -1799,7 +1805,7 @@ button {
 	display: flex;
 	align-items: baseline;
 	gap: 10px;
-	padding: 6px 10px;
+	padding: 7px 10px;
 	border-radius: 6px;
 }
 
@@ -2457,7 +2463,7 @@ button {
 	gap: 14px;
 	height: 26px;
 	padding: 0 12px;
-	border-top: 1px solid var(--app-border);
+	border-top: 1px solid var(--app-line-soft);
 	background: color-mix(in srgb, var(--app-surface) 70%, var(--app-desk));
 	color: var(--app-muted);
 	font-size: 12px;
@@ -2512,11 +2518,14 @@ button {
 	height: 20px;
 	padding: 0 6px;
 	border: 0;
-	border-radius: 4px;
+	border-radius: 6px;
 	background: none;
 	color: inherit;
 	font: inherit;
 	white-space: nowrap;
+	transition:
+		background-color 120ms ease,
+		color 120ms ease;
 }
 
 .status-chip:hover {
@@ -3004,7 +3013,7 @@ button {
 	padding: 0 6px;
 	border-radius: 8px;
 	background: var(--app-pressed);
-	color: var(--app-accent);
+	color: var(--app-accent-ink);
 }
 
 .attachments-buttons {
@@ -3029,11 +3038,6 @@ button {
 }
 
 .attachments-button:focus-visible,
-.attachments-filter:focus-visible {
-	outline: var(--app-focus-ring);
-	outline-offset: -1px;
-}
-
 .attachments-actions {
 	display: flex;
 	justify-content: flex-end;
@@ -3147,10 +3151,8 @@ button {
 	align-items: center;
 	gap: 6px;
 	color: var(--app-muted);
-	font-size: 11px;
+	font-size: 12px;
 	font-weight: 600;
-	letter-spacing: 0.02em;
-	text-transform: uppercase;
 }
 
 .link-card-kind .icon {
@@ -3189,7 +3191,7 @@ button {
 
 .link-card-status[data-colour="yellow"] {
 	background: #fffae6;
-	color: #ff8b00;
+	color: #974f0c;
 }
 
 .link-card-status[data-colour="blue"] {
@@ -3200,6 +3202,41 @@ button {
 .link-card-status[data-colour="purple"] {
 	background: #eae6ff;
 	color: #403294;
+}
+
+@media (prefers-color-scheme: dark) {
+	:root .link-card-status,
+	:root .jira-status {
+		background: #3a3b46;
+		color: #c7cad6;
+	}
+
+	:root .link-card-status[data-colour="green"],
+	:root .jira-status[data-category="done"] {
+		background: #173d30;
+		color: #7ee2b8;
+	}
+
+	:root .link-card-status[data-colour="red"] {
+		background: #4b2320;
+		color: #ff9c8f;
+	}
+
+	:root .link-card-status[data-colour="yellow"] {
+		background: #443512;
+		color: #f5cd47;
+	}
+
+	:root .link-card-status[data-colour="blue"],
+	:root .jira-status[data-category="indeterminate"] {
+		background: #1b3358;
+		color: #9cc2ff;
+	}
+
+	:root .link-card-status[data-colour="purple"] {
+		background: #352c63;
+		color: #c0b6f2;
+	}
 }
 
 .link-card-subtitle {
@@ -3272,8 +3309,8 @@ button {
 }
 
 .link-card-button:hover {
-	border-color: var(--app-accent);
-	color: var(--app-accent);
+	border-color: color-mix(in srgb, var(--app-text) 20%, var(--app-border));
+	background: var(--app-hover);
 }
 
 .link-card-button.primary {
@@ -3284,7 +3321,7 @@ button {
 
 .link-card-button.primary:hover {
 	color: var(--app-accent-text);
-	filter: brightness(1.08);
+	background: color-mix(in srgb, var(--app-accent) 86%, var(--app-text));
 }
 
 .link-card-button:focus-visible {
@@ -3379,7 +3416,7 @@ button {
 
 .diagram-tool[aria-pressed="true"] {
 	background: var(--app-pressed);
-	color: var(--app-accent);
+	color: var(--app-accent-ink);
 }
 
 .diagram-zoom {
@@ -3701,7 +3738,7 @@ button {
 
 .versions-item[aria-selected="true"] {
 	background: var(--app-pressed);
-	color: var(--app-accent);
+	color: var(--app-accent-ink);
 	font-weight: 600;
 }
 
@@ -3839,7 +3876,7 @@ button {
 	padding: 0 6px;
 	border-radius: 999px;
 	background: var(--app-pressed);
-	color: var(--app-accent);
+	color: var(--app-accent-ink);
 	font-size: 11px;
 	font-weight: 600;
 	text-align: center;
@@ -4611,6 +4648,8 @@ pre[data-preview="error"]::after {
 }
 
 .confluence-pane-space-combo > .confluence-pane-space {
+	width: 100%;
+	min-width: 0;
 	margin: 0;
 }
 
@@ -4842,10 +4881,8 @@ pre[data-preview="error"]::after {
 .confluence-section {
 	padding: 10px 8px 3px;
 	color: var(--app-muted);
-	font-size: 11px;
+	font-size: 12px;
 	font-weight: 600;
-	letter-spacing: 0.03em;
-	text-transform: uppercase;
 }
 
 .confluence-tree-note {
@@ -5024,9 +5061,9 @@ pre[data-preview="error"]::after {
 }
 
 .confluence-choice[aria-pressed="true"] {
-	border-color: var(--app-accent);
-	background: var(--app-accent);
-	color: var(--app-accent-text);
+	border-color: color-mix(in srgb, var(--app-accent) 32%, transparent);
+	background: var(--app-pressed);
+	color: var(--app-accent-ink);
 }
 
 .confluence-mode .confluence-choice {
@@ -5046,7 +5083,7 @@ pre[data-preview="error"]::after {
 	box-shadow: 0 1px 2px rgb(0 0 0 / 12%);
 }
 
-.confluence-filters {
+.confluence-pane .confluence-filters {
 	display: flex;
 	flex-direction: column;
 	gap: 8px;
@@ -5263,6 +5300,17 @@ pre[data-confluence-locked]::before {
 /* The `@` mention box and the Jira issue box: the slash menu's look, with a second line. */
 .atom-picker {
 	width: 20rem;
+}
+
+/* The chosen row tinted, the groups' names in sentence case, as in the app's other lists. */
+.kalem-slash .kalem-slash-group {
+	letter-spacing: normal;
+	text-transform: none;
+}
+
+.kalem-slash .kalem-slash-item[aria-selected="true"] {
+	background: var(--app-pressed);
+	color: var(--app-accent-ink);
 }
 
 .atom-picker-text {
@@ -5591,7 +5639,7 @@ pre[data-confluence-kind="layout"]::before {
 	padding: 0;
 	overflow: hidden;
 	border: 1px solid var(--app-border);
-	border-radius: 10px;
+	border-radius: 14px;
 	background: var(--app-raised);
 	color: var(--app-text);
 	box-shadow: var(--app-shadow);
@@ -5609,8 +5657,8 @@ pre[data-confluence-kind="layout"]::before {
 	display: flex;
 	align-items: center;
 	gap: 8px;
-	padding: 8px 10px;
-	border-bottom: 1px solid var(--app-border);
+	padding: 9px 10px 9px 16px;
+	border-bottom: 1px solid var(--app-line-soft);
 }
 
 .jira-heading {
@@ -5722,13 +5770,14 @@ pre[data-confluence-kind="layout"]::before {
 .jira-status {
 	flex: none;
 	padding: 1px 7px;
-	border-radius: 4px;
+	border-radius: 5px;
 	background: #dfe1e6;
 	color: #42526e;
 	font-size: 11px;
-	font-weight: 700;
+	font-weight: 600;
 	text-transform: uppercase;
 	white-space: nowrap;
+	letter-spacing: 0.01em;
 }
 
 .jira-status[data-category="indeterminate"] {
@@ -5768,6 +5817,7 @@ pre[data-confluence-kind="layout"]::before {
 
 .jira-button:hover {
 	background: var(--app-hover);
+	border-color: color-mix(in srgb, var(--app-text) 20%, var(--app-border));
 }
 
 .jira-button.primary {
@@ -5794,7 +5844,7 @@ pre[data-confluence-kind="layout"]::before {
 	align-content: start;
 	gap: 3px;
 	min-width: 0;
-	padding: 9px 12px;
+	padding: 10px 12px;
 	/* The lines between cards, on their right and bottom; the frame clips the outer ones. */
 	box-shadow:
 		1px 0 0 var(--app-border),
@@ -5807,10 +5857,8 @@ pre[data-confluence-kind="layout"]::before {
 
 .jira-fields dt {
 	color: var(--app-muted);
-	font-size: 11px;
+	font-size: 12px;
 	font-weight: 600;
-	letter-spacing: 0.04em;
-	text-transform: uppercase;
 }
 
 .jira-fields dd {
@@ -5948,8 +5996,8 @@ pre[data-confluence-kind="layout"]::before {
 .jira-section h3 {
 	margin: 4px 0 6px;
 	font-size: 13px;
-	text-transform: uppercase;
 	color: var(--app-muted);
+	font-weight: 600;
 }
 
 .jira-markdown {
@@ -5982,10 +6030,11 @@ pre[data-confluence-kind="layout"]::before {
 	display: flex;
 	align-items: center;
 	gap: 10px;
-	padding: 6px 8px;
+	padding: 7px 8px;
 	border-radius: 6px;
 	font-size: 13px;
 	cursor: pointer;
+	transition: background-color 120ms ease;
 }
 
 .jira-row:hover,
@@ -6019,14 +6068,14 @@ pre[data-confluence-kind="layout"]::before {
 }
 
 .jira-comment {
-	padding: 8px 10px;
-	border: 1px solid var(--app-border);
-	border-radius: 8px;
+	padding: 10px 12px;
+	border: 1px solid var(--app-line-soft);
+	border-radius: 10px;
 	background: var(--app-surface);
 }
 
 .jira-comment + .jira-comment {
-	margin-top: 6px;
+	margin-top: 8px;
 }
 
 .jira-comment-head {
@@ -6060,7 +6109,7 @@ pre[data-confluence-kind="layout"]::before {
 	max-width: 180px;
 	padding: 0 6px;
 	overflow: hidden;
-	border-radius: 4px;
+	border-radius: 6px;
 	background: var(--app-hover);
 	color: var(--app-muted);
 	font-size: 11px;
@@ -6090,9 +6139,9 @@ pre[data-confluence-kind="layout"]::before {
 	align-items: center;
 	gap: 6px;
 	min-width: 0;
-	padding: 4px 10px;
+	padding: 6px 12px;
 	border-color: transparent;
-	border-bottom-color: var(--app-border);
+	border-bottom-color: var(--app-line-soft);
 	border-radius: 0;
 	background: transparent;
 }
@@ -6120,7 +6169,7 @@ pre[data-confluence-kind="layout"]::before {
 	padding: 0 6px;
 	border-radius: 999px;
 	background: color-mix(in srgb, var(--app-accent) 14%, transparent);
-	color: var(--app-accent);
+	color: var(--app-accent-ink);
 	font-size: 0.92em;
 	font-weight: 500;
 	line-height: 1.55;
@@ -6297,6 +6346,9 @@ pre[data-confluence-kind="layout"]::before {
 	font-size: 12px;
 	font-weight: 600;
 	cursor: pointer;
+	transition:
+		background-color 120ms ease,
+		color 120ms ease;
 }
 
 .stripe-bottom .stripe-button {
@@ -6311,7 +6363,7 @@ pre[data-confluence-kind="layout"]::before {
 
 .stripe-button[aria-pressed="true"] {
 	background: var(--app-pressed);
-	color: var(--app-accent);
+	color: var(--app-accent-ink);
 }
 
 .stripe-button:focus-visible {
@@ -6416,7 +6468,7 @@ body.dock-dragging * {
 	align-items: center;
 	justify-content: center;
 	margin: 6px;
-	border: 2px dashed color-mix(in srgb, var(--app-accent) 45%, transparent);
+	border: 2px dashed color-mix(in srgb, var(--app-accent) 32%, transparent);
 	border-radius: 10px;
 	background: color-mix(in srgb, var(--app-accent) 6%, transparent);
 	transition:
@@ -6630,7 +6682,7 @@ body.dock-dragging * {
 	margin: 6vh auto auto;
 	padding: 16px 18px;
 	border: 1px solid var(--app-border);
-	border-radius: 10px;
+	border-radius: 14px;
 	background: var(--app-raised);
 	color: var(--app-text);
 	box-shadow: var(--app-shadow);
@@ -6661,9 +6713,9 @@ body.dock-dragging * {
 	flex: 1;
 	max-width: 320px;
 	margin-inline-start: auto;
-	padding: 6px 10px;
+	padding: 7px 12px;
 	border: 1px solid var(--app-border);
-	border-radius: 6px;
+	border-radius: 8px;
 	background: var(--app-surface);
 	color: var(--app-text);
 	font: inherit;
@@ -6682,7 +6734,7 @@ body.dock-dragging * {
 .settings-nav {
 	display: flex;
 	flex-direction: column;
-	gap: 8px;
+	gap: 12px;
 	padding-inline-end: 12px;
 	border-inline-end: 1px solid var(--app-border);
 	overflow-y: auto;
@@ -6703,10 +6755,8 @@ body.dock-dragging * {
 .settings-nav-heading {
 	padding: 0 10px 2px;
 	color: var(--app-muted);
-	font-size: 11px;
+	font-size: 12px;
 	font-weight: 600;
-	letter-spacing: 0.04em;
-	text-transform: uppercase;
 }
 
 /* Only the changed settings: pressed while it is on. */
@@ -6716,9 +6766,9 @@ body.dock-dragging * {
 }
 
 .settings-changed-only[aria-pressed="true"] {
-	border-color: var(--app-accent);
+	border-color: color-mix(in srgb, var(--app-accent) 32%, transparent);
 	background: color-mix(in srgb, var(--app-accent) 14%, transparent);
-	color: var(--app-text);
+	color: var(--app-accent-ink);
 }
 
 /* A row of the schema: a mark when it is not as installed, the setting, and a button that puts it back. */
@@ -6728,11 +6778,31 @@ body.dock-dragging * {
 	align-items: center;
 	gap: 8px;
 	margin-inline-start: -12px;
+	padding: 7px 0;
+	min-height: 44px;
+}
+
+.settings-row + .settings-row {
+	border-top: 1px solid var(--app-line-soft);
+}
+
+/* On or off: the words at the start, a switch at the end, under the other settings' choices. */
+.settings-row .settings-check {
+	flex-direction: row-reverse;
+	justify-content: space-between;
+	gap: 16px;
+	cursor: pointer;
+}
+
+.settings-items > :not(.settings-row):not(:first-child),
+.settings-items > :not(.settings-row) + .settings-row {
+	margin-top: 16px;
 }
 
 .settings-changed-mark {
 	align-self: stretch;
 	border-radius: 2px;
+	margin-block: 4px;
 }
 
 .settings-item[data-changed] > .settings-changed-mark {
@@ -6810,7 +6880,7 @@ body.dock-dragging * {
 }
 
 .settings-nav-item {
-	padding: 5px 10px;
+	padding: 6px 10px;
 	border: 0;
 	border-radius: 6px;
 	background: none;
@@ -6819,6 +6889,7 @@ body.dock-dragging * {
 	font-size: 14px;
 	text-align: start;
 	cursor: pointer;
+	transition: background-color 120ms ease;
 }
 
 /* Inside the list, which scrolls and would clip a ring drawn outside the item. */
@@ -6832,8 +6903,9 @@ body.dock-dragging * {
 }
 
 .settings-nav-current {
-	background: var(--app-accent-soft, rgb(127 127 127 / 18%));
+	background: var(--app-pressed);
 	font-weight: 600;
+	color: var(--app-accent-ink);
 }
 
 .settings-nav-dim {
@@ -6857,14 +6929,14 @@ body.dock-dragging * {
 	display: flex;
 	align-items: center;
 	gap: 12px;
-	margin-bottom: 10px;
+	margin-bottom: 12px;
 }
 
 .settings-section h3 {
 	margin: 0;
-	font-size: 13px;
-	text-transform: uppercase;
-	color: var(--app-muted);
+	font-size: 15px;
+	color: var(--app-text);
+	font-weight: 600;
 }
 
 .settings-reset {
@@ -6875,7 +6947,7 @@ body.dock-dragging * {
 	display: grid;
 	/* As narrow as the room: a long part wraps or scrolls inside itself, not the page sideways. */
 	grid-template-columns: minmax(0, 1fr);
-	gap: 12px;
+	gap: 0;
 }
 
 .settings-items > [hidden],
@@ -6936,7 +7008,9 @@ body.dock-dragging * {
 }
 
 @media (prefers-reduced-motion: reduce) {
-	.settings-fold::before {
+	.settings-fold::before,
+	.settings-check > input,
+	.settings-check > input::before {
 		transition: none;
 	}
 }
@@ -6944,8 +7018,8 @@ body.dock-dragging * {
 /* A block after another starts with a rule, so its heading does not read as
    part of the form above it. */
 .settings-block + .settings-block {
-	padding-top: 12px;
-	border-top: 1px solid var(--app-border);
+	padding-top: 16px;
+	border-top: 1px solid var(--app-line-soft);
 }
 
 .settings-block .assistant-settings {
@@ -6993,7 +7067,7 @@ body.dock-dragging * {
 
 .settings-grid {
 	display: grid;
-	grid-template-columns: 1fr minmax(140px, 200px);
+	grid-template-columns: 1fr minmax(140px, 240px);
 	align-items: center;
 	gap: 8px 16px;
 	font-size: 14px;
@@ -7107,8 +7181,8 @@ details.jira-section > .jira-list {
 .jira-markdown blockquote {
 	margin: 8px 0;
 	padding: 6px 12px;
-	border-left: 3px solid var(--app-accent);
-	border-radius: 4px;
+	border-left: 3px solid color-mix(in srgb, var(--app-accent) 55%, var(--app-border));
+	border-radius: 0 8px 8px 0;
 	background: var(--app-surface);
 }
 
@@ -7397,9 +7471,9 @@ details.jira-section > .jira-list {
 }
 
 .jira-type-chip[aria-pressed="true"] {
-	border-color: var(--app-accent);
-	background: var(--app-accent);
-	color: var(--app-accent-text);
+	border-color: color-mix(in srgb, var(--app-accent) 32%, transparent);
+	background: var(--app-pressed);
+	color: var(--app-accent-ink);
 }
 
 .jira-type-chip-label {
@@ -7419,7 +7493,7 @@ details.jira-section > .jira-list {
 }
 
 .jira-type-chip[aria-pressed="true"] .jira-type-chip-count {
-	background: rgb(255 255 255 / 22%);
+	background: var(--app-pressed);
 }
 
 /* An issue type's mark, in Jira's colours for it. */
@@ -7825,7 +7899,7 @@ details.jira-section > .jira-list {
 	display: grid;
 	gap: 12px;
 	padding: 14px 16px;
-	border: 1px solid var(--app-border);
+	border: 1px solid var(--app-line-soft);
 	border-radius: 12px;
 	background: var(--app-surface);
 }
@@ -7874,7 +7948,7 @@ details.jira-section > .jira-list {
 }
 
 .jira-worklog-chip:hover {
-	border-color: var(--app-accent);
+	border-color: color-mix(in srgb, var(--app-accent) 45%, var(--app-border));
 }
 
 .jira-worklog-chip:focus-visible {
@@ -7883,9 +7957,9 @@ details.jira-section > .jira-list {
 }
 
 .jira-worklog-chip[aria-pressed="true"] {
-	border-color: var(--app-accent);
-	background: var(--app-accent);
-	color: var(--app-accent-text);
+	border-color: color-mix(in srgb, var(--app-accent) 32%, transparent);
+	background: var(--app-pressed);
+	color: var(--app-accent-ink);
 }
 
 .jira-worklog-days .jira-worklog-chip {
@@ -7907,7 +7981,7 @@ details.jira-section > .jira-list {
 
 .jira-worklog-attributes {
 	padding-top: 10px;
-	border-top: 1px dashed var(--app-border);
+	border-top: 1px solid var(--app-line-soft);
 }
 
 .jira-worklog-field {
@@ -8006,8 +8080,8 @@ details.jira-section > .jira-list {
 }
 
 .combo-option[aria-selected="true"] {
-	background: var(--app-accent);
-	color: var(--app-accent-text);
+	background: var(--app-pressed);
+	color: var(--app-accent-ink);
 }
 
 .combo-empty {
@@ -8239,7 +8313,7 @@ textarea.jira-worklog-input {
 	gap: 2px;
 	padding: 2px 4px 2px 2px;
 	border: 1px solid transparent;
-	border-radius: 6px;
+	border-radius: 7px;
 	background: none;
 	color: var(--app-muted);
 	font: inherit;
@@ -8592,7 +8666,7 @@ textarea.jira-worklog-input {
 	height: 28px;
 	border-radius: 8px;
 	background: color-mix(in srgb, var(--app-accent) 13%, transparent);
-	color: var(--app-accent);
+	color: var(--app-accent-ink);
 }
 
 .tool-settings-group.is-extension .tool-group-icon {
@@ -8753,7 +8827,7 @@ textarea.jira-worklog-input {
 	padding: 1px 6px;
 	border-radius: 5px;
 	background: color-mix(in srgb, var(--app-accent) 10%, transparent);
-	color: var(--app-accent);
+	color: var(--app-accent-ink);
 	font-family: var(--app-mono, ui-monospace, monospace);
 	font-size: 11.5px;
 	font-weight: 600;
@@ -8776,7 +8850,7 @@ textarea.jira-worklog-input {
 .tool-risk[data-risk="document"],
 .tool-risk[data-risk="ui"] {
 	background: color-mix(in srgb, var(--app-accent) 12%, transparent);
-	color: var(--app-accent);
+	color: var(--app-accent-ink);
 }
 
 .tool-risk[data-risk="external"],
@@ -9143,8 +9217,9 @@ textarea.jira-worklog-input {
 }
 
 .publish-node-label[aria-selected="true"] {
-	background: var(--app-accent);
-	color: var(--app-accent-text);
+	background: var(--app-pressed);
+	color: var(--app-accent-ink);
+	font-weight: 600;
 }
 
 .publish-top {
@@ -9282,7 +9357,7 @@ textarea.jira-worklog-input {
 }
 
 .mode-tab:hover {
-	border-color: var(--app-accent);
+	border-color: color-mix(in srgb, var(--app-accent) 45%, var(--app-border));
 }
 
 .mode-tab:focus-visible {
@@ -9349,7 +9424,8 @@ textarea.jira-worklog-input {
 }
 
 .mode-panel-title {
-	flex: 1;
+	/* Room to read in: the buttons go under it before it narrows to a word a line. */
+	flex: 1 1 220px;
 	min-width: 0;
 }
 
@@ -9384,10 +9460,8 @@ h3.mode-panel-name {
 .mode-section h4 {
 	margin: 0;
 	color: var(--app-muted);
-	font-size: 11px;
-	font-weight: 700;
-	letter-spacing: 0.04em;
-	text-transform: uppercase;
+	font-size: 12px;
+	font-weight: 600;
 }
 
 .mode-section-hint {
@@ -9410,7 +9484,7 @@ h3.mode-panel-name {
 	grid-template-columns: minmax(0, 1fr);
 	gap: 8px;
 	padding: 6px 8px;
-	border: 1px solid var(--app-border);
+	border: 1px solid var(--app-line-soft);
 	border-radius: 10px;
 	background: var(--app-surface);
 	transition: opacity 120ms ease;
@@ -9460,7 +9534,7 @@ h3.mode-panel-name {
 	padding: 0 6px;
 	border-radius: 999px;
 	background: var(--app-pressed);
-	color: var(--app-accent);
+	color: var(--app-accent-ink);
 	font-size: 10px;
 	font-weight: 700;
 }
@@ -9498,7 +9572,7 @@ h3.mode-panel-name {
 .mode-step-run-parallel {
 	border-color: var(--app-accent);
 	background: var(--app-pressed);
-	color: var(--app-accent);
+	color: var(--app-accent-ink);
 }
 
 /* The parallel steps that run at once are drawn joined, with a bar on their side. */
@@ -9642,8 +9716,11 @@ h3.mode-panel-name {
 }
 
 .mode-pill[aria-checked="true"] {
-	background: var(--app-accent);
-	color: var(--app-accent-text);
+	background: var(--app-raised);
+	color: var(--app-text);
+	box-shadow:
+		0 1px 2px rgb(0 0 0 / 12%),
+		0 0 0 0.5px var(--app-border);
 }
 
 .mode-number {
@@ -9954,8 +10031,8 @@ h3.mode-panel-name {
 }
 
 .mcp-pick[aria-selected="true"] {
-	border-color: var(--app-accent);
-	background: var(--app-surface);
+	border-color: transparent;
+	background: var(--app-pressed);
 }
 
 .mcp-pick-name {
@@ -10449,7 +10526,7 @@ h3.mode-panel-name {
 	height: 32px;
 	border-radius: 8px;
 	background: color-mix(in srgb, var(--app-accent) 12%, transparent);
-	color: var(--app-accent);
+	color: var(--app-accent-ink);
 }
 
 .start-action-icon > svg.icon {
@@ -10483,10 +10560,8 @@ h3.mode-panel-name {
 .start-heading {
 	margin: 0 0 6px;
 	color: var(--app-muted);
-	font-size: 11px;
-	font-weight: 700;
-	letter-spacing: 0.06em;
-	text-transform: uppercase;
+	font-size: 12px;
+	font-weight: 600;
 }
 
 .start-recent-list {
@@ -10615,7 +10690,7 @@ dialog[open]::backdrop {
 }
 
 .files-empty-action:hover {
-	border-color: var(--app-accent);
+	border-color: color-mix(in srgb, var(--app-accent) 45%, var(--app-border));
 }
 
 .files-empty-action:focus-visible {
@@ -10698,10 +10773,8 @@ dialog[open]::backdrop {
 .palette-section {
 	padding: 8px 10px 3px;
 	color: var(--app-muted);
-	font-size: 10.5px;
+	font-size: 12px;
 	font-weight: 600;
-	letter-spacing: 0.06em;
-	text-transform: uppercase;
 	list-style: none;
 }
 
@@ -10716,7 +10789,7 @@ dialog[open]::backdrop {
 .palette-hints {
 	margin: 6px -6px -6px;
 	padding: 6px 12px;
-	border-top: 1px solid var(--app-border);
+	border-top: 1px solid var(--app-line-soft);
 	border-radius: 0 0 12px 12px;
 	background: var(--app-surface);
 	color: var(--app-muted);
@@ -10739,7 +10812,7 @@ dialog[open]::backdrop {
 	display: flex;
 	align-items: center;
 	gap: 10px;
-	padding: 6px 10px;
+	padding: 7px 10px;
 	border-radius: 6px;
 	cursor: pointer;
 }
@@ -10850,7 +10923,7 @@ dialog[open]::backdrop {
 
 .se-tab[aria-selected="true"] {
 	background: color-mix(in srgb, var(--app-accent) 16%, transparent);
-	color: var(--app-accent);
+	color: var(--app-accent-ink);
 }
 
 .se-status {
@@ -11023,7 +11096,7 @@ dialog[open]::backdrop {
 .fif-toggle[aria-pressed="true"] {
 	border-color: color-mix(in srgb, var(--app-accent) 55%, transparent);
 	background: color-mix(in srgb, var(--app-accent) 16%, transparent);
-	color: var(--app-accent);
+	color: var(--app-accent-ink);
 }
 
 .fif-results {
@@ -11370,13 +11443,222 @@ dialog {
 	border-radius: 6px;
 }
 
-/* Buttons that do the main thing of their dialog: a gentle lift on hover. */
+/* Buttons and fields: a hair of depth, an edge that darkens under the pointer. */
+.jira-button,
+.link-card-button,
+.dialog-button,
+.confluence-primary {
+	box-shadow: 0 1px 2px rgb(0 0 0 / 5%);
+	transition:
+		background-color 120ms ease,
+		border-color 120ms ease;
+}
+
+.confluence-primary:hover:not(:disabled) {
+	background: color-mix(in srgb, var(--app-accent) 86%, var(--app-text));
+}
+
+:is(
+	.settings-search,
+	.settings-grid input[type="number"],
+	.settings-grid select,
+	.settings-proxy-manual .settings-grid input,
+	.tool-settings-filter,
+	.tool-setting select,
+	.typography-select,
+	.confluence-field input,
+	.confluence-space,
+	.confluence-pane-search,
+	.confluence-pane-space,
+	.files-search,
+	.jira-filter-select
+):hover:not(:disabled, :focus) {
+	border-color: color-mix(in srgb, var(--app-text) 24%, var(--app-border));
+}
+
+/* The field being typed in: the accent's edge and a soft ring, as the command palette's. */
+:is(
+	.settings-search,
+	.settings-grid input:not([type="checkbox"]),
+	.settings-grid select,
+	.tool-setting select,
+	.typography-select,
+	.typography-number,
+	.confluence-field input,
+	input.confluence-space,
+	.confluence-pane-search,
+	.confluence-pane-space,
+	.files-search,
+	.quick-open-input,
+	.attachments-filter,
+	.profile-field input[type="text"],
+	.profile-field textarea
+):focus {
+	border-color: var(--app-accent);
+	/* Contrast themes draw no shadow: they show this. */
+	outline: 2px solid transparent;
+	box-shadow: 0 0 0 3px color-mix(in srgb, var(--app-accent) 18%, transparent);
+}
+
+:where(a) {
+	color: var(--app-accent);
+}
+
+input[type="search"]::-webkit-search-cancel-button {
+	appearance: none;
+	width: 14px;
+	height: 14px;
+	background: var(--app-muted);
+	mask:
+		url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='%23000' stroke-width='1.5' stroke-linecap='round'%3E%3Cpath d='m4.5 4.5 7 7m0-7-7 7'/%3E%3C/svg%3E")
+		center / contain no-repeat;
+}
+
+input[type="search"]::-webkit-search-cancel-button:hover {
+	background: var(--app-text);
+}
+
+/* Boxes to tick, switches and sliders drawn by the app; contrast themes keep the system's. */
+@media not (forced-colors: active) {
+	:where(
+		input[type="checkbox"]:not(.page *, .mode-switch-input, .ext-switch *, .tool-group-switch *)
+	) {
+		appearance: none;
+		display: inline-grid;
+		flex: none;
+		place-content: center;
+		width: 16px;
+		height: 16px;
+		border: 1.5px solid color-mix(in srgb, var(--app-text) 38%, var(--app-raised));
+		border-radius: 5px;
+		background: var(--app-raised);
+		transition:
+			background-color 120ms ease,
+			border-color 120ms ease;
+	}
+
+	:where(
+		input[type="checkbox"]:not(.page *, .mode-switch-input, .ext-switch *, .tool-group-switch *)
+	)::before {
+		content: "";
+		width: 10px;
+		height: 10px;
+		background: var(--app-accent-text);
+		clip-path: polygon(14% 47%, 4% 58%, 38% 90%, 97% 22%, 86% 12%, 37% 68%);
+		opacity: 0;
+	}
+
+	:where(
+		input[type="checkbox"]:not(
+			.page *,
+			.mode-switch-input,
+			.ext-switch *,
+			.tool-group-switch *
+		):hover:not(:disabled)
+	) {
+		border-color: var(--app-accent);
+	}
+
+	:where(
+		input[type="checkbox"]:not(
+			.page *,
+			.mode-switch-input,
+			.ext-switch *,
+			.tool-group-switch *
+		):checked
+	) {
+		border-color: var(--app-accent);
+		background: var(--app-accent);
+	}
+
+	:where(
+		input[type="checkbox"]:not(
+			.page *,
+			.mode-switch-input,
+			.ext-switch *,
+			.tool-group-switch *
+		):checked
+	)::before {
+		opacity: 1;
+	}
+
+	:where(input[type="checkbox"]:disabled) {
+		opacity: 0.5;
+	}
+
+	.settings-row .settings-check > input[type="checkbox"] {
+		width: 32px;
+		height: 18px;
+		border: 0;
+		border-radius: 999px;
+		background: color-mix(in srgb, var(--app-text) 34%, var(--app-raised));
+		place-content: center start;
+	}
+
+	.settings-row .settings-check > input[type="checkbox"]::before {
+		width: 14px;
+		height: 14px;
+		margin-inline-start: 2px;
+		border-radius: 50%;
+		background: #ffffff;
+		clip-path: none;
+		opacity: 1;
+		transition: transform 150ms ease;
+	}
+
+	.settings-row .settings-check > input[type="checkbox"]:checked {
+		background: var(--app-accent);
+	}
+
+	.settings-row .settings-check > input[type="checkbox"]:checked::before {
+		background: var(--app-accent-text);
+		transform: translateX(14px);
+	}
+
+	:is(.zoom-slider, .typography-slider) {
+		height: 16px;
+		appearance: none;
+		background: none;
+	}
+
+	:is(.zoom-slider, .typography-slider)::-webkit-slider-runnable-track {
+		height: 4px;
+		border-radius: 999px;
+		background: color-mix(in srgb, var(--app-text) 18%, transparent);
+	}
+
+	:is(.zoom-slider, .typography-slider)::-webkit-slider-thumb {
+		width: 14px;
+		height: 14px;
+		margin-top: -5px;
+		border: 2px solid var(--app-raised);
+		border-radius: 50%;
+		appearance: none;
+		background: var(--app-accent);
+		box-shadow: 0 0 0 1px color-mix(in srgb, var(--app-accent) 40%, transparent);
+	}
+}
+
+/* A choice's arrow: a thin chevron, in place of the system's. */
+@media not (forced-colors: active) {
+	:root select:not([multiple]) {
+		appearance: none;
+		padding-inline-end: 26px;
+		background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='%23898379' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m4.5 6.5 3.5 3.5 3.5-3.5'/%3E%3C/svg%3E");
+		background-repeat: no-repeat;
+		background-position: right 7px center;
+		background-size: 14px;
+	}
+}
+
+/* Buttons that do the main thing of their dialog. */
 .jira-button.primary {
 	box-shadow: 0 1px 2px rgb(0 0 0 / 14%);
 }
 
 .jira-button.primary:hover {
-	box-shadow: 0 2px 8px color-mix(in srgb, var(--app-accent) 35%, transparent);
+	box-shadow: 0 1px 2px rgb(0 0 0 / 14%);
+	background: color-mix(in srgb, var(--app-accent) 86%, var(--app-text));
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -11386,6 +11668,14 @@ dialog {
 	.ribbon-style,
 	.icon-button,
 	.jira-button,
+	.link-card-button,
+	.confluence-primary,
+	.settings-nav-item,
+	.side-pane-tab,
+	.status-chip,
+	.jira-row,
+	.jira-tab,
+	.network-tab,
 	.doc-tab,
 	.stripe-button {
 		transition: none;
@@ -11542,7 +11832,7 @@ dialog {
 	gap: 6px;
 	margin: -14px -16px 0;
 	padding: 12px 16px 10px;
-	border-bottom: 1px solid var(--app-border);
+	border-bottom: 1px solid var(--app-line-soft);
 	background: var(--app-raised);
 }
 
@@ -11662,16 +11952,15 @@ dialog {
 	margin: 4px -16px 0;
 	padding: 0 16px;
 	overflow-x: auto;
-	border-bottom: 1px solid var(--app-border);
+	border-bottom: 1px solid var(--app-line-soft);
 	background: var(--app-raised);
 	scrollbar-width: none;
 }
 
 .jira-tab {
 	flex: none;
-	padding: 7px 10px 8px;
+	padding: 4px 10px;
 	border: 0;
-	border-bottom: 2px solid transparent;
 	background: none;
 	color: var(--app-muted);
 	font: inherit;
@@ -11679,15 +11968,21 @@ dialog {
 	font-weight: 600;
 	white-space: nowrap;
 	cursor: pointer;
+	margin: 5px 0;
+	border-radius: 6px;
+	transition:
+		background-color 120ms ease,
+		color 120ms ease;
 }
 
 .jira-tab:hover {
 	color: var(--app-text);
+	background: var(--app-hover);
 }
 
 .jira-tab[aria-selected="true"] {
-	border-bottom-color: var(--app-accent);
-	color: var(--app-text);
+	color: var(--app-accent-ink);
+	background: var(--app-pressed);
 }
 
 .jira-tab:focus-visible {
@@ -11999,7 +12294,7 @@ dialog {
 
 .jira-picker-item[aria-selected="true"] {
 	background: var(--app-pressed);
-	color: var(--app-accent);
+	color: var(--app-accent-ink);
 }
 
 .jira-picker-item.muted .jira-picker-name {
@@ -12126,7 +12421,7 @@ dialog {
 }
 
 .jira-all-fields {
-	border-top: 1px solid var(--app-border);
+	border-top: 1px solid var(--app-line-soft);
 	padding-top: 8px;
 }
 
@@ -12139,6 +12434,31 @@ dialog {
 	font-size: 12.5px;
 	font-weight: 600;
 	cursor: pointer;
+}
+
+.jira-all-fields > summary,
+.mode-preview-summary {
+	display: flex;
+	align-items: center;
+	gap: 8px;
+	list-style: none;
+}
+
+.jira-all-fields > summary::before,
+.mode-preview-summary::before {
+	content: "";
+	flex: none;
+	width: 5px;
+	height: 5px;
+	margin-inline: 2px;
+	border-right: 1.5px solid currentcolor;
+	border-bottom: 1.5px solid currentcolor;
+	transform: rotate(-45deg);
+}
+
+.jira-all-fields[open] > summary::before,
+[open] > .mode-preview-summary::before {
+	transform: rotate(45deg);
 }
 
 .jira-all-fields-list {
@@ -12180,7 +12500,7 @@ dialog {
 	flex: 0 0 auto;
 	gap: 1px;
 	min-width: 72px;
-	padding: 5px 14px 5px 18px;
+	padding: 6px 14px 6px 18px;
 	background: var(--app-surface);
 	color: var(--app-muted);
 	font-size: 12px;
@@ -12274,9 +12594,9 @@ dialog {
 }
 
 .jira-filter-chip[aria-pressed="true"] {
-	border-color: var(--app-accent);
+	border-color: color-mix(in srgb, var(--app-accent) 32%, transparent);
 	background: var(--app-pressed);
-	color: var(--app-accent);
+	color: var(--app-accent-ink);
 }
 
 .jira-filter-select {
@@ -12304,7 +12624,7 @@ dialog {
 	gap: 4px;
 	margin: 4px -16px -18px;
 	padding: 10px 16px 12px;
-	border-top: 1px solid var(--app-border);
+	border-top: 1px solid var(--app-line-soft);
 	background: var(--app-raised);
 }
 
@@ -12322,7 +12642,7 @@ dialog {
 	padding: 8px 10px;
 	border: 1px solid var(--app-border);
 	border-radius: 8px;
-	background: var(--app-surface);
+	background: var(--app-raised);
 	color: var(--app-text);
 	font: inherit;
 	font-size: 13px;
@@ -12333,6 +12653,7 @@ dialog {
 .jira-composer-input:focus {
 	border-color: var(--app-accent);
 	outline: none;
+	box-shadow: 0 0 0 3px var(--app-pressed);
 }
 
 .jira-composer-send:disabled {
@@ -12390,10 +12711,11 @@ dialog {
 	max-width: 100%;
 	margin: 4px 0;
 	padding: 6px 10px;
-	border: 1px dashed var(--app-border);
-	border-radius: 6px;
+	border: 1px solid var(--app-line-soft);
+	border-radius: 8px;
 	color: var(--app-muted);
 	font-size: 12.5px;
+	background: var(--app-raised);
 }
 
 .jira-attachment-missing svg {
@@ -12512,10 +12834,8 @@ dialog {
 .jira-layout-menu h4 {
 	margin: 4px 0 0;
 	color: var(--app-muted);
-	font-size: 11.5px;
+	font-size: 12px;
 	font-weight: 600;
-	letter-spacing: 0.04em;
-	text-transform: uppercase;
 }
 
 .jira-layout-columns {
@@ -12538,7 +12858,7 @@ dialog {
 .jira-layout-column[aria-pressed="true"] {
 	border-color: var(--app-accent);
 	background: var(--app-pressed);
-	color: var(--app-accent);
+	color: var(--app-accent-ink);
 	font-weight: 600;
 }
 
@@ -12806,7 +13126,7 @@ dialog {
 .network-source[aria-pressed="true"] {
 	position: relative;
 	background: var(--app-pressed);
-	color: var(--app-accent);
+	color: var(--app-accent-ink);
 	font-weight: 600;
 }
 
@@ -12841,13 +13161,14 @@ dialog {
 .network-table th {
 	position: sticky;
 	top: 0;
-	padding: 4px 8px;
-	border-bottom: 1px solid var(--app-border);
+	padding: 6px 8px;
+	border-bottom: 1px solid var(--app-line-soft);
 	background: var(--app-surface);
 	color: var(--app-muted);
 	font-weight: 600;
 	text-align: start;
 	white-space: nowrap;
+	font-size: 12px;
 }
 
 .network-table th:nth-child(1) {
@@ -12953,17 +13274,20 @@ dialog {
 .network-tab {
 	padding: 4px 10px;
 	border: 0;
-	border-bottom: 2px solid transparent;
 	background: none;
 	color: var(--app-muted);
 	font: inherit;
 	cursor: pointer;
+	border-radius: 6px;
+	transition:
+		background-color 120ms ease,
+		color 120ms ease;
 }
 
 .network-tab[aria-selected="true"] {
-	border-bottom-color: var(--app-accent);
-	color: var(--app-text);
+	color: var(--app-accent-ink);
 	font-weight: 600;
+	background: var(--app-pressed);
 }
 
 .network-detail-body {
@@ -13080,18 +13404,19 @@ dialog {
 
 .typography-group {
 	margin: 0;
-	padding: 10px 12px 12px;
-	border: 1px solid var(--app-border);
-	border-radius: 8px;
+	padding: 10px 14px 10px;
+	border: 1px solid var(--app-line-soft);
+	border-radius: 10px;
+	background: var(--app-surface);
 }
 
 .typography-group legend {
-	padding: 0 6px;
-	color: var(--app-muted);
-	font-size: 12px;
+	padding: 0 0 4px;
+	color: var(--app-text);
+	font-size: 13px;
 	font-weight: 600;
-	text-transform: uppercase;
-	letter-spacing: 0.04em;
+	float: left;
+	width: 100%;
 }
 
 .typography-row {
@@ -13099,7 +13424,8 @@ dialog {
 	grid-template-columns: 8.5em minmax(0, 1fr);
 	align-items: center;
 	gap: 4px 10px;
-	padding: 5px 0;
+	padding: 6px 0;
+	clear: both;
 }
 
 .typography-row > :nth-child(n + 3) {
@@ -13138,7 +13464,7 @@ dialog {
 	width: 4.6em;
 	padding: 3px 6px;
 	border: 1px solid var(--app-border);
-	border-radius: 5px;
+	border-radius: 6px;
 	background: var(--app-page);
 	color: var(--app-text);
 	font: inherit;
@@ -13157,7 +13483,7 @@ dialog {
 	min-width: 0;
 	padding: 4px 6px;
 	border: 1px solid var(--app-border);
-	border-radius: 5px;
+	border-radius: 6px;
 	background: var(--app-page);
 	color: var(--app-text);
 	font: inherit;
@@ -13174,7 +13500,7 @@ dialog {
 	min-width: 3em;
 	padding: 2px 8px;
 	border: 1px solid var(--app-border);
-	border-radius: 5px;
+	border-radius: 6px;
 	background: var(--app-page);
 	color: var(--app-text);
 	font: inherit;
@@ -13188,9 +13514,10 @@ dialog {
 }
 
 .typography-preset[aria-pressed="true"] {
-	border-color: var(--app-accent);
+	border-color: color-mix(in srgb, var(--app-accent) 32%, transparent);
 	background: var(--app-pressed);
 	font-weight: 600;
+	color: var(--app-accent-ink);
 }
 
 .typography-preview-frame {
@@ -13208,8 +13535,6 @@ dialog {
 	color: var(--app-muted);
 	font-size: 12px;
 	font-weight: 600;
-	text-transform: uppercase;
-	letter-spacing: 0.04em;
 }
 
 /* Set as the page sets the document: the same tokens, from the same settings. */
@@ -13605,7 +13930,7 @@ dialog {
 	height: 36px;
 	border-radius: 9px;
 	background: color-mix(in srgb, var(--app-accent) 12%, transparent);
-	color: var(--app-accent);
+	color: var(--app-accent-ink);
 }
 
 .role-name {
@@ -13652,7 +13977,7 @@ dialog {
 	padding: 0 6px;
 	border-radius: 999px;
 	background: color-mix(in srgb, var(--app-accent) 14%, transparent);
-	color: var(--app-accent);
+	color: var(--app-accent-ink);
 	font-size: 11px;
 	font-weight: 600;
 	white-space: nowrap;
@@ -14329,7 +14654,7 @@ dialog {
 
 .ext-pill-accent {
 	background: color-mix(in srgb, var(--app-accent) 14%, transparent);
-	color: var(--app-accent);
+	color: var(--app-accent-ink);
 }
 
 /* Permissions as chips; what can do anything stands out */
@@ -14581,7 +14906,7 @@ dialog {
 	margin-bottom: 6px;
 	border-radius: 14px;
 	background: color-mix(in srgb, var(--app-accent) 12%, transparent);
-	color: var(--app-accent);
+	color: var(--app-accent-ink);
 }
 
 .ext-empty-icon svg {
@@ -14920,10 +15245,8 @@ dialog {
 	margin-top: 20px;
 	margin-bottom: 8px;
 	color: var(--app-muted);
-	font-size: 11px;
-	font-weight: 700;
-	letter-spacing: 0.06em;
-	text-transform: uppercase;
+	font-size: 12px;
+	font-weight: 600;
 }
 
 .ext-permissions {
@@ -15140,7 +15463,7 @@ dialog {
 	width: 100%;
 	margin: 4px 0;
 	border: 0;
-	border-top: 1px solid var(--app-border);
+	border-top: 1px solid var(--app-line-soft);
 }
 
 .files-profile {
@@ -15150,10 +15473,8 @@ dialog {
 	margin-top: 8px;
 	padding: 4px 8px;
 	color: var(--app-muted);
-	font-size: 11px;
+	font-size: 12px;
 	font-weight: 600;
-	letter-spacing: 0.04em;
-	text-transform: uppercase;
 }
 
 .files-profile:first-child {
@@ -15260,8 +15581,9 @@ dialog {
 }
 
 .profiles-item[aria-selected="true"] {
-	background: var(--app-hover);
+	background: var(--app-pressed);
 	font-weight: 600;
+	color: var(--app-accent-ink);
 }
 
 .profiles-item-name {
@@ -15597,10 +15919,8 @@ dialog {
 .team-subtitle {
 	margin: 4px 0 0;
 	color: var(--app-muted);
-	font-size: 11px;
-	font-weight: 700;
-	letter-spacing: 0.04em;
-	text-transform: uppercase;
+	font-size: 12px;
+	font-weight: 600;
 }
 
 .team-sample-note {

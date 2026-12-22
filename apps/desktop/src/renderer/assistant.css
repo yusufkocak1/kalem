@@ -10,7 +10,7 @@
 :root {
 	--ai-radius-xs: 6px;
 	--ai-radius-sm: 8px;
-	--ai-radius: 14px;
+	--ai-radius: 12px;
 	--ai-radius-lg: 20px;
 	--ai-pill: 999px;
 
@@ -123,7 +123,7 @@
 	background: var(--app-accent);
 	color: var(--app-accent-text);
 	font-weight: 600;
-	box-shadow: 0 1px 2px color-mix(in srgb, var(--app-accent) 30%, transparent);
+	box-shadow: 0 1px 2px rgb(0 0 0 / 8%);
 }
 
 :is(.assistant-primary, .edit-summary-accept):hover:not(:disabled) {
@@ -134,6 +134,7 @@
 :is(.assistant-action, .edit-summary-reject) {
 	border-color: var(--ai-line);
 	background: var(--ai-card);
+	box-shadow: 0 1px 2px rgb(0 0 0 / 5%);
 }
 
 :is(.assistant-action, .edit-summary-reject):hover:not(:disabled) {
@@ -240,10 +241,8 @@
 	.assistant-card .assistant-field .assistant-field-label
 ) {
 	color: var(--app-muted);
-	font-size: var(--ai-text-xs);
+	font-size: var(--ai-text-sm);
 	font-weight: 600;
-	letter-spacing: 0.05em;
-	text-transform: uppercase;
 }
 
 /* Badges: a word or a count that says what something is. */
@@ -276,7 +275,7 @@
 
 :is(.assistant-edit-new, .assistant-check-parallel, .usage-plan, .assistant-fold-badge.running) {
 	background: var(--ai-tint);
-	color: var(--app-accent);
+	color: var(--app-accent-ink);
 }
 
 :is(.assistant-fold-badge.ok, .assistant-settings .assistant-in-use) {
@@ -535,7 +534,7 @@
 
 .assistant-rail-button[aria-expanded="true"] {
 	background: var(--app-pressed);
-	color: var(--app-accent);
+	color: var(--app-accent-ink);
 }
 
 .assistant-rail-button:focus-visible {
@@ -647,6 +646,7 @@
 	gap: 8px;
 	min-height: 44px;
 	padding: 6px 8px 6px 14px;
+	border-bottom: 1px solid var(--ai-line-soft);
 }
 
 .assistant-title {
@@ -704,7 +704,7 @@
 
 .assistant .icon-button[aria-pressed="true"] {
 	background: var(--ai-tint);
-	color: var(--app-accent);
+	color: var(--app-accent-ink);
 }
 
 /* --- Empty chat, setup and Claude Code not found ------------------------------------ */
@@ -724,7 +724,7 @@
 	margin-bottom: 12px;
 	border-radius: var(--ai-radius);
 	background: var(--ai-tint);
-	color: var(--app-accent);
+	color: var(--app-accent-ink);
 }
 
 .assistant-empty-icon .icon {
@@ -780,7 +780,7 @@
 	height: 28px;
 	border-radius: var(--ai-radius-sm);
 	background: var(--ai-tint);
-	color: var(--app-accent);
+	color: var(--app-accent-ink);
 }
 
 .assistant-suggestion .icon {
@@ -857,7 +857,7 @@
 	display: flex;
 	flex: 1;
 	flex-direction: column;
-	gap: 18px;
+	gap: 20px;
 	padding: 8px 14px 16px;
 	overflow-y: auto;
 }
@@ -2187,7 +2187,7 @@
 .assistant-review-chip[aria-pressed="true"] {
 	border-color: var(--ai-accent-line);
 	background: var(--ai-tint-strong);
-	color: var(--app-accent);
+	color: var(--app-accent-ink);
 	font-weight: 600;
 }
 
@@ -2539,7 +2539,7 @@
 
 /* An open folder of the Files pane, the chat's workspace on its own. */
 .assistant-source-workspace {
-	border-color: var(--ai-accent-line);
+	border-color: color-mix(in srgb, var(--app-accent) 30%, transparent);
 	background: var(--ai-tint);
 }
 
@@ -2644,7 +2644,7 @@
 	border-radius: 50%;
 	background: var(--app-accent);
 	color: var(--app-accent-text);
-	box-shadow: 0 1px 3px color-mix(in srgb, var(--app-accent) 35%, transparent);
+	box-shadow: 0 1px 2px rgb(0 0 0 / 10%);
 	transition:
 		transform 0.1s,
 		background-color var(--ai-speed),
@@ -3191,7 +3191,7 @@
 	height: 32px;
 	border-radius: var(--ai-radius-sm);
 	background: var(--ai-tint);
-	color: var(--app-accent);
+	color: var(--app-accent-ink);
 }
 
 .assistant-settings-badge .icon {

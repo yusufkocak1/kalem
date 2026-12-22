@@ -365,7 +365,9 @@ for (const theme of ["light", "dark"] as const) {
 		await showPane(page, "confluence");
 		await expect(pane).toBeVisible();
 		await explorer.scene("pane, spaces");
-		await pane.locator("select").selectOption("DEV");
+		const space = pane.locator(".confluence-pane-space");
+		await space.fill("gel");
+		await page.getByRole("option", { name: "Geliştirme (DEV)" }).click();
 		const root = pane.locator('[data-page="41"]');
 		await expect(root).toBeVisible();
 		await root.locator(".confluence-twisty").click();
