@@ -45,7 +45,7 @@ test("Claude Code changes a setting through Kalem's tools once the user allows i
 	await expect(card).toContainText("Why: koyu tema");
 	// "Always" says what it covers: the page the setting is on.
 	await expect(card.locator('.assistant-approval-scope option[value="always"]')).toHaveText(
-		"Always allow (Settings: Interface › Theme & Colours)",
+		"Always allow (Settings: Appearance › Theme & Window)",
 	);
 	await card.locator(".assistant-approval-scope").selectOption("always");
 	await card.getByRole("button", { name: "Allow" }).click();
@@ -63,7 +63,7 @@ test("Claude Code changes a setting through Kalem's tools once the user allows i
 		expect.arrayContaining(["mcp__kalem__settings_set", "mcp__kalem__pane_move"]),
 	);
 	const [found, set, moved] = call?.tools ?? [];
-	expect(found?.text).toContain('- theme: "Theme" (appearance) = "light"');
+	expect(found?.text).toContain('- theme: "Theme" (interface) = "light"');
 	expect(set?.text).toBe("Changed: Theme: Light → Dark.");
 	expect(moved?.text).toBe("The user did not allow it. Do not try again.");
 	// The short instructions: the guides are asked for when needed.
@@ -74,7 +74,7 @@ test("Claude Code changes a setting through Kalem's tools once the user allows i
 	// What was allowed always is kept; the change can be undone from the reply.
 	await expect
 		.poll(async () => JSON.parse(await readFile(join(userData, "settings.json"), "utf8")).settings)
-		.toMatchObject({ theme: "dark", assistantPermissions: ["settings/appearance"] });
+		.toMatchObject({ theme: "dark", assistantPermissions: ["settings/interface"] });
 	await reply.locator(".assistant-change").getByRole("button", { name: "Undo" }).click();
 	await expect.poll(() => isDark(page)).toBe(false);
 	await expect(reply.locator(".assistant-change")).toContainText("Undone");
@@ -85,7 +85,7 @@ test("Claude Code changes a setting through Kalem's tools once the user allows i
 	await dialog.locator('[data-category="assistantTools"]').click();
 	const allowed = dialog.locator('[data-block="permissions"]');
 	// A page of Settings, named as the window names it.
-	await expect(allowed).toContainText("Settings: Interface › Theme & Colours");
+	await expect(allowed).toContainText("Settings: Appearance › Theme & Window");
 	await allowed.getByRole("button", { name: "Remove" }).click();
 	await expect(allowed).toContainText("Nothing is allowed always");
 	expect(errors).toEqual([]);
@@ -874,6 +874,7 @@ test("modes: shaped in Settings (a step off, one of the user's own), and picked 
 		"Check the KVKK consent texts.",
 	);
 	await expect(settings.locator(".mode-preview-text")).not.toContainText("analysis_lint");
+	await settings.locator(".settings-back:visible").click();
 	await expect(settings.locator('.mode-tab[data-mode="review"]')).toContainText("9 steps");
 	await closeSettings(page);
 	await expect
@@ -996,9 +997,8 @@ test("a mode of the user's own: its instructions, its tools and the MCP server i
 	await settings.locator('[data-category="mcp"]').click();
 	const servers = settings.locator('[data-block="mcp"]');
 	await servers.getByRole("button", { name: "Add an MCP server" }).click();
-	// Next to Serena, which the assistant starts with; the one added is shown.
-	await expect(servers.locator(".mcp-pick")).toHaveCount(2);
-	await expect(servers.locator(".mcp-pick").last()).toHaveAttribute("aria-selected", "true");
+	// The one added is shown, to be filled in.
+	await expect(servers.locator(".mcp-card")).toHaveCount(1);
 	const server = servers.locator(".mcp-card").last();
 	await server.getByRole("textbox", { name: "Server name" }).fill("dosyalar");
 	await server.getByRole("textbox", { name: "Server name" }).press("Tab");
@@ -1034,6 +1034,7 @@ test("a mode of the user's own: its instructions, its tools and the MCP server i
 	await editor.locator('input[data-tool="document_outline"]').check();
 	// The assistant's server, used in this mode.
 	await editor.getByRole("switch", { name: "dosyalar" }).check();
+	await settings.locator(".settings-back:visible").click();
 	await expect(settings.locator(".mode-tab-custom")).toContainText("Test Analisti");
 	await closeSettings(page);
 	await expect
@@ -1116,6 +1117,7 @@ test("one of Kalem's modes uses the assistant's MCP servers too, and the model i
 		.getByRole("textbox", { name: "What it is for (the assistant is told)" })
 		.fill("When you add an i18n key in code, add it to the database with add_i18n_key.");
 	// One of the ready-made servers, filled in.
+	await servers.locator(".settings-back").click();
 	await settings.locator(".mcp-presets summary").click();
 	// Its guide first: what it is, the steps, and the files to copy.
 	await settings.locator('.mcp-preset[data-preset="dbhub"] .mcp-preset-help').click();
@@ -1130,7 +1132,6 @@ test("one of Kalem's modes uses the assistant's MCP servers too, and the model i
 	await settings.locator('.mcp-preset[data-preset="dbhub"] .mcp-preset-help').click();
 	await expect(settings.locator(".mcp-guide-panel")).toHaveCount(0);
 	await settings.locator('.mcp-preset[data-preset="context7"] .mcp-preset-add').click();
-	await expect(settings.locator(".mcp-pick")).toHaveCount(3);
 	await expect(
 		settings
 			.locator('.mcp-card[data-server="context7"]')
@@ -1141,6 +1142,8 @@ test("one of Kalem's modes uses the assistant's MCP servers too, and the model i
 	await kept.locator("summary").click();
 	await expect(kept).toContainText("Up-to-date documentation");
 	// The Code mode uses both, next to Serena, on there from the start; the Ask mode none.
+	await settings.locator(".settings-back:visible").click();
+	await expect(settings.locator(".mcp-pick")).toHaveCount(3);
 	await expect(settings.locator('.mcp-pick[data-server="serena"]')).not.toHaveAttribute(
 		"data-off",
 		"",
@@ -1231,6 +1234,7 @@ test("a server whose command is not on this computer says what it is and how to 
 	const settings = page.locator(".settings-dialog");
 	await settings.locator('[data-category="mcp"]').click();
 	// Serena, which the assistant starts with, needs uvx: what uv is and how it is installed.
+	await settings.locator('.mcp-pick[data-server="serena"]').click();
 	const missing = settings.locator('.mcp-card[data-server="serena"] .mcp-missing');
 	await expect(missing).toBeVisible();
 	await expect(missing).toHaveAttribute("data-runtime", "uv");
@@ -1246,6 +1250,7 @@ test("a server whose command is not on this computer says what it is and how to 
 	await missing.getByRole("button", { name: "Check again" }).click();
 	await expect(settings.locator('.mcp-card[data-server="serena"] .mcp-missing')).toBeHidden();
 	// A program Kalem does not know: how to go on.
+	await settings.locator(".settings-back:visible").click();
 	await settings.getByRole("button", { name: "Add an MCP server" }).click();
 	const card = settings.locator(".mcp-card").last();
 	await card.getByRole("textbox", { name: "Command" }).fill("kalem-no-such-program");
@@ -1278,7 +1283,7 @@ test("templates: the team's and the user's own, a default, and new documents fro
 
 	await clickMenu(app, "File", "Settings…");
 	const dialog = page.locator(".settings-dialog");
-	await dialog.locator('[data-category="page"]').click();
+	await dialog.locator('[data-category="templates"]').click();
 	const block = dialog.locator('[data-block="templates"]');
 	await expect(block.locator(".settings-template")).toHaveCount(3);
 	await expect(block.locator(".settings-template").first()).toContainText("Kurum Analiz Şablonu");
@@ -1865,6 +1870,7 @@ test("a mode is exported to a file without its secrets, and imported on another 
 		custom: { name: "Test Analisti", prompt: "You are a test analyst.", mcp: ["dosyalar"] },
 		servers: [{ name: "dosyalar", env: { TOKEN: "<TOKEN>", ROOT: "/tmp" } }],
 	});
+	await settings.locator(".settings-back:visible").click();
 	await settings.locator('.mode-tab[data-mode="review"]').click();
 	await pick(mine.app, reviewFile);
 	await settings.locator(".mode-panel").getByRole("button", { name: "Export…" }).click();
@@ -1884,9 +1890,9 @@ test("a mode is exported to a file without its secrets, and imported on another 
 	await pick(theirs.app, ownFile);
 	let asked = await answer(theirs.app, 0);
 	await settings.getByRole("button", { name: "Import…" }).click();
-	await expect(settings.locator('.mode-tab-custom[data-mode="custom-1"]')).toContainText(
-		"Test Analisti",
-	);
+	await expect(
+		settings.locator(".custom-mode").getByRole("textbox", { name: "Name", exact: true }),
+	).toHaveValue("Test Analisti");
 	const [question] = await asked();
 	expect(question?.message).toBe("Import the mode “Test Analisti”?");
 	expect(question?.detail).toContain("A mode of its own");
@@ -1917,7 +1923,9 @@ test("a mode is exported to a file without its secrets, and imported on another 
 	// Again: named apart; with the box ticked, in place of the one of its name.
 	await pick(theirs.app, ownFile);
 	asked = await answer(theirs.app, 0);
+	await settings.locator(".settings-back:visible").click();
 	await settings.getByRole("button", { name: "Import…" }).click();
+	await settings.locator(".settings-back:visible").click();
 	await expect(settings.locator(".mode-tab-custom")).toHaveCount(2);
 	await expect(settings.locator(".mode-tab-custom").last()).toContainText("Test Analisti (2)");
 	const [, again] = await asked();
@@ -1929,16 +1937,14 @@ test("a mode is exported to a file without its secrets, and imported on another 
 	await answer(theirs.app, 0, true);
 	await settings.getByRole("button", { name: "Import…" }).click();
 	await expect(settings.locator(".mode-share-status")).toContainText("“Test Analisti” imported.");
+	await settings.locator(".settings-back:visible").click();
 	await expect(settings.locator(".mode-tab-custom")).toHaveCount(2);
 
 	// Kalem's review as the colleague shaped it takes the place of how theirs is set up.
 	await pick(theirs.app, reviewFile);
 	asked = await answer(theirs.app, 0);
 	await settings.getByRole("button", { name: "Import…" }).click();
-	await expect(settings.locator('.mode-tab[data-mode="review"]')).toHaveAttribute(
-		"aria-selected",
-		"true",
-	);
+	await expect(settings.locator(".mode-panel-name")).toHaveText("Review analysis");
 	await expect(settings.getByRole("textbox", { name: "More instructions" })).toHaveValue(
 		"Tarihlere de bak.",
 	);
@@ -1955,6 +1961,7 @@ test("a mode is exported to a file without its secrets, and imported on another 
 	// A file that is not a mode says so, and changes nothing.
 	const junk = join(folder, "not-a-mode.json");
 	await writeFile(junk, '{"hello": 1}');
+	await settings.locator(".settings-back:visible").click();
 	await pick(theirs.app, junk);
 	asked = await answer(theirs.app, 0);
 	await settings.getByRole("button", { name: "Import…" }).click();

@@ -78,7 +78,7 @@ export const PROPOSE_MEMORY: KalemTool = {
 		const settings = ctx.settings();
 		if (holdsSecret(`${title}\n${body}`)) {
 			if (ctx.keepSecret === undefined)
-				return "Not kept: it holds a secret. Tell the user to keep it in Settings → Assistant → Environments, then propose the note again with {{secret:NAME}} in its place.";
+				return "Not kept: it holds a secret. Tell the user to keep it in Settings → Assistant → Memory & Environments, then propose the note again with {{secret:NAME}} in its place.";
 			const servers = settings.assistantMcpServers.map((server) => server.name);
 			const answer = await ctx.approve({
 				tool: MEMORY_PROPOSE,

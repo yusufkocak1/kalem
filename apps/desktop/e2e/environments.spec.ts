@@ -58,7 +58,7 @@ test("environments: said once in Settings, told to the model in every chat; a se
 	await expect(page.locator(".status-environment")).toBeHidden();
 
 	await clickMenu(app, "Dosya", "Ayarlar…");
-	await page.locator('.settings-dialog [data-category="assistant"]').click();
+	await page.locator('.settings-dialog [data-category="memory"]').click();
 	const editor = page.locator(".settings-dialog .environment-editor");
 	await editor.scrollIntoViewIfNeeded();
 

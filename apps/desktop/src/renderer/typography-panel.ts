@@ -192,6 +192,10 @@ export function createTypographyPanel(options: TypographyPanelOptions): Typograp
 		class: "typography-body",
 		children: [
 			el("div", {
+				class: "typography-preview-frame",
+				children: [el("h3", { text: t.typoPreview }), preview],
+			}),
+			el("div", {
 				class: "typography-controls",
 				children: [
 					el("p", { class: "typography-hint", text: t.typographyHint }),
@@ -227,10 +231,6 @@ export function createTypographyPanel(options: TypographyPanelOptions): Typograp
 						),
 					),
 				],
-			}),
-			el("div", {
-				class: "typography-preview-frame",
-				children: [el("h3", { text: t.typoPreview }), preview],
 			}),
 		],
 	});

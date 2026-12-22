@@ -178,7 +178,7 @@ test("the open document is offered faded, a click adds it, and it stays in the c
 	// The setting adds it to every chat on its own.
 	await clickMenu(app, "File", "Settings…");
 	const dialog = page.locator(".settings-dialog");
-	await dialog.locator('[data-category="assistant"]').click();
+	await dialog.locator('[data-category="memory"]').click();
 	await dialog.getByLabel("Add the active document to each chat on its own").check();
 	await closeSettings(page);
 	await page.locator(".doc-tab", { hasText: "plan" }).click();

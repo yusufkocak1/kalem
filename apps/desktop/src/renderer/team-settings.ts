@@ -154,8 +154,9 @@ export function createTeamEditor(options: TeamEditorOptions): {
 	const { t } = options;
 	const names = sampleNamesOf(t);
 	let config: AssistantConfig | null = null;
-	/** The playbooks open for editing, by id. */
+	/** The playbooks and the roles open for editing, by id. */
 	const open = new Set<string>();
+	const openRoles = new Set<string>();
 	const element = el("div", { class: "settings-block team-editor" });
 
 	const current = (): OrchestrationSettings => options.settings().assistantOrchestration;
@@ -283,25 +284,19 @@ export function createTeamEditor(options: TeamEditorOptions): {
 			.filter((playbook) => playbook.nodes.some((node) => node.role === role.id))
 			.map((playbook) => playbook.name);
 		const leads = role.id === team.lead;
-		return el("li", {
+		const model = choices.find((choice) => choice.value === role.binding)?.label ?? role.binding;
+		const details = el("details", {
 			class: "team-row",
 			attrs: { "data-role": role.id, ...(leads ? { "data-lead": "" } : {}) },
 			children: [
-				el("div", {
-					class: "team-row-head",
+				el("summary", {
 					children: [
 						el("strong", { text: role.name }),
 						...(leads ? [el("span", { class: "mode-badge", text: t.teamLeadLabel })] : []),
-						button(
-							"×",
-							() =>
-								save({
-									roles: team.roles.filter((each) => each.id !== role.id),
-									...(leads ? { lead: null } : {}),
-								}),
-							"mode-icon-button team-remove",
-							format(t.teamRoleRemove, role.name),
-						),
+						el("span", {
+							class: "team-chain",
+							text: `${t[MODE_LABELS[role.mode]]} · ${model}`,
+						}),
 					],
 				}),
 				el("div", {
@@ -348,8 +343,21 @@ export function createTeamEditor(options: TeamEditorOptions): {
 								text: format(t.teamRoleInUse, usedIn.join(", ")),
 							}),
 						]),
+				button(format(t.teamRoleRemove, role.name), () => {
+					openRoles.delete(role.id);
+					save({
+						roles: team.roles.filter((each) => each.id !== role.id),
+						...(leads ? { lead: null } : {}),
+					});
+				}),
 			],
 		});
+		details.open = openRoles.has(role.id);
+		details.addEventListener("toggle", () => {
+			if (details.open) openRoles.add(role.id);
+			else openRoles.delete(role.id);
+		});
+		return details;
 	}
 
 	function rolesSection(): HTMLElement {
@@ -373,7 +381,7 @@ export function createTeamEditor(options: TeamEditorOptions): {
 					),
 				),
 				el("p", { class: "mode-section-hint", text: t.teamLeadHint }),
-				el("ul", {
+				el("div", {
 					class: "team-list",
 					children: now.roles.map((role) => roleRow(role, now, choices)),
 				}),
@@ -383,6 +391,7 @@ export function createTeamEditor(options: TeamEditorOptions): {
 						name,
 						team().roles.map((role) => role.id),
 					);
+					openRoles.add(id);
 					save({
 						roles: [...team().roles, { id, name, instructions: "", mode: "ask", binding: "" }],
 					});
@@ -735,26 +744,16 @@ export function createTeamEditor(options: TeamEditorOptions): {
 
 	function draw(): void {
 		element.replaceChildren(
-			el("div", {
-				class: "mode-panel-head",
-				children: [
-					el("div", {
-						children: [
-							el("h3", { class: "mode-panel-title", text: t.teamSettingsTitle }),
-							el("p", { class: "mode-panel-hint", text: t.teamSettingsHint }),
-						],
-					}),
-				],
-			}),
+			el("p", { class: "confluence-hint", text: t.teamSettingsHint }),
 			isSample()
 				? el("p", { class: "confluence-hint team-sample-note", text: t.teamSampleNote })
 				: button(t.teamRestoreSample, () => {
 						const sample = sampleTeam(names);
 						save({ roles: sample.roles, playbooks: sample.playbooks, lead: sample.lead });
 					}),
-			classesSection(),
-			rolesSection(),
 			playbooksSection(),
+			rolesSection(),
+			classesSection(),
 			jsonSection(),
 		);
 	}

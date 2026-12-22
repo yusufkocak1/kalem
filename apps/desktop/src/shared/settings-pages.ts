@@ -14,19 +14,19 @@ import { resettable, SETTING_DEFS } from "./settings-schema.js";
  */
 export type SettingPage =
 	| "general"
-	| "appearance"
-	| "window"
+	| "interface"
 	| "panels"
-	| "documentView"
+	| "writing"
 	| "typography"
-	| "editor"
 	| "page"
+	| "templates"
 	| "assistant"
-	| "modes"
-	| "mcp"
 	| "assistantTools"
+	| "memory"
+	| "modes"
+	| "teams"
+	| "mcp"
 	| "connections"
-	| "proxy"
 	| "extensions";
 
 type StringKey = keyof Strings;
@@ -40,26 +40,28 @@ export interface SettingGroup {
 /** The list at the left, in groups. */
 export const SETTING_GROUPS: readonly SettingGroup[] = [
 	{ label: null, pages: ["general"] },
-	{ label: "settingsGroupInterface", pages: ["appearance", "window", "panels"] },
-	{ label: "settingsGroupDocument", pages: ["documentView", "typography", "editor", "page"] },
-	{ label: "settingsCatAssistant", pages: ["assistant", "modes", "mcp", "assistantTools"] },
-	{ label: "settingsCatConnections", pages: ["connections", "proxy"] },
-	{ label: null, pages: ["extensions"] },
+	{ label: "settingsCatAppearance", pages: ["interface", "panels"] },
+	{ label: "settingsGroupDocument", pages: ["writing", "typography", "page", "templates"] },
+	{
+		label: "settingsCatAssistant",
+		pages: ["assistant", "assistantTools", "memory", "modes", "teams", "mcp"],
+	},
+	{ label: null, pages: ["connections", "extensions"] },
 ];
 
 export const SETTING_PAGES: readonly SettingPage[] = SETTING_GROUPS.flatMap((group) => group.pages);
 
 /** The page of a category's settings, unless one is put elsewhere (`MOVED`). */
 const CATEGORY_PAGE: Readonly<Record<SettingCategory, SettingPage>> = {
-	appearance: "appearance",
+	appearance: "interface",
 	typography: "typography",
-	editor: "editor",
+	editor: "writing",
 	panels: "panels",
 	assistant: "assistant",
 	modes: "modes",
 	connections: "connections",
 	page: "page",
-	templates: "page",
+	templates: "templates",
 	system: "general",
 };
 
@@ -67,22 +69,15 @@ const CATEGORY_PAGE: Readonly<Record<SettingCategory, SettingPage>> = {
 const MOVED: Partial<Record<keyof Settings, SettingPage>> = {
 	// The app as a whole, not its look.
 	language: "general",
-	// How the window is laid out: its title bar and its ribbon.
-	tabsInTitleBar: "window",
-	ribbonSimple: "window",
-	// How the document is shown on the screen.
-	zoom: "documentView",
-	fullWidth: "documentView",
-	lineNumbers: "documentView",
-	codeLineNumbers: "documentView",
-	documentMap: "documentView",
-	typewriterScroll: "documentView",
+	// How the document is shown on the screen, with how it is written.
+	zoom: "writing",
+	fullWidth: "writing",
+	lineNumbers: "writing",
+	codeLineNumbers: "writing",
+	documentMap: "writing",
+	typewriterScroll: "writing",
 	// Saving to Confluence is set up with Confluence.
 	confluenceReviewBeforeSave: "connections",
-	// Git, a connection of its own.
-	proxyMode: "proxy",
-	proxyServer: "proxy",
-	proxyBypass: "proxy",
 	// The assistant's panel takes a side as the other panels do: it is set up with them.
 	assistant: "panels",
 	assistantPlace: "panels",
@@ -93,6 +88,15 @@ const MOVED: Partial<Record<keyof Settings, SettingPage>> = {
 	assistantToolPolicies: "assistantTools",
 	assistantApprovals: "assistantTools",
 	copilotTools: "assistantTools",
+	assistantEditReview: "assistantTools",
+	// What the assistant knows before it is asked.
+	assistantDocumentAuto: "memory",
+	assistantContext: "memory",
+	assistantMemory: "memory",
+	assistantEnvironments: "memory",
+	assistantEnvironment: "memory",
+	assistantMcpOff: "mcp",
+	assistantOrchestration: "teams",
 };
 
 /** The page a setting is shown on. */
@@ -110,20 +114,90 @@ export const groupOf = (page: SettingPage): SettingGroup =>
 
 const PAGE_LABELS: Readonly<Record<SettingPage, StringKey>> = {
 	general: "settingsPageGeneral",
-	appearance: "settingsPageThemeColors",
-	window: "settingsPageWindow",
+	interface: "settingsPageInterface",
 	panels: "settingsCatPanels",
-	documentView: "settingsPageDocumentView",
+	writing: "settingsCatEditor",
 	typography: "settingsCatTypography",
-	editor: "settingsPageEditing",
-	page: "settingsPagePageTemplates",
+	page: "settingsCatPage",
+	templates: "settingsPageTemplates",
 	assistant: "settingsPageService",
-	modes: "settingsPageModes",
-	mcp: "mcpTitle",
 	assistantTools: "settingsPageTools",
-	connections: "settingsPageConfluenceJira",
-	proxy: "settingsPageProxy",
+	memory: "settingsPageMemory",
+	modes: "settingsPageModes",
+	teams: "teamSettingsTitle",
+	mcp: "mcpTitle",
+	connections: "settingsCatConnections",
 	extensions: "settingsPageExtensions",
+};
+
+/** What is shown on a page together: a setting's row, or a block drawn by a part of its own (`#name`). */
+export interface PagePart {
+	/** Its heading; none for the page's own first part. */
+	readonly label?: StringKey;
+	/** Closed until opened: for settings that are seldom changed. */
+	readonly advanced?: true;
+	/** Framed on its own, as each service is. */
+	readonly card?: true;
+	readonly items: readonly (keyof Settings | `#${string}`)[];
+}
+
+/**
+ * How each page is laid out, from what is looked for most to what is seldom
+ * changed. What a page has and is not named here comes at the end of its
+ * first part, so no setting is left out.
+ */
+export const PAGE_PARTS: Partial<Record<SettingPage, readonly PagePart[]>> = {
+	general: [{ items: ["language", "restoreSession", "tray", "checkUpdates"] }],
+	interface: [
+		{ items: ["theme", "#palette", "accentSource"] },
+		{ label: "settingsPartWindow", items: ["density", "ribbonSimple"] },
+		{ advanced: true, items: ["tabsInTitleBar", "windowMaterial"] },
+	],
+	panels: [
+		{ items: ["#panes", "assistant", "profilesSideBySide"] },
+		{
+			advanced: true,
+			items: [
+				"navigation",
+				"sidePane",
+				"navigationWidth",
+				"rightDock",
+				"rightPane",
+				"rightWidth",
+				"bottomDock",
+				"bottomPane",
+				"bottomHeight",
+				"assistantWidth",
+				"assistantHeight",
+			],
+		},
+	],
+	writing: [
+		{
+			label: "settingsPageDocumentView",
+			items: ["zoom", "fullWidth", "lineNumbers", "documentMap"],
+		},
+		{
+			label: "settingsPageEditing",
+			items: ["autoSave", "spellCheck", "localNotes", "notesAligned"],
+		},
+		{ advanced: true, items: ["codeLineNumbers", "typewriterScroll"] },
+	],
+	templates: [{ items: ["#templates", "specProfile"] }],
+	assistantTools: [
+		{ items: ["assistantApprovals", "assistantEditReview", "#permissions", "#tools"] },
+		{ advanced: true, items: ["copilotTools"] },
+	],
+	memory: [{ items: ["assistantDocumentAuto", "#memory", "#environments"] }],
+	mcp: [{ items: ["#mcp", "#mcp-here"] }],
+	connections: [
+		{ card: true, items: ["#confluence", "confluenceReviewBeforeSave"] },
+		{
+			card: true,
+			items: ["#jira", "jiraBugAlerts", "jiraBugWatchWatched", "jiraBugWatchFields"],
+		},
+		{ card: true, items: ["proxyMode", "#proxy"] },
+	],
 };
 
 /** A page's name in the list at the left. */
@@ -178,7 +252,7 @@ export const changedKeys = (
 /**
  * What the user allows the assistant to change, a page at a time: the
  * settings as they are found in the window, so "always allow" on a change of
- * the theme covers Theme & Colours and not, as a category would, the
+ * the theme covers Theme & Window and not, as a category would, the
  * language too.
  */
 export const pagePermission = (page: SettingPage): string => `settings/${page}`;
@@ -193,6 +267,29 @@ export function permissionPage(permission: string): SettingPage | null {
 	return isPage(page) ? page : null;
 }
 
+/** Pages brought together into one: it is allowed when each of them was. */
+const MERGED: Partial<Record<SettingPage, readonly string[]>> = {
+	interface: ["appearance", "window"],
+	writing: ["documentView", "editor"],
+};
+
+/** Page permissions kept before pages were brought together, as the pages are now. */
+function mergePages(permissions: readonly string[]): string[] {
+	const has = (page: string): boolean => permissions.includes(`settings/${page}`);
+	// The proxy is the user's alone to change: its page never allowed anything.
+	const gone = new Set(
+		["proxy", ...Object.values(MERGED).flat()].map((page) => `settings/${page}`),
+	);
+	if (!permissions.some((permission) => gone.has(permission))) return [...permissions];
+	const merged = SETTING_PAGES.filter((page) => MERGED[page]?.every(has));
+	return [
+		...new Set([
+			...permissions.filter((permission) => !gone.has(permission)),
+			...merged.map(pagePermission),
+		]),
+	];
+}
+
 /**
  * Permissions kept by an earlier version, a category at a time
  * (`settings:appearance`), as page permissions. A page is allowed when the
@@ -202,7 +299,8 @@ export function permissionPage(permission: string): SettingPage | null {
  * unless both were allowed. Permissions that already name a page, and the
  * others (the document, the commands), are kept as they are.
  */
-export function migratePermissions(permissions: readonly string[]): string[] {
+export function migratePermissions(stored: readonly string[]): string[] {
+	const permissions = mergePages(stored);
 	const old = new Set<string>();
 	const kept: string[] = [];
 	for (const permission of permissions) {
@@ -210,7 +308,7 @@ export function migratePermissions(permissions: readonly string[]): string[] {
 		if (name === null || name.startsWith("sensitive:")) kept.push(permission);
 		else old.add(name);
 	}
-	if (old.size === 0) return [...permissions];
+	if (old.size === 0) return permissions;
 	const pages = SETTING_PAGES.filter((page) => {
 		// The modes' and the MCP servers' own tools asked by their page's name.
 		if (old.has(page) && (page === "mcp" || page === "modes")) return true;

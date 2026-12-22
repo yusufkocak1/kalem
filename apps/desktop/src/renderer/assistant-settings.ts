@@ -12,6 +12,8 @@ export interface AssistantSettingsOptions {
 	readonly bridge: KalemBridge;
 	openLink(href: string): void;
 	errorText(error: unknown): string;
+	/** Save and Cancel show only once something in the form is changed (in Settings, where the form is always open). */
+	readonly saveWhenChanged?: boolean;
 	/** Closed: with the new status when saved (`changed` when the service is new), `null` when cancelled. */
 	done(status: AssistantStatus | null, changed: boolean): void;
 }
@@ -218,6 +220,10 @@ export function createAssistantSettings(options: AssistantSettingsOptions): Assi
 
 	const usage = createUsageCard(t, bridge, options.errorText, () => key.value);
 
+	const actions = el("div", {
+		class: "assistant-missing-actions assistant-settings-actions",
+		children: [save, cancel],
+	});
 	const element = el("form", {
 		class: "assistant-settings",
 		attrs: { "aria-label": t.assistantSettings, hidden: "" },
@@ -243,15 +249,27 @@ export function createAssistantSettings(options: AssistantSettingsOptions): Assi
 			usage.element,
 			el("p", { class: "assistant-field-note assistant-privacy", text: t.assistantPrivacy }),
 			error,
-			el("div", {
-				class: "assistant-missing-actions assistant-settings-actions",
-				children: [save, cancel],
-			}),
+			actions,
 		],
 	});
 	element.addEventListener("submit", (event) => event.preventDefault());
 
 	const selected = (): ProviderId => provider.value as ProviderId;
+
+	function markChanged(): void {
+		if (options.saveWhenChanged !== true) return;
+		const kept = config?.connections[selected()];
+		const changed =
+			config !== null &&
+			(selected() !== config.provider ||
+				key.value.trim() !== "" ||
+				forgetKey ||
+				baseUrl.value.trim() !== (kept?.baseUrl ?? "") ||
+				model.value.trim() !== (kept?.model ?? ""));
+		actions.hidden = !changed;
+	}
+	element.addEventListener("input", markChanged);
+	markChanged();
 
 	function fill(): void {
 		const id = selected();
@@ -281,6 +299,7 @@ export function createAssistantSettings(options: AssistantSettingsOptions): Assi
 		renderKey();
 		renderInUse();
 		usage.load(id);
+		markChanged();
 		// A CLI's models come from the CLI itself, kept a while once asked: filled at once.
 		if (cli) void listModels(true);
 	}
@@ -315,6 +334,7 @@ export function createAssistantSettings(options: AssistantSettingsOptions): Assi
 		forgetKey = true;
 		key.value = "";
 		renderKey();
+		markChanged();
 	});
 	getKey.addEventListener("click", () => {
 		const url = PROVIDER_INFO[selected()].keyUrl;

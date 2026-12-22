@@ -107,6 +107,7 @@ test("roles and playbooks are the user's: one is added in Settings, put in a pla
 	// Settings: a role of the user's, added and named there.
 	await pane.locator(".assistant-mode").click();
 	await pane.locator(".assistant-mode-customize").click();
+	await page.locator('.settings-dialog [data-category="teams"]').click();
 	const editor = page.locator(".settings-dialog .team-editor");
 	await editor.scrollIntoViewIfNeeded();
 	await expect(editor.locator(".team-row[data-role]")).toHaveCount(3);

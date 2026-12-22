@@ -45,7 +45,7 @@ test("memory cards: kept in Settings, told by scope, read when needed; a passwor
 	await expect(pane.locator(".assistant-subtitle")).toHaveText("9.9.9 (Claude Code)");
 
 	await clickMenu(app, "Dosya", "Ayarlar…");
-	await page.locator('.settings-dialog [data-category="assistant"]').click();
+	await page.locator('.settings-dialog [data-category="memory"]').click();
 	const editor = page.locator(".settings-dialog .memory-editor");
 	await editor.scrollIntoViewIfNeeded();
 
@@ -209,7 +209,7 @@ test("memory learns: /hatirla keeps a note, the assistant proposes one, a passwo
 	const shared = join(folder, "kalem-memory.json");
 	await stubSaveDialog(app, shared);
 	await clickMenu(app, "Dosya", "Ayarlar…");
-	await page.locator('.settings-dialog [data-category="assistant"]').click();
+	await page.locator('.settings-dialog [data-category="memory"]').click();
 	const editor = page.locator(".settings-dialog .memory-editor");
 	await editor.scrollIntoViewIfNeeded();
 	await editor.getByLabel("Ortamlarla birlikte", { exact: false }).check();

@@ -513,7 +513,7 @@ export class KeptServers {
 							content: [
 								{
 									type: "text",
-									text: `Not run: ${filled.denied.map((each) => `{{secret:${each}}}`).join(", ")} may not be given to this server, or has no value. Ask the user to set it in Settings → Assistant → Environments.`,
+									text: `Not run: ${filled.denied.map((each) => `{{secret:${each}}}`).join(", ")} may not be given to this server, or has no value. Ask the user to set it in Settings → Assistant → Memory & Environments.`,
 								},
 							],
 						},

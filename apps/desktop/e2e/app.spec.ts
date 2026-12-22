@@ -800,7 +800,7 @@ test("keeps every setting in File → Settings, by category and by search", asyn
 	await expect(dialog.locator(".settings-search")).toBeFocused();
 	// One page at a time: General first.
 	await expect(dialog.locator('[data-section="general"]')).toBeVisible();
-	await expect(dialog.locator('[data-section="appearance"]')).toBeHidden();
+	await expect(dialog.locator('[data-section="interface"]')).toBeHidden();
 	await expect(dialog.locator('[data-section="page"]')).toBeHidden();
 
 	await dialog.locator('[data-category="page"]').click();
@@ -822,7 +822,7 @@ test("keeps every setting in File → Settings, by category and by search", asyn
 
 	// A setting changed from the menu shows in the window at once.
 	await dialog.locator(".settings-search").fill("");
-	await dialog.locator('[data-category="editor"]').click();
+	await dialog.locator('[data-category="writing"]').click();
 	const spellCheck = dialog.locator('input[data-setting="spellCheck"]');
 	await expect(spellCheck).toBeChecked();
 	await app.evaluate(({ Menu }) => {
@@ -841,6 +841,37 @@ test("keeps every setting in File → Settings, by category and by search", asyn
 	const stored = JSON.parse(await readFile(join(userData, "settings.json"), "utf8"));
 	expect(stored.settings).toMatchObject({ theme: "dark", spellCheck: false, pageSize: "A4" });
 	expect(errors).toEqual([]);
+});
+
+test("Settings keeps what is seldom changed closed, and offers Save only once there is something to save", async () => {
+	const { app, page, errors } = await launch();
+	await clickMenu(app, "File", "Settings…");
+	const dialog = page.locator(".settings-dialog");
+	const panels = dialog.locator('[data-section="panels"]');
+	await dialog.locator('[data-category="panels"]').click();
+	await expect(panels.locator('select[data-pane="jira"]')).toBeVisible();
+	const width = panels.locator('input[data-setting="rightWidth"]');
+	await expect(width).toBeHidden();
+	await panels.getByRole("button", { name: "Advanced" }).click();
+	await expect(width).toBeVisible();
+	await panels.getByRole("button", { name: "Advanced" }).click();
+	await expect(width).toBeHidden();
+	// A search finds it where it is, closed or not.
+	await dialog.locator(".settings-search").fill("right dock width");
+	await expect(width).toBeVisible();
+
+	await dialog.locator('[data-category="assistant"]').click();
+	const form = dialog.locator(".assistant-settings");
+	const save = form.getByRole("button", { name: "Save", exact: true });
+	await expect(form.getByLabel("Model", { exact: true })).toBeVisible();
+	await expect(save).toBeHidden();
+	await form.getByLabel("Model", { exact: true }).fill("opus");
+	await expect(save).toBeVisible();
+	await form.getByRole("button", { name: "Cancel" }).click();
+	await expect(save).toBeHidden();
+	await expect(form.getByLabel("Model", { exact: true })).toHaveValue("");
+	expect(errors).toEqual([]);
+	await app.close();
 });
 
 test("exports the document as HTML and PDF", async () => {
@@ -2251,14 +2282,16 @@ test("picks a colour palette in the settings, or the user's own colours", async 
 		);
 	expect(await accent()).toBe("#0f4e4a");
 	await clickMenu(app, "File", "Settings…");
-	await page.locator('.settings-dialog [data-category="appearance"]').click();
+	await page.locator('.settings-dialog [data-category="interface"]').click();
 	const block = page.locator('.settings-dialog [data-block="palette"]');
 	await expect(block.locator(".palette-swatch")).toHaveCount(11);
 	await block.locator('[data-palette="forest"]').click();
 	await expect(block.locator('[data-palette="forest"]')).toHaveAttribute("aria-checked", "true");
 	await expect.poll(accent).toBe("#2f6b34");
-	// A colour changed makes the palette the user's own, starting from the one in use.
+	// The user's own colours show once they are chosen, starting from the palette in use.
 	const color = block.locator('input[data-token="accent"][data-side="light"]');
+	await expect(color).toBeHidden();
+	await block.locator('[data-palette="custom"]').click();
 	await expect(color).toHaveValue("#2f6b34");
 	await color.evaluate((input: HTMLInputElement) => {
 		input.value = "#aa3300";

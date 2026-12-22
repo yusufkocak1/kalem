@@ -6794,8 +6794,8 @@ body.dock-dragging * {
 	cursor: pointer;
 }
 
-.settings-items > :not(.settings-row):not(:first-child),
-.settings-items > :not(.settings-row) + .settings-row {
+.settings-part > :not(.settings-row):not(:first-child),
+.settings-part > :not(.settings-row) + .settings-row {
 	margin-top: 16px;
 }
 
@@ -6950,6 +6950,71 @@ body.dock-dragging * {
 	gap: 0;
 }
 
+.settings-part {
+	display: grid;
+	grid-template-columns: minmax(0, 1fr);
+	gap: 0;
+}
+
+.settings-part + .settings-part {
+	margin-top: 22px;
+}
+
+.settings-section h4.settings-part-title {
+	margin: 0 0 4px;
+	color: var(--app-muted);
+	font-size: 12px;
+	font-weight: 600;
+}
+
+.settings-part > .settings-part-title + .settings-row,
+.settings-card > .settings-block:first-child {
+	margin-top: 0;
+}
+
+/* Seldom changed: under one line at the end of its page. */
+.settings-section h4.settings-advanced {
+	margin: 0;
+	padding: 10px 0;
+	border-top: 1px solid var(--app-line-soft);
+	color: var(--app-muted);
+	font-size: 13px;
+	font-weight: 600;
+}
+
+.settings-section h4.settings-advanced:hover {
+	color: var(--app-text);
+}
+
+/* One service with everything of its own. */
+.settings-card {
+	padding: 12px 16px;
+	border: 1px solid var(--app-line-soft);
+	border-radius: 12px;
+	background: var(--app-raised);
+}
+
+.settings-card + .settings-card {
+	margin-top: 12px;
+}
+
+/* A block with nothing to say now (the servers of a profile, with no profile) leaves no rule. */
+.settings-block:empty {
+	display: none;
+}
+
+/* What a setting does, under its name. */
+.settings-row-note {
+	display: block;
+	margin-top: 2px;
+	color: var(--app-muted);
+	font-size: 12px;
+	font-weight: 400;
+}
+
+.settings-part[hidden],
+.settings-part > [hidden],
+.palette-own-part[hidden],
 .settings-items > [hidden],
 .settings-section[hidden],
 .settings-empty[hidden] {
@@ -7038,7 +7103,8 @@ body.dock-dragging * {
 	font-size: 14px;
 }
 
-.settings-grid input[type="number"] {
+.settings-grid input[type="number"],
+.settings-row .settings-grid input[type="text"] {
 	padding: 5px 8px;
 	border: 1px solid var(--app-border);
 	border-radius: 6px;
@@ -9292,39 +9358,24 @@ textarea.jira-worklog-input {
 	gap: 14px;
 }
 
-/* In Settings, the modes at the left and the chosen one at the right, as the MCP servers. */
-.settings-dialog .settings-items:has(> .mode-editor) {
-	container-type: inline-size;
-}
-
-@container (min-width: 600px) {
-	.mode-editor {
-		grid-template-columns: minmax(160px, 190px) minmax(0, 1fr);
-		align-items: start;
-	}
-
-	.mode-editor > :not(.mode-tabs) {
-		grid-column: 2;
-	}
-
-	.mode-editor > .confluence-hint {
-		grid-column: 1 / -1;
-	}
-
-	.mode-editor > .mode-tabs {
-		align-self: start;
-		grid-column: 1;
-		grid-row: 2 / span 3;
-		grid-template-columns: 1fr;
-		position: sticky;
-		top: 0;
-	}
-}
-
+/* The modes as a list: what each is for, how many steps it has, and the way in. */
 .mode-tabs {
 	display: grid;
-	grid-template-columns: repeat(auto-fill, minmax(120px, 1fr));
 	gap: 6px;
+}
+
+.mode-tabs[hidden],
+.mode-panel[hidden],
+.mcp-side[hidden],
+.settings-back[hidden] {
+	display: none;
+}
+
+.mode-tabs-more {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 6px;
+	margin-top: 4px;
 }
 
 /* What came of exporting or importing a mode: where it was saved, what to fill in. */
@@ -9339,21 +9390,29 @@ textarea.jira-worklog-input {
 
 .mode-tab {
 	display: grid;
-	grid-template-columns: auto 1fr;
-	grid-template-rows: auto auto;
+	grid-template-columns: auto minmax(0, 1fr) auto auto;
 	align-items: center;
-	column-gap: 8px;
-	padding: 8px 10px;
+	column-gap: 12px;
+	padding: 9px 12px;
 	border: 1px solid var(--app-border);
 	border-radius: 10px;
 	background: var(--app-surface);
 	color: var(--app-text);
 	font: inherit;
-	text-align: left;
+	text-align: start;
 	cursor: pointer;
-	transition:
-		border-color 120ms ease,
-		box-shadow 120ms ease;
+	transition: border-color 120ms ease;
+}
+
+.mode-tab-new,
+.mode-tab-import {
+	grid-template-columns: auto auto;
+	column-gap: 8px;
+	padding: 7px 12px;
+}
+
+.mode-tabs-more .mode-tab-icon {
+	grid-row: auto;
 }
 
 .mode-tab:hover {
@@ -9363,11 +9422,6 @@ textarea.jira-worklog-input {
 .mode-tab:focus-visible {
 	outline: var(--app-focus-ring);
 	outline-offset: 1px;
-}
-
-.mode-tab[aria-selected="true"] {
-	border-color: var(--app-accent);
-	box-shadow: 0 0 0 3px var(--app-pressed);
 }
 
 .mode-tab[data-off] {
@@ -9389,9 +9443,68 @@ textarea.jira-worklog-input {
 	white-space: nowrap;
 }
 
-.mode-tab-count {
+.mode-tab-about {
+	grid-column: 2;
+	grid-row: 2;
+	overflow: hidden;
 	color: var(--app-muted);
-	font-size: 11px;
+	font-size: 12px;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+
+.mode-tab-about:empty {
+	display: none;
+}
+
+.mode-tab-count {
+	grid-column: 3;
+	grid-row: 1 / span 2;
+	color: var(--app-muted);
+	font-size: 12px;
+}
+
+/* An arrow into what the row opens. */
+.mode-tab-go {
+	grid-column: 4;
+	grid-row: 1 / span 2;
+	width: 14px;
+	height: 14px;
+	color: var(--app-muted);
+	transform: rotate(-90deg);
+}
+
+/* The way back to a list from one of its entries. */
+.settings-back {
+	display: inline-flex;
+	align-items: center;
+	justify-self: start;
+	gap: 6px;
+	margin-inline-start: -8px;
+	padding: 4px 8px;
+	border: 0;
+	border-radius: 6px;
+	background: none;
+	color: var(--app-accent-ink);
+	font: inherit;
+	font-size: 13px;
+	font-weight: 600;
+	cursor: pointer;
+}
+
+.settings-back:hover {
+	background: var(--app-hover);
+}
+
+.settings-back:focus-visible {
+	outline: var(--app-focus-ring);
+	outline-offset: -2px;
+}
+
+.settings-back svg {
+	width: 14px;
+	height: 14px;
+	transform: rotate(90deg);
 }
 
 .mode-panel {
@@ -9515,7 +9628,8 @@ h3.mode-panel-name {
 
 .mode-step-title {
 	display: flex;
-	flex: 1;
+	/* Room for its name: the buttons after it go to a line of their own before they cover it. */
+	flex: 1 1 150px;
 	flex-wrap: wrap;
 	align-items: center;
 	gap: 6px;
@@ -9980,59 +10094,39 @@ h3.mode-panel-name {
 
 /* The servers at the left, the chosen one's settings at the right; one under
    the other where the window is narrow. */
-.mcp-master {
-	display: grid;
-	grid-template-columns: minmax(170px, 210px) minmax(0, 1fr);
-	align-items: start;
-	gap: 12px;
-}
-
 .settings-dialog .mode-mcp {
 	container-type: inline-size;
 }
 
-.mcp-master[data-empty] {
-	grid-template-columns: 1fr;
-}
-
 .mcp-side {
 	display: grid;
-	gap: 8px;
-	position: sticky;
-	top: 0;
-}
-
-.mcp-list {
-	display: grid;
-	gap: 4px;
+	gap: 10px;
 }
 
 .mcp-pick {
 	display: grid;
-	gap: 2px;
+	grid-template-columns: minmax(0, 1fr) auto;
+	align-items: center;
+	gap: 2px 12px;
 	min-width: 0;
-	padding: 7px 9px;
-	border: 1px solid transparent;
-	border-radius: 8px;
-	background: none;
+	padding: 9px 12px;
+	border: 1px solid var(--app-border);
+	border-radius: 10px;
+	background: var(--app-surface);
 	color: var(--app-text);
 	font: inherit;
 	text-align: start;
 	cursor: pointer;
+	transition: border-color 120ms ease;
 }
 
 .mcp-pick:hover {
-	background: var(--app-hover, rgb(127 127 127 / 12%));
+	border-color: color-mix(in srgb, var(--app-accent) 45%, var(--app-border));
 }
 
 .mcp-pick:focus-visible {
 	outline: var(--app-focus-ring);
 	outline-offset: -2px;
-}
-
-.mcp-pick[aria-selected="true"] {
-	border-color: transparent;
-	background: var(--app-pressed);
 }
 
 .mcp-pick-name {
@@ -10052,11 +10146,15 @@ h3.mode-panel-name {
 }
 
 .mcp-pick-name .mcp-card-kind {
-	margin-inline-start: auto;
 	font-weight: 400;
 }
 
-/* On or off at a glance: the switch itself is in the settings beside. */
+.mcp-pick .mode-tab-go {
+	grid-column: 2;
+	grid-row: 1 / span 3;
+}
+
+/* On or off at a glance: the switch itself is in the server's own settings. */
 .mcp-pick-dot {
 	flex: none;
 	width: 7px;
@@ -10100,16 +10198,6 @@ h3.mode-panel-name {
 
 .mcp-detail:empty {
 	display: none;
-}
-
-@container (max-width: 520px) {
-	.mcp-master {
-		grid-template-columns: 1fr;
-	}
-
-	.mcp-side {
-		position: static;
-	}
 }
 
 .mcp-tools-label {
@@ -13394,6 +13482,14 @@ input[type="search"]::-webkit-search-cancel-button:hover {
 	.typography-body {
 		grid-template-columns: minmax(0, 1.5fr) minmax(190px, 1fr);
 	}
+
+	/* Beside the sliders, and in sight while they move. */
+	.typography-preview-frame {
+		grid-column: 2;
+		grid-row: 1;
+		position: sticky;
+		top: 8px;
+	}
 }
 
 .typography-controls {
@@ -13521,8 +13617,6 @@ input[type="search"]::-webkit-search-cancel-button:hover {
 }
 
 .typography-preview-frame {
-	position: sticky;
-	top: 8px;
 	display: flex;
 	flex-direction: column;
 	min-height: 0;
@@ -15839,6 +15933,16 @@ input[type="search"]::-webkit-search-cancel-button:hover {
 	padding: 10px 12px;
 	border: 1px solid var(--app-border);
 	border-radius: 8px;
+}
+
+/* Closed, it is its line only. */
+details.team-row:not([open]) {
+	display: block;
+}
+
+.team-editor .mode-section > .assistant-link,
+.settings-block.team-editor > .assistant-link {
+	justify-self: start;
 }
 
 .team-row[data-off] {

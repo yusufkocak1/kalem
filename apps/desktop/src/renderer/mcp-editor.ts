@@ -14,6 +14,7 @@ import {
 import { el } from "./dom.js";
 import type { IconName } from "./icons.js";
 import { icon } from "./icons.js";
+import { backButton, toPageTop } from "./settings-back.js";
 
 export interface McpSectionOptions {
 	readonly t: Strings;
@@ -44,10 +45,15 @@ const reachKey = (server: McpServer): string =>
 	);
 
 /**
- * The server whose settings are shown beside the list, by name, while the
- * app runs: a redraw keeps it. The first one when it is not there.
+ * The server whose settings are shown in place of the list, by name, while the
+ * app runs: a redraw keeps it. None for the list.
  */
 let chosen: string | null = null;
+
+/** Back to the list of the servers, the next time the section is drawn. */
+export function closeMcpServer(): void {
+	chosen = null;
+}
 
 /** What a server runs, in a few words: the program and what it is given first. */
 export function reachSummary(server: McpServer): string {
@@ -176,6 +182,7 @@ export function createMcpSection(options: McpSectionOptions): HTMLElement {
 	/** A server just added shows its settings, to be filled in. */
 	const addServer = (server: McpServer): void => {
 		chosen = server.name;
+		toPageTop(section);
 		options.change([...options.servers(), server], true);
 	};
 	const addPreset = (preset: McpPreset): void => addServer(presetServer(preset, options.servers()));
@@ -201,8 +208,6 @@ export function createMcpSection(options: McpSectionOptions): HTMLElement {
 				options.servers().map((each, i) => (i === index ? { ...each, ...next } : each)),
 				redraw,
 			);
-			// The list beside it says what the server runs: it follows what is typed.
-			if (!redraw) drawList();
 		};
 		const http = server.transport === "http";
 		let check = commandCheck(server.command);
@@ -279,9 +284,7 @@ export function createMcpSection(options: McpSectionOptions): HTMLElement {
 		});
 		remove.addEventListener("click", () => {
 			const gone = options.servers()[index]?.name;
-			// The one after it is shown, or the one before when it was the last.
-			const rest = options.servers().filter((_, i) => i !== index);
-			chosen = (rest[index] ?? rest[index - 1])?.name ?? null;
+			chosen = null;
 			options.change(
 				options.servers().filter((_, i) => i !== index),
 				true,
@@ -292,8 +295,6 @@ export function createMcpSection(options: McpSectionOptions): HTMLElement {
 		return el("div", {
 			class: "mcp-card",
 			attrs: {
-				role: "tabpanel",
-				id: "mcp-detail",
 				"data-server": server.name,
 				...(server.enabled ? {} : { "data-off": "" }),
 			},
@@ -333,16 +334,12 @@ export function createMcpSection(options: McpSectionOptions): HTMLElement {
 	}
 
 	/** A server in the list: its name, what it runs, its tools and how many modes use it. */
-	function pick(server: McpServer, index: number, selected: boolean): HTMLElement {
+	function pick(server: McpServer): HTMLElement {
 		const used = options.usedIn(server.name);
 		const button = el("button", {
 			class: "mcp-pick",
 			attrs: {
 				type: "button",
-				role: "tab",
-				"aria-selected": String(selected),
-				"aria-controls": "mcp-detail",
-				tabindex: selected ? "0" : "-1",
 				"data-server": server.name,
 				...(server.enabled ? {} : { "data-off": "" }),
 				title: used.length === 0 ? t.mcpUsedNowhere : format(t.mcpUsedIn, used.join(", ")),
@@ -367,11 +364,13 @@ export function createMcpSection(options: McpSectionOptions): HTMLElement {
 							? t.mcpSummaryAllTools
 							: format(t.mcpSummaryTools, String(server.tools.length)),
 						used.length === 0 ? t.mcpSummaryUnused : format(t.mcpSummaryModes, String(used.length)),
+						...(server.enabled ? [] : [t.settingsOff]),
 					].join(" · "),
 				}),
+				mark("arrowDown", "mode-tab-go"),
 			],
 		});
-		button.addEventListener("click", () => show(index));
+		button.addEventListener("click", () => show(server.name));
 		return button;
 	}
 
@@ -622,70 +621,45 @@ export function createMcpSection(options: McpSectionOptions): HTMLElement {
 	});
 	add.addEventListener("click", () => addServer(newMcpServer(options.servers())));
 
-	// The servers at the left, the chosen one's settings at the right.
+	// The servers as a list, and from it each one's own settings with a way back.
 	const list = el("div", {
 		class: "mcp-list",
-		attrs: { role: "tablist", "aria-orientation": "vertical", "aria-label": t.mcpTitle },
+		attrs: { role: "group", "aria-label": t.mcpTitle },
 	});
 	const detail = el("div", { class: "mcp-detail" });
-	let current = Math.max(
-		0,
-		options.servers().findIndex((server) => server.name === chosen),
-	);
-	chosen = options.servers()[current]?.name ?? null;
+	const back = backButton(t.settingsBackServers, () => {
+		const shown = chosen;
+		show(null);
+		list.querySelector<HTMLElement>(`[data-server="${shown}"]`)?.focus();
+	});
+	const overview = el("div", {
+		class: "mcp-side",
+		children: [el("p", { class: "mode-section-hint", text: t.mcpHint }), list, add, presets()],
+	});
 
-	function drawList(): void {
-		const focused = list.contains(document.activeElement);
-		list.replaceChildren(
-			...options.servers().map((server, index) => pick(server, index, index === current)),
-		);
-		if (focused) list.querySelector<HTMLElement>('[aria-selected="true"]')?.focus();
+	function show(name: string | null): void {
+		chosen = name;
+		draw();
+		toPageTop(section);
+		if (name !== null) back.focus({ preventScroll: true });
 	}
 
-	function show(index: number): void {
+	function draw(): void {
+		const index = options.servers().findIndex((server) => server.name === chosen);
 		const server = options.servers()[index];
-		if (server === undefined) return;
-		current = index;
-		chosen = server.name;
-		drawList();
-		detail.replaceChildren(serverCard(server, index));
+		if (server === undefined) chosen = null;
+		overview.hidden = server !== undefined;
+		back.hidden = server === undefined;
+		list.replaceChildren(...options.servers().map(pick));
+		detail.replaceChildren(...(server === undefined ? [] : [serverCard(server, index)]));
 	}
 
-	// Up and down go through the list, as in a list of tabs.
-	list.addEventListener("keydown", (event) => {
-		const count = options.servers().length;
-		const step =
-			event.key === "ArrowDown"
-				? 1
-				: event.key === "ArrowUp"
-					? -1
-					: event.key === "Home"
-						? -count
-						: event.key === "End"
-							? count
-							: 0;
-		if (step === 0 || count === 0) return;
-		event.preventDefault();
-		show(Math.min(count - 1, Math.max(0, current + step)));
-		list.querySelector<HTMLElement>('[aria-selected="true"]')?.focus();
-	});
-
-	const servers = options.servers();
-	drawList();
-	const first = servers[current];
-	if (first !== undefined) detail.replaceChildren(serverCard(first, current));
-	return el("div", {
+	const section = el("div", {
 		class: "mode-section mode-mcp",
-		children: [
-			el("p", { class: "mode-section-hint", text: t.mcpHint }),
-			el("div", {
-				class: "mcp-master",
-				attrs: servers.length === 0 ? { "data-empty": "" } : {},
-				children: [el("div", { class: "mcp-side", children: [list, add] }), detail],
-			}),
-			presets(),
-		],
+		children: [overview, back, detail],
 	});
+	draw();
+	return section;
 
 	/**
 	 * How to set a ready-made server up: what it is, the steps, and the files

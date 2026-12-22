@@ -19,6 +19,7 @@ import { bypassList, normalizeProxyServer } from "../shared/proxy.js";
 import type { SettingPage } from "../shared/settings-pages.js";
 import {
 	changedKeys,
+	PAGE_PARTS,
 	pageLabel,
 	pageOf,
 	pageResetPatch,
@@ -27,6 +28,7 @@ import {
 	permissionLabel,
 	SETTING_GROUPS,
 	SETTING_PAGES,
+	sameValue,
 } from "../shared/settings-pages.js";
 import type { SettingDef } from "../shared/settings-schema.js";
 import {
@@ -46,7 +48,7 @@ import { el } from "./dom.js";
 import { createEnvironmentEditor } from "./environment-settings.js";
 import { createExtensionsSection } from "./extensions-settings.js";
 import { icon } from "./icons.js";
-import { createMcpSection } from "./mcp-editor.js";
+import { closeMcpServer, createMcpSection } from "./mcp-editor.js";
 import { createMemoryEditor } from "./memory-settings.js";
 import { createModeEditor } from "./mode-settings.js";
 import { installFolds } from "./settings-fold.js";
@@ -227,6 +229,7 @@ export function createSettingsDialog(options: SettingsDialogOptions): SettingsDi
 			button.addEventListener("click", () => {
 				search.value = "";
 				changedOnly.setAttribute("aria-pressed", "false");
+				closeEntries();
 				select(page);
 			});
 			navButtons.set(page, button);
@@ -260,6 +263,13 @@ export function createSettingsDialog(options: SettingsDialogOptions): SettingsDi
 		}
 	}
 
+	/** The modes and the MCP servers are lists again: a page is opened at its start. */
+	function closeEntries(): void {
+		modeEditor.close();
+		closeMcpServer();
+		drawMcp();
+	}
+
 	function select(page: SettingPage): void {
 		current = page;
 		filter();
@@ -274,8 +284,14 @@ export function createSettingsDialog(options: SettingsDialogOptions): SettingsDi
 	/** The settings each item shows, to mark it when one is not as it was installed. */
 	const itemKeys = new Map<HTMLElement, readonly (keyof Settings)[]>();
 
+	/** What each page shows, by the name its layout calls it: a setting's key, or a block's `#name`. */
+	const pageItems = new Map<SettingPage, Map<string, HTMLElement>>(
+		SETTING_PAGES.map((page) => [page, new Map()]),
+	);
+
 	function item(
 		page: SettingPage,
+		name: string,
 		words: string,
 		child: HTMLElement,
 		keys: readonly (keyof Settings)[] = [],
@@ -283,8 +299,46 @@ export function createSettingsDialog(options: SettingsDialogOptions): SettingsDi
 		child.classList.add("settings-item");
 		child.dataset.search = foldSearch(words);
 		if (keys.length > 0) itemKeys.set(child, keys);
-		contents.get(page)?.append(child);
+		pageItems.get(page)?.set(name, child);
 		return child;
+	}
+
+	/** The pages' parts, each hidden with the items in it. */
+	const parts: { readonly element: HTMLElement; readonly items: readonly HTMLElement[] }[] = [];
+
+	/** Puts each page's items in the order and the parts of its layout. */
+	function layOut(): void {
+		for (const page of SETTING_PAGES) {
+			const left = new Map(pageItems.get(page));
+			const layout = (PAGE_PARTS[page] ?? [{ items: [] }]).map((part) => ({
+				part,
+				items: part.items.flatMap((name) => {
+					const found = left.get(name);
+					left.delete(name);
+					return found === undefined ? [] : [found];
+				}),
+			}));
+			layout[0]?.items.push(...left.values());
+			for (const { part, items } of layout) {
+				if (items.length === 0) continue;
+				const heading =
+					part.advanced === true
+						? el("h4", {
+								class: "settings-advanced",
+								text: t.settingsAdvanced,
+								attrs: { "data-fold-name": `advanced-${page}` },
+							})
+						: part.label === undefined
+							? null
+							: el("h4", { class: "settings-part-title", text: t[part.label] });
+				const element = el("div", {
+					class: `settings-part${part.card === true ? " settings-card" : ""}`,
+					children: [...(heading === null ? [] : [heading]), ...items],
+				});
+				parts.push({ element, items });
+				contents.get(page)?.append(element);
+			}
+		}
 	}
 
 	/** Marks the items whose settings differ from their defaults. */
@@ -316,6 +370,11 @@ export function createSettingsDialog(options: SettingsDialogOptions): SettingsDi
 			children: [icon("undo")],
 		});
 		const name = control.matches("label") ? control : control.querySelector("label");
+		if (def.note !== undefined) {
+			(control.querySelector(".settings-row-name") ?? name)?.append(
+				el("span", { class: "settings-row-note", text: t[def.note] }),
+			);
+		}
 		if (name !== null) name.id = named;
 		const scope = def.profile === true ? scopeButton([def.key], named) : null;
 		back.addEventListener("click", () => {
@@ -324,6 +383,7 @@ export function createSettingsDialog(options: SettingsDialogOptions): SettingsDi
 		});
 		return item(
 			pageOf(def.key),
+			def.key,
 			words,
 			el("div", {
 				class: "settings-row",
@@ -418,7 +478,10 @@ export function createSettingsDialog(options: SettingsDialogOptions): SettingsDi
 				return settingRow(
 					def,
 					words,
-					el("label", { class: "settings-check", children: [box, label] }),
+					el("label", {
+						class: "settings-check",
+						children: [box, el("span", { class: "settings-row-name", text: label })],
+					}),
 				);
 			}
 			case "enum": {
@@ -509,6 +572,8 @@ export function createSettingsDialog(options: SettingsDialogOptions): SettingsDi
 		attrs: { role: "radiogroup", "aria-label": t.settingsPalette },
 	});
 	const ownColors = el("div", { class: "palette-own" });
+	/** Shown for a palette of the user's own only: a made one needs no colours chosen. */
+	const ownPalette = el("div", { class: "palette-own-part" });
 	const resetPalette = el("button", {
 		class: "jira-button",
 		text: t.settingsPaletteReset,
@@ -518,8 +583,14 @@ export function createSettingsDialog(options: SettingsDialogOptions): SettingsDi
 		update({ palette: "kalem" });
 		renderValues();
 	});
+	ownPalette.append(
+		el("h5", { class: "palette-own-title", text: t.settingsPaletteOwn }),
+		ownColors,
+		resetPalette,
+	);
 	item(
-		"appearance",
+		"interface",
+		"#palette",
 		[
 			t.settingsPalette,
 			t.settingsPaletteOwn,
@@ -534,9 +605,7 @@ export function createSettingsDialog(options: SettingsDialogOptions): SettingsDi
 				el("h4", { text: t.settingsPalette }),
 				el("p", { class: "confluence-hint", text: t.settingsPaletteHint }),
 				swatches,
-				el("h5", { class: "palette-own-title", text: t.settingsPaletteOwn }),
-				ownColors,
-				resetPalette,
+				ownPalette,
 			],
 		}),
 		["palette", "paletteCustom"],
@@ -582,7 +651,16 @@ export function createSettingsDialog(options: SettingsDialogOptions): SettingsDi
 			],
 		});
 		button.addEventListener("click", () => {
-			update({ palette: choice });
+			const now = options.settings();
+			// Colours not made yet start from the palette in use.
+			const fresh =
+				choice === "custom" &&
+				now.palette !== "custom" &&
+				sameValue(now.paletteCustom, DEFAULT_SETTINGS.paletteCustom);
+			update({
+				palette: choice,
+				...(fresh ? { paletteCustom: paletteColors(now.palette, now.paletteCustom) } : {}),
+			});
 			renderValues();
 		});
 		return button;
@@ -632,7 +710,7 @@ export function createSettingsDialog(options: SettingsDialogOptions): SettingsDi
 				dark[index] as HTMLElement,
 			]),
 		);
-		resetPalette.disabled = current === "kalem";
+		ownPalette.hidden = current !== "custom";
 	}
 
 	// --- Panels: where each one docks --------------------------------------------
@@ -646,6 +724,7 @@ export function createSettingsDialog(options: SettingsDialogOptions): SettingsDi
 	const panes = el("div", { class: "settings-grid" });
 	item(
 		"panels",
+		"#panes",
 		[
 			t.settingsPanes,
 			t.settingsPanePlaces,
@@ -730,6 +809,7 @@ export function createSettingsDialog(options: SettingsDialogOptions): SettingsDi
 		bridge,
 		openLink: options.openLink,
 		errorText: options.errorText,
+		saveWhenChanged: true,
 		done(status, changed) {
 			if (status !== null) options.assistantConfigured(status, changed);
 			// Saved or cancelled, the form shows what is kept.
@@ -739,6 +819,7 @@ export function createSettingsDialog(options: SettingsDialogOptions): SettingsDi
 	assistantForm.element.hidden = false;
 	item(
 		"assistant",
+		"#service",
 		[
 			t.settingsAssistantConnection,
 			t.assistantSettings,
@@ -763,6 +844,7 @@ export function createSettingsDialog(options: SettingsDialogOptions): SettingsDi
 	forgetSession.addEventListener("click", () => void bridge.assistantForgetPermissions());
 	item(
 		"assistantTools",
+		"#permissions",
 		[t.settingsPermissions, ...settingDef("assistantPermissions").keywords].join(" "),
 		el("div", {
 			class: "settings-block",
@@ -813,6 +895,7 @@ export function createSettingsDialog(options: SettingsDialogOptions): SettingsDi
 	});
 	item(
 		"assistantTools",
+		"#tools",
 		[t.toolSettingsTitle, t.toolSettingsHint, ...settingDef("assistantToolPolicies").keywords].join(
 			" ",
 		),
@@ -889,12 +972,14 @@ export function createSettingsDialog(options: SettingsDialogOptions): SettingsDi
 	refreshers.push(drawMcpHere);
 	item(
 		"mcp",
+		"#mcp-here",
 		[t.mcpTitle, t.mcpInProfileHint, ...settingDef("assistantMcpOff").keywords].join(" "),
 		mcpHere,
 		["assistantMcpOff"],
 	);
 	item(
 		"mcp",
+		"#mcp",
 		[t.mcpTitle, t.mcpHint, ...settingDef("assistantMcpServers").keywords].join(" "),
 		mcpBlock,
 		["assistantMcpServers"],
@@ -924,6 +1009,7 @@ export function createSettingsDialog(options: SettingsDialogOptions): SettingsDi
 	});
 	item(
 		"extensions",
+		"#extensions",
 		[
 			t.settingsPageExtensions,
 			t.extensionsHint,
@@ -949,6 +1035,7 @@ export function createSettingsDialog(options: SettingsDialogOptions): SettingsDi
 	});
 	item(
 		"modes",
+		"#modes",
 		[t.settingsCatModes, t.modesHint, ...settingDef("assistantModes").keywords].join(" "),
 		withScope(modeEditor.element, ["assistantModes", "assistantCustomModes"], t.settingsCatModes),
 		["assistantModes", "assistantCustomModes"],
@@ -962,7 +1049,8 @@ export function createSettingsDialog(options: SettingsDialogOptions): SettingsDi
 		config: () => bridge.assistantConfig(),
 	});
 	item(
-		"modes",
+		"teams",
+		"#teams",
 		[
 			t.teamSettingsTitle,
 			t.teamSettingsHint,
@@ -984,7 +1072,8 @@ export function createSettingsDialog(options: SettingsDialogOptions): SettingsDi
 		forget: (environment) => bridge.environmentForget(environment),
 	});
 	item(
-		"assistant",
+		"memory",
+		"#environments",
 		[t.envTitle, t.envHint, ...settingDef("assistantEnvironments").keywords].join(" "),
 		withScope(
 			environmentEditor.element,
@@ -1008,7 +1097,8 @@ export function createSettingsDialog(options: SettingsDialogOptions): SettingsDi
 		importMemory: async () => (await bridge.memoryImport())?.message ?? null,
 	});
 	item(
-		"assistant",
+		"memory",
+		"#memory",
 		[t.memoryTitle, t.memoryHint, ...settingDef("assistantMemory").keywords].join(" "),
 		withScope(memoryEditor.element, ["assistantMemory"], t.memoryTitle),
 		["assistantMemory"],
@@ -1052,8 +1142,9 @@ export function createSettingsDialog(options: SettingsDialogOptions): SettingsDi
 		text: t.templateImport,
 		attrs: { type: "button" },
 	});
-	const templatesBlock = item(
-		"page",
+	item(
+		"templates",
+		"#templates",
 		[
 			t.settingsCatTemplates,
 			t.templatesHint,
@@ -1211,12 +1302,11 @@ export function createSettingsDialog(options: SettingsDialogOptions): SettingsDi
 
 	// --- Connections -------------------------------------------------------------
 
-	const connections = el("div", { class: "settings-connections" });
-	item(
-		"connections",
-		`${t.settingsConnections} confluence jira atlassian bağlan connect login`,
-		connections,
-	);
+	const confluenceRow = el("div", { class: "settings-connections" });
+	const jiraRow = el("div", { class: "settings-connections" });
+	const connectWords = `${t.settingsConnections} atlassian bağlan connect login`;
+	item("connections", "#confluence", `confluence ${connectWords}`, confluenceRow);
+	item("connections", "#jira", `jira ${connectWords}`, jiraRow);
 
 	async function renderConnections(): Promise<void> {
 		const [confluence, jira] = await Promise.all([
@@ -1268,7 +1358,7 @@ export function createSettingsDialog(options: SettingsDialogOptions): SettingsDi
 				],
 			});
 		};
-		connections.replaceChildren(
+		confluenceRow.replaceChildren(
 			connection(
 				"Confluence",
 				t.confluenceConnectTitle,
@@ -1276,6 +1366,8 @@ export function createSettingsDialog(options: SettingsDialogOptions): SettingsDi
 				options.connectConfluence,
 				() => bridge.confluenceDisconnect(),
 			),
+		);
+		jiraRow.replaceChildren(
 			connection(
 				"Jira",
 				t.jiraConnectTitle,
@@ -1295,6 +1387,7 @@ export function createSettingsDialog(options: SettingsDialogOptions): SettingsDi
 	});
 	item(
 		"typography",
+		"#typography",
 		[
 			t.settingsCatTypography,
 			...SETTING_DEFS.filter((def) => def.category === "typography").map((def) =>
@@ -1394,7 +1487,8 @@ export function createSettingsDialog(options: SettingsDialogOptions): SettingsDi
 		],
 	});
 	item(
-		"proxy",
+		"connections",
+		"#proxy",
 		[t.settingsProxyServer, t.settingsProxyBypass, t.settingsProxyLogin, "proxy"].join(" "),
 		el("div", {
 			class: "settings-block",
@@ -1408,11 +1502,6 @@ export function createSettingsDialog(options: SettingsDialogOptions): SettingsDi
 		}),
 		["proxyServer", "proxyBypass"],
 	);
-	const proxyModeRow = contents
-		.get("proxy")
-		?.querySelector<HTMLElement>(':scope > [data-key="proxyMode"]');
-	if (proxyModeRow) contents.get("proxy")?.prepend(proxyModeRow);
-
 	const showProxyStatus = (text: string): void => {
 		proxyStatus.textContent = text;
 		proxyStatus.hidden = false;
@@ -1481,19 +1570,13 @@ export function createSettingsDialog(options: SettingsDialogOptions): SettingsDi
 		if (document.activeElement !== proxyBypass) proxyBypass.value = settings.proxyBypass;
 		proxyServerError.hidden = proxyServerValid(proxyServer.value);
 	});
-	contents.get("proxy")?.addEventListener("change", (event) => {
+	contents.get("connections")?.addEventListener("change", (event) => {
 		if ((event.target as HTMLElement).dataset.setting === "proxyMode") {
 			proxyManual.hidden = options.settings().proxyMode !== "manual";
 			proxyStatus.hidden = true;
 		}
 	});
-	// The templates after the page's own settings: the size and margins first, as the page's name says.
-	contents.get("page")?.append(templatesBlock);
-	// What coding agents' spec files follow goes with the templates they come from.
-	const specRow = contents
-		.get("page")
-		?.querySelector<HTMLElement>(':scope > [data-key="specProfile"]');
-	if (specRow) templatesBlock.after(specRow);
+	layOut();
 
 	// --- Search ------------------------------------------------------------------
 
@@ -1507,9 +1590,7 @@ export function createSettingsDialog(options: SettingsDialogOptions): SettingsDi
 		const searching = query !== "" || onlyChanged;
 		dialog.toggleAttribute("data-searching", searching);
 		markChanged();
-		const items = SETTING_PAGES.flatMap((page) => [
-			...(contents.get(page)?.children ?? []),
-		]) as HTMLElement[];
+		const items = SETTING_PAGES.flatMap((page) => [...(pageItems.get(page)?.values() ?? [])]);
 		// Words with a Turkish ending ("yakınlaştırma") only when nothing matches as typed.
 		const matches = items.some((item) => matchesQuery(item.dataset.search ?? "", query))
 			? matchesQuery
@@ -1517,8 +1598,7 @@ export function createSettingsDialog(options: SettingsDialogOptions): SettingsDi
 		let found = 0;
 		for (const page of SETTING_PAGES) {
 			let shown = 0;
-			for (const child of contents.get(page)?.children ?? []) {
-				const item = child as HTMLElement;
+			for (const item of pageItems.get(page)?.values() ?? []) {
 				const match =
 					(query === "" || matches(item.dataset.search ?? "", query)) &&
 					(!onlyChanged || item.hasAttribute("data-changed"));
@@ -1534,6 +1614,7 @@ export function createSettingsDialog(options: SettingsDialogOptions): SettingsDi
 			if (!searching && page === current) button.setAttribute("aria-current", "true");
 			else button.removeAttribute("aria-current");
 		}
+		for (const { element, items } of parts) element.hidden = items.every((each) => each.hidden);
 		empty.hidden = !searching || found > 0;
 		empty.textContent = !searching
 			? ""
@@ -1573,6 +1654,7 @@ export function createSettingsDialog(options: SettingsDialogOptions): SettingsDi
 				current = page;
 				search.value = "";
 				changedOnly.setAttribute("aria-pressed", "false");
+				closeEntries();
 			}
 			await refresh();
 			if (!dialog.open) {

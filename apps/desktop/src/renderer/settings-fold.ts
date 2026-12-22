@@ -9,10 +9,12 @@
 const KEY = "kalem.settings.folded";
 
 /** The headings that fold what follows them. */
-const HEADINGS = ".settings-block h4, .mode-section h4, .tool-settings-group h5";
+const HEADINGS =
+	".settings-block h4, .mode-section h4, .tool-settings-group h5, .settings-advanced";
 
-/** The groups of the tools are long lists: closed until opened. */
-const closedByDefault = (heading: HTMLElement): boolean => heading.tagName === "H5";
+/** The groups of the tools are long lists, a page's advanced part is seldom looked for: closed until opened. */
+const closedByDefault = (heading: HTMLElement): boolean =>
+	heading.tagName === "H5" || heading.classList.contains("settings-advanced");
 
 function kept(): Record<string, boolean> {
 	try {
