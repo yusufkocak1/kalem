@@ -1,4 +1,4 @@
-import { writeFile } from "node:fs/promises";
+import { mkdir, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { expect, test } from "@playwright/test";
 import { fakeClaude } from "./fake-claude.js";
@@ -410,6 +410,120 @@ test("agents talk: one asks a teammate, and the conversation and each one's whol
 	expect(JSON.stringify(developer?.tools)).toContain("Analist answers:");
 	await page.keyboard.press("Escape");
 	await expect(drawer).toBeHidden();
+	expect(errors).toEqual([]);
+	await app.close();
+});
+
+test("a developer on a Copilot without MCP proposes a change in blocks, and the tester is shown it before it is applied", async () => {
+	const folder = await tempDir("team-code");
+	await mkdir(join(folder, "src"), { recursive: true });
+	await writeFile(join(folder, "src", "Main.java"), "class Main {}\n");
+	const block = [
+		"Değiştiriyorum.",
+		"",
+		"```kalem-tool",
+		JSON.stringify([
+			{
+				tool: "propose_edit",
+				input: {
+					path: "src/Main.java",
+					old_text: "class Main {}",
+					new_text: "class Main {\n\tint x;\n}",
+					summary: "Bir alan ekler",
+				},
+			},
+		]),
+		"```",
+	].join("\n");
+	const copilot = await fakeCopilot(folder, [
+		[
+			'<result tool="propose_edit">',
+			`Önerdim.${result("done", "Main.java'ya x alanını ekledim.")}`,
+		],
+		["## Your role: Testçi", `Diff'e baktım.${result("done", "Kriter karşılanıyor.")}`],
+		["## Your role: Geliştirici", block],
+		["", "?"],
+	]);
+	const userData = await tempDir("profile");
+	await writeFile(
+		join(userData, "settings.json"),
+		JSON.stringify({
+			settings: {
+				language: "en",
+				theme: "light",
+				assistant: true,
+				assistantOrchestration: {
+					classes: {},
+					lead: null,
+					roles: [
+						{
+							id: "dev",
+							name: "Geliştirici",
+							mode: "code",
+							binding: "",
+							instructions: "Kod yazarsın.",
+						},
+						{
+							id: "qa",
+							name: "Testçi",
+							mode: "review",
+							binding: "",
+							instructions: "Test edersin.",
+						},
+					],
+					playbooks: [
+						{
+							id: "kod",
+							name: "Kod",
+							description: "",
+							nodes: [
+								{ id: "yaz", role: "dev", task: "Main'e x alanını ekle." },
+								{ id: "test", role: "qa", task: "Değişikliği kontrol et.", onChanges: "yaz" },
+							],
+							doneWhen: [],
+							maxLoops: 1,
+							maxTokens: 0,
+							approvePlan: false,
+							strategy: "fixed",
+						},
+					],
+				},
+			},
+			welcomed: true,
+			profilesOffered: true,
+			workspaces: [folder],
+		}),
+	);
+	const { page, app, errors } = await launch({
+		userData,
+		env: { KALEM_COPILOT: copilot.path, KALEM_CLAUDE: join(folder, "none") },
+	});
+	const pane = page.locator(".assistant");
+	await pane.getByRole("button", { name: "Connection settings" }).click();
+	await pane.locator(".assistant-settings").getByLabel("Service").selectOption("copilot");
+	await pane.locator(".assistant-settings").getByRole("button", { name: "Save" }).click();
+	await expect(pane.locator(".assistant-subtitle")).toHaveText("9.9.9-copilot");
+	await pane.locator(".assistant-mode").click();
+	await pane.locator('.assistant-mode-item[data-mode="team:kod"]').click();
+	await pane.locator(".assistant-input").fill("x alanını ekleyin");
+	await pane.locator(".assistant-input").press("Enter");
+
+	const reply = pane.locator(".assistant-assistant").last();
+	await expect(reply.locator(".assistant-check")).toHaveCount(2, { timeout: 20_000 });
+	await expect(reply.locator(".assistant-check").nth(1)).toContainText("Kriter karşılanıyor.", {
+		timeout: 20_000,
+	});
+	// The change is proposed in the chat, for the user to apply.
+	await expect(pane.locator(".assistant-edit").first()).toContainText("Main.java");
+
+	const calls = await copilot.calls();
+	const developer = calls.find((call) => call.prompt.includes("## Your role: Geliştirici"));
+	expect(developer?.args).not.toContain("--additional-mcp-config");
+	expect(developer?.prompt).toContain("```kalem-tool");
+	const tester = calls.find((call) => call.prompt.includes("## Your role: Testçi"));
+	expect(tester?.prompt).toContain("## Changes proposed so far in this task");
+	expect(tester?.prompt).toContain("src/Main.java (waiting for the user)");
+	expect(tester?.prompt).toContain("+\tint x;");
 	expect(errors).toEqual([]);
 	await app.close();
 });

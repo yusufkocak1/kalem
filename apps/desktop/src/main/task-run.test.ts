@@ -36,7 +36,8 @@ vi.mock("./agent-runner.js", () => {
 			cached: a.cached + b.cached,
 		}),
 		runAgent: async (job: AgentJob): Promise<AgentOutcome> => {
-			const role = /## Your role: (\w+)/.exec(job.system)?.[1] ?? "Manager";
+			const system = typeof job.system === "string" ? job.system : job.system("mcp");
+			const role = /## Your role: (\w+)/.exec(system)?.[1] ?? "Manager";
 			const usage = { input: 100, output: 10, cached: 0 };
 			if (!job.wantsResult) {
 				const text = managerReplies.shift() ?? "Summary.";

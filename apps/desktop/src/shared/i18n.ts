@@ -2475,6 +2475,8 @@ const en = {
 	memoryImportNotMemory: "It is not a Kalem memory file.",
 	memoryImportNewer: "It was made by a newer Kalem.",
 	memoryImportEmpty: "It holds no card or environment that can be taken in.",
+	teamNoCodeFolder:
+		"No code folder is open: a role that writes code cannot propose changes. Open a folder in the Files pane or add one to the chat.",
 } as const;
 
 export type Strings = { readonly [K in keyof typeof en]: string };
@@ -4960,6 +4962,8 @@ const tr: Strings = {
 	memoryImportNotMemory: "Bu bir Kalem hafıza dosyası değil.",
 	memoryImportNewer: "Daha yeni bir Kalem sürümüyle yapılmış.",
 	memoryImportEmpty: "Alınabilecek bir kart ya da ortam yok.",
+	teamNoCodeFolder:
+		"Açık bir kod klasörü yok: kod yazan rol değişiklik öneremez. Dosyalar panelinde bir klasör açın ya da sohbete ekleyin.",
 };
 
 export function stringsFor(lang: Lang): Strings {

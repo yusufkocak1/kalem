@@ -10,13 +10,16 @@ import { randomUUID } from "node:crypto";
 import type {
 	CheckProgress,
 	ClaudeEvent,
+	ProposedEdit,
 	TeamGraph,
 	TeamMessage,
 	TeamMessageKind,
 } from "../shared/claude.js";
+import { lineDiff } from "../shared/claude.js";
 import type { Finding } from "../shared/findings.js";
 import type { Strings } from "../shared/i18n.js";
 import { format } from "../shared/i18n.js";
+import type { McpServer } from "../shared/mcp-servers.js";
 import type {
 	AgentResult,
 	AgentRole,
@@ -46,7 +49,7 @@ import {
 } from "../shared/orchestration.js";
 import type { ProviderId } from "../shared/providers.js";
 import type { ApprovalAnswer, ApprovalRequest, ToolDefinition } from "../shared/tool-protocol.js";
-import type { AgentModel, AgentOutcome, RunnerDeps, Usage } from "./agent-runner.js";
+import type { AgentModel, AgentOutcome, AgentWay, RunnerDeps, Usage } from "./agent-runner.js";
 import { addUsage, NO_USAGE, runAgent } from "./agent-runner.js";
 import type { ToolResult } from "./assistant-tools.js";
 
@@ -70,7 +73,13 @@ export interface TaskRunOptions {
 	/** The tools a role may use, by its mode. */
 	roleTools(role: AgentRole): readonly ToolDefinition[];
 	/** What a role is told besides its role: Kalem's instructions for its mode. */
-	roleSystem(role: AgentRole, tools: readonly ToolDefinition[], api: boolean): string;
+	roleSystem(role: AgentRole, tools: readonly ToolDefinition[], way: AgentWay): string;
+	/** The MCP servers of the user's a role uses, by its mode (Serena, say). */
+	roleServers?(role: AgentRole): Promise<readonly McpServer[]>;
+	/** The changes proposed so far in this task: the roles after are shown them. */
+	edits?(): readonly ProposedEdit[];
+	/** What the plan's card warns of (no code folder for the developer, say). */
+	readonly warnings?: readonly string[];
 	run(name: string, input: unknown): Promise<ToolResult>;
 	approve(request: Omit<ApprovalRequest, "id" | "chatId" | "scopes">): Promise<ApprovalAnswer>;
 	readonly deps: RunnerDeps;
@@ -320,6 +329,7 @@ export class TaskRun {
 			);
 		}
 		if (playbook.maxLoops > 0) lines.push(format(t.teamPlanLoops, playbook.maxLoops));
+		for (const warning of this.#options.warnings ?? []) lines.push(`⚠ ${warning}`);
 		const answer = await this.#options.approve({
 			tool: "team_plan",
 			risk: "ui",
@@ -619,6 +629,12 @@ export class TaskRun {
 				? this.#options.roleTools(role)
 				: [...this.#options.roleTools(role), askTool];
 		const asked = { count: 0 };
+		const roleServers = (await this.#options.roleServers?.(role).catch(() => [])) ?? [];
+		/** The question with the changes proposed before this run: on disk, or waiting for the user. */
+		const withEdits = (asked: string): string => {
+			const edits = this.#options.edits?.() ?? [];
+			return edits.length === 0 ? asked : `${asked}\n\n${editsNote(edits)}`;
+		};
 		let outcome: AgentOutcome | null = null;
 		for (const model of await this.#models(role)) {
 			if (this.#options.stopped()) break;
@@ -628,12 +644,14 @@ export class TaskRun {
 			outcome = await runAgent(
 				{
 					model,
-					system: [
-						this.#options.roleSystem(role, tools, isApi(model.provider)),
-						roleInstructions(role),
-						...(teammates.length === 0 ? [] : [teammatesNote(teammates)]),
-					].join("\n\n"),
-					question,
+					system: (way) =>
+						[
+							this.#options.roleSystem(role, tools, isApi(model.provider) ? "tools" : way),
+							roleInstructions(role),
+							...(teammates.length === 0 ? [] : [teammatesNote(teammates)]),
+						].join("\n\n"),
+					servers: roleServers,
+					question: withEdits(question),
 					tools,
 					run: (name, input) =>
 						name === ASK_TEAMMATE
@@ -733,4 +751,28 @@ export class TaskRun {
 				`\n\n| ${t.teamUsageRole} | ${t.teamUsageInput} | ${t.teamUsageOutput} |\n|---|--:|--:|\n${rows.join("\n")}\n`,
 			);
 	}
+}
+
+/** At most this much of each change's diff goes to the roles after it. */
+const MAX_EDIT_NOTE = 4000;
+
+/** The changes proposed in the task so far, as the roles after see them. */
+export function editsNote(edits: readonly ProposedEdit[]): string {
+	return [
+		"## Changes proposed so far in this task",
+		"A change waiting for the user is not on disk yet: judge it from its diff below, and do not report it missing. One applied is on disk.",
+		...edits.map((edit) => {
+			const state =
+				edit.applied === true
+					? "applied"
+					: edit.failed !== undefined
+						? `failed: ${edit.failed}`
+						: "waiting for the user";
+			const diff = lineDiff(edit.oldText, edit.newText)
+				.filter((line) => line.kind !== " ")
+				.map((line) => `${line.kind}${line.text}`)
+				.join("\n");
+			return `### ${edit.path} (${state})\n${edit.summary}\n\`\`\`diff\n${diff.length > MAX_EDIT_NOTE ? `${diff.slice(0, MAX_EDIT_NOTE)}\n…` : diff}\n\`\`\``;
+		}),
+	].join("\n\n");
 }
