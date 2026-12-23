@@ -10,6 +10,7 @@ import type { McpServer } from "../shared/mcp-servers.js";
 import { fileName } from "../shared/paths.js";
 import type { ProfileSummary, ProfilesState, ProfileValues } from "../shared/profiles.js";
 import { CONTEXT_KEYS, PROFILE_COLORS } from "../shared/profiles.js";
+import { closeButton, dialogHead } from "./controls.js";
 import { el } from "./dom.js";
 import { icon } from "./icons.js";
 
@@ -216,23 +217,27 @@ function createProfilesDialog(
 		attrs: { role: "listbox", "aria-label": t.profilesTitle },
 	});
 	const addButton = el("button", {
-		class: "dialog-button profiles-add",
+		class: "button profiles-add",
 		attrs: { type: "button" },
 		children: [icon("plus"), t.profileNew],
 	});
 
-	const nameBox = el("input", { attrs: { id: "profile-name", type: "text", maxlength: "60" } });
+	const nameBox = el("input", {
+		class: "field",
+		attrs: { id: "profile-name", type: "text", maxlength: "60" },
+	});
 	const swatches = el("div", {
 		class: "profile-swatches",
 		attrs: { role: "radiogroup", "aria-label": t.profileColor },
 	});
 	const folderList = el("ul", { class: "profile-folders" });
 	const addFolder = el("button", {
-		class: "dialog-button",
+		class: "button",
 		attrs: { type: "button" },
 		children: [icon("open"), t.profileAddFolder],
 	});
 	const jiraBox = el("input", {
+		class: "field",
 		attrs: {
 			id: "profile-jira",
 			type: "text",
@@ -242,6 +247,7 @@ function createProfilesDialog(
 		},
 	});
 	const spaceBox = el("input", {
+		class: "field",
 		attrs: {
 			id: "profile-space",
 			type: "text",
@@ -251,12 +257,13 @@ function createProfilesDialog(
 		},
 	});
 	const contextBox = el("textarea", {
+		class: "field",
 		attrs: { id: "profile-context", rows: "5", maxlength: "8000" },
 	});
 	const serverList = el("div", { class: "profile-servers" });
 	const ownList = el("p", { class: "profile-hint profile-own" });
 	const openSettings = el("button", {
-		class: "dialog-button",
+		class: "button",
 		attrs: { type: "button" },
 		children: [icon("settings"), t.workspaceSettingsAll],
 	});
@@ -268,30 +275,26 @@ function createProfilesDialog(
 	const problem = el("p", { class: "changes-status", attrs: { role: "status" } });
 
 	const remove = el("button", {
-		class: "dialog-button danger",
+		class: "button danger",
 		text: t.profileDelete,
 		attrs: { type: "button" },
 	});
 	const activate = el("button", {
-		class: "dialog-button",
+		class: "button",
 		text: t.profileActivate,
 		attrs: { type: "button" },
 	});
 	const cancel = el("button", {
-		class: "dialog-button",
+		class: "button",
 		text: t.cancel,
 		attrs: { type: "button" },
 	});
 	const save = el("button", {
-		class: "dialog-button primary",
+		class: "button primary",
 		text: t.profileSave,
 		attrs: { type: "button" },
 	});
-	const close = el("button", {
-		class: "icon-button",
-		attrs: { type: "button", "aria-label": t.close, title: t.close },
-		children: [icon("close")],
-	});
+	const close = closeButton(t.close);
 
 	const labelled = (
 		id: string,
@@ -344,31 +347,19 @@ function createProfilesDialog(
 	});
 
 	const dialog = el("dialog", {
-		class: "profiles-dialog",
+		class: "dialog profiles-dialog",
 		attrs: { "aria-labelledby": "profiles-title" },
 		children: [
-			el("div", {
-				class: "changes-head",
-				children: [
-					el("div", {
-						class: "changes-heading",
-						children: [
-							el("h2", {
-								class: "changes-title",
-								text: t.profilesTitle,
-								attrs: { id: "profiles-title" },
-							}),
-							el("p", { class: "changes-summary", text: t.profilesLede }),
-						],
-					}),
-					close,
-				],
+			dialogHead({
+				title: el("h2", { text: t.profilesTitle, attrs: { id: "profiles-title" } }),
+				note: el("p", { text: t.profilesLede }),
+				close,
 			}),
 			el("div", {
 				class: "profiles-body",
 				children: [el("div", { class: "profiles-side", children: [list, addButton] }), form],
 			}),
-			el("div", { class: "changes-actions", children: [remove, problem, activate, cancel, save] }),
+			el("div", { class: "dialog-foot", children: [remove, problem, activate, cancel, save] }),
 		],
 	});
 	document.body.append(dialog);

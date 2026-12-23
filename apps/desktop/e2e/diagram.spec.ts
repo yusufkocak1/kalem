@@ -106,7 +106,7 @@ test("draws a flow diagram into a Markdown file and edits it again", async () =>
 	await writeFile(json, (await readFile(json, "utf8")).replace("Start / End", "Başla"));
 	const height = await image.evaluate((img: HTMLImageElement) => img.naturalHeight);
 	await image.hover();
-	await page.getByRole("button", { name: "✎ Edit Diagram" }).click();
+	await page.getByRole("button", { name: "Edit Diagram" }).click();
 	await expect(editor).toBeVisible();
 	await expect(nodes).toHaveCount(3);
 	await expect(canvas.locator('[data-node="n1"]')).toContainText("Başla");

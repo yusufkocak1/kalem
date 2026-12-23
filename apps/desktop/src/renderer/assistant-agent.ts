@@ -182,7 +182,7 @@ function waitCard(
 			}),
 		);
 		const own = el("input", {
-			class: "publish-input assistant-wait-own",
+			class: "field publish-input assistant-wait-own",
 			attrs: {
 				type: "text",
 				placeholder: t.waitOwnPlaceholder,

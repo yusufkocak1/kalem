@@ -40,11 +40,11 @@ export function createComposer(options: ComposerOptions): HTMLElement {
 	let sending = false;
 
 	const input = el("textarea", {
-		class: "jira-composer-input",
+		class: "field jira-composer-input",
 		attrs: { rows: "2", placeholder: t.jiraReplyPlaceholder, "aria-label": t.jiraReplyPlaceholder },
 	});
 	const send = el("button", {
-		class: "jira-button primary jira-composer-send",
+		class: "button primary jira-composer-send",
 		attrs: { type: "button" },
 		children: [icon("send"), t.jiraReplySend],
 	});

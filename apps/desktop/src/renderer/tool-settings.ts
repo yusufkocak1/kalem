@@ -52,7 +52,7 @@ export function createToolSettings(options: ToolSettingsOptions): {
 } {
 	const { t } = options;
 	const filter = el("input", {
-		class: "tool-settings-filter",
+		class: "field tool-settings-filter",
 		attrs: {
 			type: "search",
 			placeholder: t.toolSettingsFilter,
@@ -62,7 +62,7 @@ export function createToolSettings(options: ToolSettingsOptions): {
 	const list = el("div", { class: "tool-settings-list" });
 	const noMatch = el("p", { class: "tool-settings-empty", attrs: { hidden: "" } });
 	const reset = el("button", {
-		class: "jira-button",
+		class: "button",
 		text: t.toolSettingsReset,
 		attrs: { type: "button" },
 	});
@@ -183,6 +183,7 @@ export function createToolSettings(options: ToolSettingsOptions): {
 
 	function row(tool: ToolEntry, group: string): HTMLElement {
 		const select = el("select", {
+			class: "field small",
 			attrs: { "data-tool": tool.name, "aria-label": tool.name },
 			children: [
 				el("option", { text: defaultLabel(tool.risk), attrs: { value: "" } }),

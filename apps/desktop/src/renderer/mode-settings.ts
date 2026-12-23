@@ -270,12 +270,9 @@ export function createModeEditor(options: ModeEditorOptions): {
 			),
 		);
 		const add = el("button", {
-			class: "mode-tab mode-tab-new",
+			class: "button add mode-tab-new",
 			attrs: { type: "button" },
-			children: [
-				mark("plus", "mode-tab-icon"),
-				el("span", { class: "mode-tab-label", text: t.customNew }),
-			],
+			children: [icon("plus"), t.customNew],
 		});
 		add.addEventListener("click", () => {
 			const all = options.settings().assistantCustomModes;
@@ -285,12 +282,9 @@ export function createModeEditor(options: ModeEditorOptions): {
 			panel.querySelector<HTMLInputElement>(".mode-field input")?.select();
 		});
 		const load = el("button", {
-			class: "mode-tab mode-tab-import",
+			class: "button mode-tab-import",
 			attrs: { type: "button", title: t.modeImportTitle },
-			children: [
-				mark("open", "mode-tab-icon"),
-				el("span", { class: "mode-tab-label", text: t.modeImport }),
-			],
+			text: t.modeImport,
 		});
 		load.addEventListener("click", () => void importMode());
 		tabs.replaceChildren(
@@ -377,7 +371,7 @@ export function createModeEditor(options: ModeEditorOptions): {
 		disabled = false,
 	): HTMLElement {
 		const button = el("button", {
-			class: "mode-icon-button",
+			class: "icon-button",
 			attrs: { type: "button", "aria-label": label, title: label },
 			children: [mark(name, "mode-icon")],
 		});
@@ -467,7 +461,7 @@ export function createModeEditor(options: ModeEditorOptions): {
 		const children: HTMLElement[] = [head];
 		if (open) {
 			const title = el("input", {
-				class: "publish-input",
+				class: "field publish-input",
 				attrs: { type: "text", maxlength: "120", "aria-label": t.stepTitleLabel },
 			});
 			title.value = stepTitle(step);
@@ -481,7 +475,7 @@ export function createModeEditor(options: ModeEditorOptions): {
 					shown.textContent = value === "" ? stepTitle({ ...step, title: null }) : value;
 			});
 			const text = el("textarea", {
-				class: "publish-input mode-step-text",
+				class: "field publish-input mode-step-text",
 				attrs: { rows: "3", maxlength: "2000", "aria-label": t.stepInstructionLabel },
 			});
 			text.value = step.instruction;
@@ -585,9 +579,9 @@ export function createModeEditor(options: ModeEditorOptions): {
 			children: mode.steps.map((step, index) => stepRow(step, index)),
 		});
 		const add = el("button", {
-			class: "mode-add",
+			class: "button add",
 			attrs: { type: "button" },
-			children: [mark("plus", "mode-icon"), t.stepAdd],
+			children: [icon("plus"), t.stepAdd],
 		});
 		add.addEventListener("click", () => {
 			const id = newStepId(mode);
@@ -613,7 +607,7 @@ export function createModeEditor(options: ModeEditorOptions): {
 			fresh?.focus();
 		});
 		const reset = el("button", {
-			class: "jira-button",
+			class: "button",
 			text: t.modeReset,
 			attrs: { type: "button" },
 		});
@@ -624,14 +618,14 @@ export function createModeEditor(options: ModeEditorOptions): {
 			draw();
 		});
 		const share = el("button", {
-			class: "jira-button mode-export",
+			class: "button mode-export",
 			text: t.modeExport,
 			attrs: { type: "button", title: t.modeExportTitle },
 		});
 		share.addEventListener("click", () => void exportMode({ kalem: selected }));
 
 		const keywords = el("input", {
-			class: "publish-input",
+			class: "field publish-input",
 			attrs: { type: "text", placeholder: t.modeKeywordsHint, "aria-label": t.modeKeywords },
 		});
 		keywords.value = mode.keywords.join(", ");
@@ -651,13 +645,13 @@ export function createModeEditor(options: ModeEditorOptions): {
 			),
 		);
 		const extra = el("textarea", {
-			class: "publish-input",
+			class: "field publish-input",
 			attrs: { rows: "3", placeholder: t.modeExtraHint, "aria-label": t.modeExtra },
 		});
 		extra.value = mode.extra;
 		extra.addEventListener("input", () => change({ extra: extra.value.trim() }, false));
 		const language = el("select", {
-			class: "publish-input",
+			class: "field publish-input",
 			attrs: { "aria-label": t.modeLanguage },
 		});
 		language.replaceChildren(
@@ -681,7 +675,7 @@ export function createModeEditor(options: ModeEditorOptions): {
 				high: t.reviewHigh,
 			};
 			const most = el("input", {
-				class: "publish-input mode-number",
+				class: "field publish-input mode-number",
 				attrs: { type: "number", min: "0", max: "200", step: "1", "aria-label": t.modeMaxFindings },
 			});
 			most.value = String(mode.maxFindings);

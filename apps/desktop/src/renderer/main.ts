@@ -116,6 +116,7 @@ import "@kalem-editor/themes/plugin-image.css";
 import "@kalem-editor/themes/plugin-outline.css";
 import "@kalem-editor/themes/plugin-word-count.css";
 import "@kalem-editor/themes/plugin-source.css";
+import "./controls.css";
 import "./style.css";
 import "./assistant.css";
 import { listenForDoubleShift } from "./double-shift.js";
@@ -1249,16 +1250,16 @@ const goalButton = el("button", {
 	children: [goalRing, goalText],
 });
 const goalInput = el("input", {
-	class: "status-goal-input",
+	class: "field small status-goal-input",
 	attrs: { type: "number", min: "1", step: "50", "aria-label": t.goalLabel },
 });
 const goalSave = el("button", {
-	class: "status-goal-save",
+	class: "button small primary status-goal-save",
 	text: t.goalSave,
 	attrs: { type: "button" },
 });
 const goalRemove = el("button", {
-	class: "status-goal-remove",
+	class: "button small status-goal-remove",
 	text: t.goalRemove,
 	attrs: { type: "button" },
 });
@@ -1453,7 +1454,7 @@ const statusBar = el("footer", {
 });
 
 const exitFocus = el("button", {
-	class: "focus-exit",
+	class: "button small focus-exit",
 	text: t.exitFocus,
 	attrs: { type: "button" },
 });

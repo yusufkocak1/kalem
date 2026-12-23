@@ -122,12 +122,12 @@ export function createSettingsDialog(options: SettingsDialogOptions): SettingsDi
 	let connected = { confluence: false, jira: false };
 
 	const search = el("input", {
-		class: "settings-search",
+		class: "field settings-search",
 		attrs: { type: "search", placeholder: t.settingsSearch, "aria-label": t.settingsSearch },
 	});
 	// Only what is not as it was installed: across every page, like a search.
 	const changedOnly = el("button", {
-		class: "jira-button settings-changed-only",
+		class: "button settings-changed-only",
 		text: t.settingsChangedOnly,
 		attrs: { type: "button", "aria-pressed": "false", title: t.settingsChangedOnlyHint },
 	});
@@ -142,10 +142,16 @@ export function createSettingsDialog(options: SettingsDialogOptions): SettingsDi
 		class: "settings-nav",
 		attrs: { "aria-label": t.settingsCategories },
 	});
+	// The same pages as one list, where there is no room for the menu.
+	const navList = el("select", {
+		class: "field settings-nav-list",
+		attrs: { "aria-label": t.settingsCategories },
+	});
+	navList.addEventListener("change", () => openPage(navList.value as SettingPage));
 	const body = el("div", { class: "settings-body" });
 	const empty = el("p", { class: "settings-empty", attrs: { hidden: "", role: "status" } });
 	const done = el("button", {
-		class: "confluence-primary",
+		class: "button primary",
 		text: t.settingsDone,
 		attrs: { type: "button" },
 	});
@@ -175,7 +181,7 @@ export function createSettingsDialog(options: SettingsDialogOptions): SettingsDi
 			}),
 			el("div", {
 				class: "settings-layout",
-				children: [nav, el("div", { class: "settings-main", children: [body, empty] })],
+				children: [nav, navList, el("div", { class: "settings-main", children: [body, empty] })],
 			}),
 			el("div", { class: "confluence-actions settings-actions", children: [version, done] }),
 		],
@@ -186,7 +192,7 @@ export function createSettingsDialog(options: SettingsDialogOptions): SettingsDi
 	dialog.addEventListener("close", () => options.closed?.());
 	// Long parts fold under their headings; a search shows them whole.
 	installFolds(body);
-	// Long notes are a line until opened.
+	// Long notes are two lines until opened.
 	installHints(body, t);
 	done.addEventListener("click", () => dialog.close());
 	// Escape closes a window by itself; a tab of its own closes the same way.
@@ -221,6 +227,9 @@ export function createSettingsDialog(options: SettingsDialogOptions): SettingsDi
 					: [el("span", { class: "settings-nav-heading", text: t[group.label] })],
 		});
 		nav.append(list);
+		const choices =
+			group.label === null ? navList : el("optgroup", { attrs: { label: t[group.label] } });
+		if (choices !== navList) navList.append(choices);
 		for (const page of group.pages) {
 			const label = pageLabel(t, page);
 			const button = el("button", {
@@ -228,17 +237,13 @@ export function createSettingsDialog(options: SettingsDialogOptions): SettingsDi
 				text: label,
 				attrs: { type: "button", "data-category": page },
 			});
-			button.addEventListener("click", () => {
-				search.value = "";
-				changedOnly.setAttribute("aria-pressed", "false");
-				closeEntries();
-				select(page);
-			});
+			button.addEventListener("click", () => openPage(page));
+			choices.append(el("option", { text: label, attrs: { value: page } }));
 			navButtons.set(page, button);
 			list.append(button);
 			const content = el("div", { class: "settings-items" });
 			const reset = el("button", {
-				class: "jira-button settings-reset",
+				class: "button settings-reset",
 				text: t.settingsReset,
 				attrs: { type: "button" },
 			});
@@ -272,8 +277,17 @@ export function createSettingsDialog(options: SettingsDialogOptions): SettingsDi
 		drawMcp();
 	}
 
+	/** Opens a page from the menu: no search, and its lists at their start. */
+	function openPage(page: SettingPage): void {
+		search.value = "";
+		changedOnly.setAttribute("aria-pressed", "false");
+		closeEntries();
+		select(page);
+	}
+
 	function select(page: SettingPage): void {
 		current = page;
+		navList.value = page;
 		filter();
 		body.parentElement?.scrollTo({ top: 0 });
 	}
@@ -489,6 +503,7 @@ export function createSettingsDialog(options: SettingsDialogOptions): SettingsDi
 			case "enum": {
 				const values = def.values as readonly unknown[];
 				const control = el("select", {
+					class: "field",
 					attrs: { id, "data-setting": def.key },
 					children: values.map((value, index) =>
 						el("option", { text: valueLabel(t, def, value), attrs: { value: String(index) } }),
@@ -502,6 +517,7 @@ export function createSettingsDialog(options: SettingsDialogOptions): SettingsDi
 			}
 			case "number": {
 				const control = el("input", {
+					class: "field",
 					attrs: {
 						id,
 						type: "number",
@@ -527,6 +543,7 @@ export function createSettingsDialog(options: SettingsDialogOptions): SettingsDi
 			}
 			case "string": {
 				const control = el("input", {
+					class: "field",
 					attrs: { id, type: "text", spellcheck: "false", "data-setting": def.key },
 				});
 				control.addEventListener("change", () => change(control.value.trim()));
@@ -577,7 +594,7 @@ export function createSettingsDialog(options: SettingsDialogOptions): SettingsDi
 	/** Shown for a palette of the user's own only: a made one needs no colours chosen. */
 	const ownPalette = el("div", { class: "palette-own-part" });
 	const resetPalette = el("button", {
-		class: "jira-button",
+		class: "button",
 		text: t.settingsPaletteReset,
 		attrs: { type: "button" },
 	});
@@ -754,6 +771,7 @@ export function createSettingsDialog(options: SettingsDialogOptions): SettingsDi
 			...TOOL_PANES.flatMap((pane) => {
 				const id = `settings-pane-${++fieldCount}`;
 				const control = el("select", {
+					class: "field",
 					attrs: { id, "data-pane": pane },
 					children: placesFor(pane).map((place) =>
 						el("option", { text: placeLabel[place], attrs: { value: place } }),
@@ -791,6 +809,7 @@ export function createSettingsDialog(options: SettingsDialogOptions): SettingsDi
 	function assistantPlaceRow(settings: Settings): HTMLElement[] {
 		const id = `settings-pane-${++fieldCount}`;
 		const control = el("select", {
+			class: "field",
 			attrs: { id, "data-pane": "assistant", "data-setting": "assistantPlace" },
 			children: (["left", "right", "bottom"] as const).map((place) =>
 				el("option", { text: placeLabel[place], attrs: { value: place } }),
@@ -839,7 +858,7 @@ export function createSettingsDialog(options: SettingsDialogOptions): SettingsDi
 
 	const permissions = el("div", { class: "settings-permissions" });
 	const forgetSession = el("button", {
-		class: "jira-button",
+		class: "button",
 		text: t.settingsPermissionsSession,
 		attrs: { type: "button" },
 	});
@@ -1113,6 +1132,7 @@ export function createSettingsDialog(options: SettingsDialogOptions): SettingsDi
 	const templateError = el("p", { class: "assistant-error", attrs: { hidden: "", role: "alert" } });
 	const templateNote = el("p", { class: "confluence-hint", attrs: { hidden: "", role: "status" } });
 	const keepName = el("input", {
+		class: "field",
 		attrs: {
 			type: "text",
 			"aria-label": t.templateFromDocumentName,
@@ -1121,7 +1141,7 @@ export function createSettingsDialog(options: SettingsDialogOptions): SettingsDi
 	});
 	const keepTeam = el("input", { attrs: { type: "checkbox" } });
 	const keepSave = el("button", {
-		class: "jira-button",
+		class: "button",
 		text: t.assistantSave,
 		attrs: { type: "button" },
 	});
@@ -1135,12 +1155,12 @@ export function createSettingsDialog(options: SettingsDialogOptions): SettingsDi
 		],
 	});
 	const keepOpen = el("button", {
-		class: "jira-button",
+		class: "button",
 		text: t.templateFromDocument,
 		attrs: { type: "button" },
 	});
 	const importButton = el("button", {
-		class: "jira-button",
+		class: "button",
 		text: t.templateImport,
 		attrs: { type: "button" },
 	});
@@ -1325,7 +1345,7 @@ export function createSettingsDialog(options: SettingsDialogOptions): SettingsDi
 		): HTMLElement => {
 			const buttons: HTMLElement[] = [];
 			const connectButton = el("button", {
-				class: "jira-button",
+				class: "button",
 				text: connectLabel,
 				attrs: { type: "button" },
 			});
@@ -1336,7 +1356,7 @@ export function createSettingsDialog(options: SettingsDialogOptions): SettingsDi
 			buttons.push(connectButton);
 			if (site !== null && disconnect !== null) {
 				const off = el("button", {
-					class: "jira-button",
+					class: "button",
 					text: t.confluenceDisconnect,
 					attrs: { type: "button" },
 				});
@@ -1406,6 +1426,7 @@ export function createSettingsDialog(options: SettingsDialogOptions): SettingsDi
 	// --- Proxy -------------------------------------------------------------------
 
 	const proxyServer = el("input", {
+		class: "field",
 		attrs: {
 			type: "text",
 			id: "settings-proxy-server",
@@ -1421,6 +1442,7 @@ export function createSettingsDialog(options: SettingsDialogOptions): SettingsDi
 		attrs: { hidden: "", role: "alert" },
 	});
 	const proxyBypass = el("input", {
+		class: "field",
 		attrs: {
 			type: "text",
 			id: "settings-proxy-bypass",
@@ -1431,23 +1453,25 @@ export function createSettingsDialog(options: SettingsDialogOptions): SettingsDi
 		},
 	});
 	const proxyUser = el("input", {
+		class: "field",
 		attrs: { type: "text", id: "settings-proxy-user", autocomplete: "off", spellcheck: "false" },
 	});
 	const proxyPassword = el("input", {
+		class: "field",
 		attrs: { type: "password", id: "settings-proxy-password", autocomplete: "new-password" },
 	});
 	const proxySave = el("button", {
-		class: "jira-button",
+		class: "button",
 		text: t.settingsProxySave,
 		attrs: { type: "button" },
 	});
 	const proxyForget = el("button", {
-		class: "jira-button",
+		class: "button",
 		text: t.settingsProxyForget,
 		attrs: { type: "button", hidden: "" },
 	});
 	const proxyTest = el("button", {
-		class: "jira-button",
+		class: "button",
 		text: t.settingsProxyTest,
 		attrs: { type: "button" },
 	});

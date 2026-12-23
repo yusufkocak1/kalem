@@ -5,6 +5,7 @@ import { fakeClaude } from "./fake-claude.js";
 import {
 	clickMenu,
 	launch,
+	openSettingsPage,
 	stubMessageBox,
 	stubOpenDialog,
 	stubSaveDialog,
@@ -45,7 +46,7 @@ test("memory cards: kept in Settings, told by scope, read when needed; a passwor
 	await expect(pane.locator(".assistant-subtitle")).toHaveText("9.9.9 (Claude Code)");
 
 	await clickMenu(app, "Dosya", "Ayarlar…");
-	await page.locator('.settings-dialog [data-category="memory"]').click();
+	await openSettingsPage(page.locator(".settings-dialog"), "memory");
 	const editor = page.locator(".settings-dialog .memory-editor");
 	await editor.scrollIntoViewIfNeeded();
 
@@ -56,7 +57,7 @@ test("memory cards: kept in Settings, told by scope, read when needed; a passwor
 	await expect(moved).toHaveAttribute("data-pinned", "");
 
 	// A new card for the tests, pinned; a password written in it is refused.
-	await editor.getByRole("button", { name: "+ Kart ekle", exact: true }).click();
+	await editor.getByRole("button", { name: "Kart ekle", exact: true }).click();
 	const card = editor.locator(".memory-card").last();
 	await card.getByLabel("Kart başlığı").fill("UI testleri");
 	await card.getByLabel("Kart başlığı").press("Tab");
@@ -209,7 +210,7 @@ test("memory learns: /hatirla keeps a note, the assistant proposes one, a passwo
 	const shared = join(folder, "kalem-memory.json");
 	await stubSaveDialog(app, shared);
 	await clickMenu(app, "Dosya", "Ayarlar…");
-	await page.locator('.settings-dialog [data-category="memory"]').click();
+	await openSettingsPage(page.locator(".settings-dialog"), "memory");
 	const editor = page.locator(".settings-dialog .memory-editor");
 	await editor.scrollIntoViewIfNeeded();
 	await editor.getByLabel("Ortamlarla birlikte", { exact: false }).check();

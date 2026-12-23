@@ -3,7 +3,7 @@ import { join } from "node:path";
 import { expect, test } from "@playwright/test";
 import { fakeClaude } from "./fake-claude.js";
 import { fakeCopilot } from "./fake-copilot.js";
-import { clickMenu, closeSettings, launch, tempDir } from "./launch.js";
+import { clickMenu, closeSettings, launch, openSettingsPage, tempDir } from "./launch.js";
 import { shot } from "./shots.js";
 
 test.skip(process.platform === "win32", "The stand-in CLIs are Unix scripts.");
@@ -107,11 +107,11 @@ test("roles and playbooks are the user's: one is added in Settings, put in a pla
 	// Settings: a role of the user's, added and named there.
 	await pane.locator(".assistant-mode").click();
 	await pane.locator(".assistant-mode-customize").click();
-	await page.locator('.settings-dialog [data-category="teams"]').click();
+	await openSettingsPage(page.locator(".settings-dialog"), "teams");
 	const editor = page.locator(".settings-dialog .team-editor");
 	await editor.scrollIntoViewIfNeeded();
 	await expect(editor.locator(".team-row[data-role]")).toHaveCount(3);
-	await editor.getByRole("button", { name: "+ Rol ekle" }).click();
+	await editor.getByRole("button", { name: "Rol ekle" }).click();
 	const added = editor.locator('.team-row[data-role="yeni-rol"]');
 	await added.getByLabel("Ad", { exact: true }).fill("QA uzmanı");
 	await added.getByLabel("Ad", { exact: true }).press("Tab");
@@ -125,7 +125,7 @@ test("roles and playbooks are the user's: one is added in Settings, put in a pla
 	// …and put at the end of the playbook.
 	const playbook = editor.locator('.team-row[data-playbook="guvenli-tasarim"]');
 	await playbook.locator("summary").click();
-	await playbook.getByRole("button", { name: "+ Adım ekle" }).click();
+	await playbook.getByRole("button", { name: "Adım ekle" }).click();
 	const step = playbook.locator(".team-node").nth(2);
 	await step.getByLabel("Kim").selectOption("yeni-rol");
 	await step.getByLabel("Ne yapacak").fill("Kabul kriterlerini test et.");
@@ -575,7 +575,7 @@ test("the assistant adds a role and puts it in one of the sample team's flows, a
 	expect(call?.tools?.[0]?.text).toContain("Geliştirici → Testçi ↺ Geliştirici");
 
 	await clickMenu(app, "Dosya", "Ayarlar…");
-	await page.locator('.settings-dialog [data-category="teams"]').click();
+	await openSettingsPage(page.locator(".settings-dialog"), "teams");
 	const editor = page.locator(".settings-dialog .team-editor");
 	await expect(editor.locator('.team-row[data-playbook="code"] summary .team-chain')).toHaveText(
 		"Geliştirici → Güvenlikçi ↺ Geliştirici → Testçi ↺ Geliştirici",

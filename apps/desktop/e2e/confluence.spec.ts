@@ -1430,7 +1430,7 @@ test("publishes a local Markdown file as a new page where the user chooses, with
 	expect(made?.storage).toContain("<p>Akış:</p>");
 	expect(made?.storage).not.toContain("<h1>");
 	// The new page opens in Kalem.
-	await dialog.locator(".publish-done").getByRole("button", { name: "Close" }).click();
+	await dialog.locator(".dialog-foot").getByRole("button", { name: "Close" }).click();
 	await expect(dialog).toBeHidden();
 	await expect(page.locator(".doc-tab", { hasText: "Koltuk Seçimi Analizi" })).toBeVisible();
 	// The missing picture, and the new page's attachment the fake does not serve, are not found.

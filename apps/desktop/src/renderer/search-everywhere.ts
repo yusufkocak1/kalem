@@ -104,7 +104,7 @@ export function createSearchEverywhere(options: SearchEverywhereOptions): Search
 	};
 	const tabButtons = EVERYWHERE_TABS.map((tab) => {
 		const button = el("button", {
-			class: "se-tab",
+			class: "tab se-tab",
 			text: labels[tab],
 			attrs: {
 				type: "button",
@@ -138,7 +138,7 @@ export function createSearchEverywhere(options: SearchEverywhereOptions): Search
 		class: "search-everywhere",
 		attrs: { "aria-label": t.everywhereLabel },
 		children: [
-			el("div", { class: "se-tabs", attrs: { role: "tablist" }, children: tabButtons }),
+			el("div", { class: "tabs se-tabs", attrs: { role: "tablist" }, children: tabButtons }),
 			el("label", {
 				class: "palette-field",
 				children: [

@@ -9,7 +9,14 @@ import { expect, test } from "@playwright/test";
 import { SETTING_PAGES } from "../src/shared/settings-pages.js";
 import { createExplorer } from "./audit.js";
 import { fakeClaude } from "./fake-claude.js";
-import { clickMenu, launch, showPane, stubOpenDialog, tempDir } from "./launch.js";
+import {
+	clickMenu,
+	launch,
+	openSettingsPage,
+	showPane,
+	stubOpenDialog,
+	tempDir,
+} from "./launch.js";
 
 test.setTimeout(900_000);
 
@@ -157,7 +164,7 @@ for (const theme of ["light", "dark"] as const) {
 		const settings = page.locator(".settings-dialog");
 		await expect(settings).toBeVisible();
 		for (const category of SETTING_PAGES) {
-			await settings.locator(`.settings-nav-item[data-category="${category}"]`).click();
+			await openSettingsPage(settings, category);
 			await ex.scene(`settings ${category}`);
 		}
 		const search = settings.locator('input[type="search"]').first();

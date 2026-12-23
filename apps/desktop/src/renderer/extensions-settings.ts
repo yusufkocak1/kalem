@@ -113,7 +113,7 @@ export function createExtensionsSection(options: ExtensionsSectionOptions): Exte
 			const choices = setting.values ?? [];
 			if (choices.length > 0) {
 				const select = el("select", {
-					class: "ext-input",
+					class: "field ext-input",
 					children: choices.map((choice) =>
 						el("option", { text: choice.title, attrs: { value: choice.value } }),
 					),
@@ -139,7 +139,7 @@ export function createExtensionsSection(options: ExtensionsSectionOptions): Exte
 				continue;
 			}
 			const input = el("input", {
-				class: "ext-input",
+				class: "field ext-input",
 				attrs: {
 					type:
 						setting.type === "boolean" ? "checkbox" : setting.type === "number" ? "number" : "text",
@@ -175,7 +175,7 @@ export function createExtensionsSection(options: ExtensionsSectionOptions): Exte
 		for (const secret of info.manifest.secrets) {
 			const set = info.secrets[secret.key] === true;
 			const input = el("input", {
-				class: "ext-input",
+				class: "field ext-input",
 				attrs: {
 					type: "password",
 					autocomplete: "new-password",
@@ -432,7 +432,7 @@ export function createExtensionsSection(options: ExtensionsSectionOptions): Exte
 		class: "ext-update-dot",
 		attrs: { "aria-hidden": "true", hidden: "" },
 	});
-	const tabs = el("div", { class: "ext-tabs", attrs: { role: "tablist" } });
+	const tabs = el("div", { class: "tabs ext-tabs", attrs: { role: "tablist" } });
 	const views: Record<View, HTMLElement> = {
 		installed: el("div", { class: "ext-view", children: [list] }),
 		market: market.element,
@@ -478,7 +478,7 @@ export function createExtensionsSection(options: ExtensionsSectionOptions): Exte
 		["catalogs", t.extensionRegistries, []],
 	] as const) {
 		const tab = el("button", {
-			class: "ext-tab",
+			class: "tab ext-tab",
 			attrs: { type: "button", role: "tab", "data-tab": which },
 			children: [el("span", { text: label }), ...extra],
 		});

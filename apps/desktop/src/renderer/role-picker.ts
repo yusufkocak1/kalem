@@ -28,7 +28,11 @@ export function createRolePicker(options: RolePickerOptions): {
 		class: "role-list",
 		attrs: { role: "radiogroup", "aria-label": t.roleTitle },
 	});
-	const skip = el("button", { class: "role-skip", text: t.roleSkip, attrs: { type: "button" } });
+	const skip = el("button", {
+		class: "button role-skip",
+		text: t.roleSkip,
+		attrs: { type: "button" },
+	});
 	const dialog = el("dialog", {
 		class: "role-picker",
 		attrs: { "aria-label": t.roleTitle },

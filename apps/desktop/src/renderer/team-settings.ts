@@ -39,7 +39,9 @@ import {
 	providerLabel,
 	SUGGESTED_MODELS,
 } from "../shared/providers.js";
+import { addButton } from "./controls.js";
 import { el } from "./dom.js";
+import { icon } from "./icons.js";
 
 export interface BindingChoice {
 	readonly value: string;
@@ -91,7 +93,7 @@ function select(
 	onChange: (value: string) => void,
 ): HTMLSelectElement {
 	const element = el("select", {
-		class: "publish-input team-select",
+		class: "field publish-input team-select",
 		attrs: { "aria-label": label },
 		children: choices.map((choice) =>
 			el("option", { text: choice.label, attrs: { value: choice.value } }),
@@ -173,9 +175,12 @@ export function createTeamEditor(options: TeamEditorOptions): {
 	): HTMLInputElement | HTMLTextAreaElement {
 		const box =
 			rows === 0
-				? el("input", { class: "publish-input", attrs: { type: "text", "aria-label": label } })
+				? el("input", {
+						class: "field publish-input",
+						attrs: { type: "text", "aria-label": label },
+					})
 				: el("textarea", {
-						class: "publish-input mode-step-text",
+						class: "field publish-input mode-step-text",
 						attrs: { rows: String(rows), "aria-label": label },
 					});
 		box.value = value;
@@ -191,7 +196,7 @@ export function createTeamEditor(options: TeamEditorOptions): {
 		onChange: (value: number) => void,
 	): HTMLInputElement {
 		const box = el("input", {
-			class: "publish-input mode-number",
+			class: "field publish-input mode-number",
 			attrs: { type: "number", min: String(min), max: String(max), "aria-label": label },
 		});
 		box.value = String(value);
@@ -202,14 +207,14 @@ export function createTeamEditor(options: TeamEditorOptions): {
 	}
 
 	function button(
-		text: string,
+		content: string | Element,
 		run: () => void,
 		kind = "assistant-link",
 		label?: string,
 	): HTMLButtonElement {
 		const element = el("button", {
 			class: kind,
-			text,
+			children: [content],
 			attrs: {
 				type: "button",
 				...(label === undefined ? {} : { "aria-label": label, title: label }),
@@ -366,7 +371,7 @@ export function createTeamEditor(options: TeamEditorOptions): {
 					class: "team-list",
 					children: now.roles.map((role) => roleRow(role, now, choices)),
 				}),
-				button(`+ ${t.teamRoleAdd}`, () => {
+				addButton(t.teamRoleAdd, () => {
 					const name = t.teamRoleNew;
 					const id = newTeamId(
 						name,
@@ -472,21 +477,21 @@ export function createTeamEditor(options: TeamEditorOptions): {
 							? []
 							: [
 									button(
-										"↑",
+										icon("arrowUp"),
 										() => {
 											const nodes = [...playbook.nodes];
 											const [moved] = nodes.splice(index, 1);
 											if (moved !== undefined) nodes.splice(index - 1, 0, moved);
 											setNodes(cleanNodes(nodes));
 										},
-										"mode-icon-button",
+										"icon-button",
 										t.teamNodeUp,
 									),
 								]),
 						button(
-							"×",
+							icon("close"),
 							() => setNodes(cleanNodes(playbook.nodes.filter((each) => each.id !== node.id))),
-							"mode-icon-button team-remove",
+							"icon-button team-remove",
 							t.teamNodeRemove,
 						),
 					],
@@ -558,7 +563,7 @@ export function createTeamEditor(options: TeamEditorOptions): {
 				}),
 				first === undefined
 					? el("p", { class: "mode-section-hint", text: t.teamNodeNeedsRoles })
-					: button(`+ ${t.teamNodeAdd}`, () =>
+					: addButton(t.teamNodeAdd, () =>
 							changePlaybook(playbook.id, {
 								nodes: [
 									...playbook.nodes,
@@ -649,7 +654,7 @@ export function createTeamEditor(options: TeamEditorOptions): {
 					class: "team-list",
 					children: now.playbooks.map((playbook) => playbookRow(playbook, now)),
 				}),
-				button(`+ ${t.teamPlaybookAdd}`, () => {
+				addButton(t.teamPlaybookAdd, () => {
 					const name = t.teamPlaybookNew;
 					const id = newTeamId(
 						name,
@@ -684,7 +689,7 @@ export function createTeamEditor(options: TeamEditorOptions): {
 	function jsonSection(): HTMLElement {
 		const now = team();
 		const text = el("textarea", {
-			class: "publish-input mode-step-text team-json",
+			class: "field publish-input mode-step-text team-json",
 			attrs: { rows: "10", spellcheck: "false", "aria-label": t.teamJsonTitle },
 		});
 		text.value = JSON.stringify(

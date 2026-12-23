@@ -163,7 +163,7 @@ export function createConfluencePane(options: ConfluencePaneOptions): Confluence
 		placeholder: t.confluenceAllSpaces,
 		empty: t.confluenceNoSpaceMatch,
 		lang: options.lang,
-		inputClass: "confluence-pane-space",
+		inputClass: "field confluence-pane-space",
 		onChange: () => spaceChanged(),
 	});
 	space.element.classList.add("confluence-pane-space-combo");
@@ -173,7 +173,7 @@ export function createConfluencePane(options: ConfluencePaneOptions): Confluence
 	// --- Search box, mode and filters -------------------------------------------
 
 	const search = el("input", {
-		class: "confluence-pane-search",
+		class: "field confluence-pane-search",
 		attrs: { type: "search", autocomplete: "off", spellcheck: "false" },
 	});
 	const filterButton = el("button", {
@@ -203,7 +203,7 @@ export function createConfluencePane(options: ConfluencePaneOptions): Confluence
 	): { element: HTMLElement; update(): void } {
 		const buttons = items.map(([value, text]) => {
 			const choice = el("button", {
-				class: "confluence-choice",
+				class: className === "segmented" ? "segment" : "confluence-choice",
 				text,
 				attrs: { type: "button", "data-value": value },
 			});
@@ -244,7 +244,7 @@ export function createConfluencePane(options: ConfluencePaneOptions): Confluence
 			void runSearch();
 			search.focus();
 		},
-		"confluence-choices confluence-mode",
+		"segmented",
 	);
 	const periodChoice = choices<SearchPeriod>(
 		t.confluenceFilterModified,
@@ -280,7 +280,7 @@ export function createConfluencePane(options: ConfluencePaneOptions): Confluence
 		filtersChanged();
 	});
 	const label = el("input", {
-		class: "confluence-filter-label",
+		class: "field small confluence-filter-label",
 		attrs: {
 			type: "text",
 			placeholder: t.confluenceFilterLabelPlaceholder,
@@ -395,7 +395,7 @@ export function createConfluencePane(options: ConfluencePaneOptions): Confluence
 
 	const message = el("p", { class: "confluence-pane-message", attrs: { role: "status" } });
 	const connectButton = el("button", {
-		class: "confluence-primary confluence-pane-connect",
+		class: "button primary confluence-pane-connect",
 		text: t.confluenceConnect,
 		attrs: { type: "button" },
 	});
@@ -533,7 +533,7 @@ export function createConfluencePane(options: ConfluencePaneOptions): Confluence
 		let box: HTMLInputElement | null = null;
 		if (input !== undefined) {
 			const field = el("input", {
-				class: "confluence-popup-input",
+				class: "field confluence-popup-input",
 				attrs: { type: "text", placeholder: input.placeholder, "aria-label": input.placeholder },
 			});
 			field.value = input.value;

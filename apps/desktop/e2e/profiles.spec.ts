@@ -1,7 +1,7 @@
 import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { expect, test } from "@playwright/test";
-import { clickMenu, closeSettings, launch, showPane, tempDir } from "./launch.js";
+import { clickMenu, closeSettings, launch, openSettingsPage, showPane, tempDir } from "./launch.js";
 
 const shots = process.env.KALEM_SHOTS;
 
@@ -105,7 +105,7 @@ test("switches between work profiles and shows both side by side", async () => {
 	await dialog.locator(".profiles-item", { hasText: "BookinWS" }).click();
 	await expect(dialog.locator("#profile-jira")).toHaveValue("BWS");
 	await dialog.locator("#profile-context").fill("BWS rezervasyon ekibi.");
-	await dialog.locator(".dialog-button.primary").click();
+	await dialog.locator(".button.primary").click();
 	await expect(dialog).toBeHidden();
 
 	const stored = JSON.parse(await readFile(join(userData, "settings.json"), "utf8"));
@@ -134,7 +134,7 @@ test("switches between work profiles and shows both side by side", async () => {
 
 	await clickMenu(app, "File", "Settings…");
 	const panel = page.locator(".settings-dialog");
-	await panel.locator('[data-category="assistantTools"]').click();
+	await openSettingsPage(panel, "assistantTools");
 	const scope = panel.locator('.settings-row[data-key="assistantApprovals"] .settings-row-scope');
 	await expect(scope).toHaveText("Shared");
 	await scope.click();
@@ -184,7 +184,7 @@ test("someone from before work profiles is offered one, made from what is set up
 	await dialog.locator("#profile-name").fill("Orion");
 	await dialog.locator("#profile-jira").fill("qr");
 	if (shots) await page.screenshot({ path: join(shots, "6-first-workspace.png") });
-	await dialog.locator(".dialog-button.primary").click();
+	await dialog.locator(".button.primary").click();
 	await expect(dialog).toBeHidden();
 	await expect(chip).toHaveText("Orion");
 
@@ -204,7 +204,7 @@ test("someone from before work profiles is offered one, made from what is set up
 	await expect(dialog.locator("#profile-space")).toHaveValue("");
 	await dialog.locator("#profile-name").fill("BookinWS");
 	await dialog.locator("#profile-space").fill("BWS");
-	await dialog.locator(".dialog-button.primary").click();
+	await dialog.locator(".button.primary").click();
 	await expect(chip).toHaveText("BookinWS");
 
 	await showPane(page, "files");
@@ -276,20 +276,20 @@ test("the Files pane is the workspace's home, and Settings keeps tools, modes an
 
 	// Tools and modes say whether they are the workspace's own; the MCP page which servers it uses.
 	const panel = page.locator(".settings-dialog");
-	await panel.locator('[data-category="assistantTools"]').click();
+	await openSettingsPage(panel, "assistantTools");
 	const tools = panel.locator(
 		'.settings-block-scope[data-scope="assistantToolPolicies"] .settings-row-scope',
 	);
 	await expect(tools).toHaveText("Shared");
 	await tools.click();
 	await expect(tools).toHaveText("Only in Billing");
-	await panel.locator('[data-category="modes"]').click();
+	await openSettingsPage(panel, "modes");
 	await expect(
 		panel.locator(
 			'.settings-block-scope[data-scope="assistantModes assistantCustomModes"] .settings-row-scope',
 		),
 	).toHaveText("Shared");
-	await panel.locator('[data-category="mcp"]').click();
+	await openSettingsPage(panel, "mcp");
 	const here = panel.locator('[data-block="mcp-here"]');
 	await expect(here).toContainText("In Billing");
 	await expect(here.locator('[data-mcp-here="serena"]')).toBeChecked();
@@ -307,10 +307,10 @@ test("the Files pane is the workspace's home, and Settings keeps tools, modes an
 	await expect(home.locator(".files-home-name")).toHaveText("Booking");
 	await expect(home.locator(".files-home-summary")).toBeHidden();
 	await clickMenu(app, "File", "Settings…");
-	await panel.locator('[data-category="mcp"]').click();
+	await openSettingsPage(panel, "mcp");
 	await expect(here.locator('[data-mcp-here="serena"]')).toBeChecked();
 	await expect(here.locator('[data-mcp-here="docs"]')).toBeChecked();
-	await panel.locator('[data-category="assistantTools"]').click();
+	await openSettingsPage(panel, "assistantTools");
 	await expect(tools).toHaveText("Shared");
 	await closeSettings(page);
 

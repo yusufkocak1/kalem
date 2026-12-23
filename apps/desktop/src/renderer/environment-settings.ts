@@ -10,7 +10,9 @@ import type { Environment, PlainSecret } from "../shared/environments.js";
 import { isVariableName, moveToSecret, plainSecrets } from "../shared/environments.js";
 import type { Strings } from "../shared/i18n.js";
 import { format } from "../shared/i18n.js";
+import { addButton } from "./controls.js";
 import { el } from "./dom.js";
+import { icon } from "./icons.js";
 
 export interface EnvironmentEditorOptions {
 	readonly t: Strings;
@@ -46,14 +48,14 @@ export function createEnvironmentEditor(options: EnvironmentEditorOptions): {
 		save(environments().map((each) => (each.id === id ? { ...each, ...next } : each)));
 
 	function button(
-		text: string,
+		content: string | Element,
 		run: () => void,
 		kind = "assistant-link",
 		label?: string,
 	): HTMLButtonElement {
 		const element = el("button", {
 			class: kind,
-			text,
+			children: [content],
 			attrs: {
 				type: "button",
 				...(label === undefined ? {} : { "aria-label": label, title: label }),
@@ -70,7 +72,7 @@ export function createEnvironmentEditor(options: EnvironmentEditorOptions): {
 		type = "text",
 	): HTMLInputElement {
 		const box = el("input", {
-			class: "publish-input",
+			class: "field publish-input",
 			attrs: { type, "aria-label": label, spellcheck: "false", autocomplete: "off" },
 		});
 		box.value = value;
@@ -104,19 +106,19 @@ export function createEnvironmentEditor(options: EnvironmentEditorOptions): {
 									set({ ...environment.variables, [key]: next }),
 								),
 								button(
-									"×",
+									icon("close"),
 									() => {
 										const { [key]: _gone, ...rest } = environment.variables;
 										set(rest);
 									},
-									"mode-icon-button team-remove",
+									"icon-button team-remove",
 									format(t.envRemove, key),
 								),
 							],
 						}),
 					),
 				}),
-				button(`+ ${t.envAddVariable}`, () => {
+				addButton(t.envAddVariable, () => {
 					let name = "BASE_URL";
 					for (let n = 2; name in environment.variables; n++) name = `VAR_${n}`;
 					set({ ...environment.variables, [name]: "" });
@@ -173,14 +175,14 @@ export function createEnvironmentEditor(options: EnvironmentEditorOptions): {
 											text: hasValue ? t.envSecretKept : t.envSecretMissing,
 										}),
 										button(
-											"×",
+											icon("close"),
 											async () => {
 												await options.setSecret(environment.id, secret.name, null);
 												setSecrets(environment.secrets.filter((each) => each.name !== secret.name));
 												await load(environment.id);
 												draw();
 											},
-											"mode-icon-button team-remove",
+											"icon-button team-remove",
 											format(t.envRemove, secret.name),
 										),
 									],
@@ -216,7 +218,7 @@ export function createEnvironmentEditor(options: EnvironmentEditorOptions): {
 						});
 					}),
 				}),
-				button(`+ ${t.envAddSecret}`, () => {
+				addButton(t.envAddSecret, () => {
 					let name = "PASSWORD";
 					for (let n = 2; environment.secrets.some((each) => each.name === name); n++)
 						name = `SECRET_${n}`;
@@ -287,7 +289,7 @@ export function createEnvironmentEditor(options: EnvironmentEditorOptions): {
 							if (name !== "") change(environment.id, { name });
 						}),
 						button(
-							"×",
+							icon("close"),
 							async () => {
 								await options.forget(environment.id);
 								const rest = environments().filter((each) => each.id !== environment.id);
@@ -296,7 +298,7 @@ export function createEnvironmentEditor(options: EnvironmentEditorOptions): {
 									options.settings().assistantEnvironment === environment.id ? "" : undefined,
 								);
 							},
-							"mode-icon-button team-remove",
+							"icon-button team-remove",
 							format(t.envRemove, environment.name),
 						),
 					],
@@ -317,7 +319,7 @@ export function createEnvironmentEditor(options: EnvironmentEditorOptions): {
 		const list = environments();
 		const active = options.settings().assistantEnvironment;
 		const picker = el("select", {
-			class: "publish-input team-select",
+			class: "field publish-input team-select",
 			attrs: { "aria-label": t.envActive },
 			children: [
 				el("option", { text: t.envNone, attrs: { value: "" } }),
@@ -346,7 +348,7 @@ export function createEnvironmentEditor(options: EnvironmentEditorOptions): {
 				children: [el("span", { class: "mode-label", text: t.envActive }), picker],
 			}),
 			el("ul", { class: "team-list", children: list.map(environmentCard) }),
-			button(`+ ${t.envAdd}`, () => {
+			addButton(t.envAdd, () => {
 				const id = newId();
 				const name =
 					list.length === 0

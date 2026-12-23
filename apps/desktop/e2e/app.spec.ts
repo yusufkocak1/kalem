@@ -13,6 +13,7 @@ import {
 	closeSettings,
 	lastSaveDialog,
 	launch,
+	openSettingsPage,
 	showPane,
 	stubMessageBox,
 	stubOpenDialog,
@@ -803,7 +804,7 @@ test("keeps every setting in File → Settings, by category and by search", asyn
 	await expect(dialog.locator('[data-section="interface"]')).toBeHidden();
 	await expect(dialog.locator('[data-section="page"]')).toBeHidden();
 
-	await dialog.locator('[data-category="page"]').click();
+	await openSettingsPage(dialog, "page");
 	await expect(dialog.locator('[data-section="page"]')).toBeVisible();
 	await dialog.locator('select[data-setting="pageSize"]').selectOption({ label: "A5" });
 
@@ -822,7 +823,7 @@ test("keeps every setting in File → Settings, by category and by search", asyn
 
 	// A setting changed from the menu shows in the window at once.
 	await dialog.locator(".settings-search").fill("");
-	await dialog.locator('[data-category="writing"]').click();
+	await openSettingsPage(dialog, "writing");
 	const spellCheck = dialog.locator('input[data-setting="spellCheck"]');
 	await expect(spellCheck).toBeChecked();
 	await app.evaluate(({ Menu }) => {
@@ -832,7 +833,7 @@ test("keeps every setting in File → Settings, by category and by search", asyn
 	await expect(spellCheck).not.toBeChecked();
 
 	// Reset puts the category back.
-	await dialog.locator('[data-category="page"]').click();
+	await openSettingsPage(dialog, "page");
 	await dialog.locator('[data-section="page"] .settings-reset').click();
 	await expect(dialog.locator('select[data-setting="pageSize"]')).toHaveValue("0");
 
@@ -848,7 +849,7 @@ test("Settings keeps what is seldom changed closed, and offers Save only once th
 	await clickMenu(app, "File", "Settings…");
 	const dialog = page.locator(".settings-dialog");
 	const panels = dialog.locator('[data-section="panels"]');
-	await dialog.locator('[data-category="panels"]').click();
+	await openSettingsPage(dialog, "panels");
 	await expect(panels.locator('select[data-pane="jira"]')).toBeVisible();
 	const width = panels.locator('input[data-setting="rightWidth"]');
 	await expect(width).toBeHidden();
@@ -860,7 +861,7 @@ test("Settings keeps what is seldom changed closed, and offers Save only once th
 	await dialog.locator(".settings-search").fill("right dock width");
 	await expect(width).toBeVisible();
 
-	await dialog.locator('[data-category="assistant"]').click();
+	await openSettingsPage(dialog, "assistant");
 	const form = dialog.locator(".assistant-settings");
 	const save = form.getByRole("button", { name: "Save", exact: true });
 	await expect(form.getByLabel("Model", { exact: true })).toBeVisible();
@@ -2282,7 +2283,7 @@ test("picks a colour palette in the settings, or the user's own colours", async 
 		);
 	expect(await accent()).toBe("#0f4e4a");
 	await clickMenu(app, "File", "Settings…");
-	await page.locator('.settings-dialog [data-category="interface"]').click();
+	await openSettingsPage(page.locator(".settings-dialog"), "interface");
 	const block = page.locator('.settings-dialog [data-block="palette"]');
 	await expect(block.locator(".palette-swatch")).toHaveCount(11);
 	await block.locator('[data-palette="forest"]').click();

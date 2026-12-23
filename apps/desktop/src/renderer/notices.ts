@@ -37,7 +37,7 @@ export function createNotices(container: HTMLElement, dismissLabel: string): Not
 
 			const actions = (notice.actions ?? []).map((action) => {
 				const button = el("button", {
-					class: "notice-action",
+					class: "button small notice-action",
 					text: action.label,
 					attrs: { type: "button" },
 				});

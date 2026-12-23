@@ -195,7 +195,7 @@ export function createStatusControl(options: StatusControlOptions): HTMLElement 
 									: {}),
 							},
 							children: [
-								el("span", { class: "jira-transition-arrow", text: "→" }),
+								el("span", { class: "jira-transition-arrow", children: [icon("arrowRight")] }),
 								lozenge(step.to, step.toCategory),
 								...(step.name !== "" && step.name !== step.to
 									? [el("span", { class: "jira-transition-name", text: step.name })]
@@ -234,7 +234,7 @@ function controlOf(field: FieldMeta, step: JiraTransition): Control {
 	if (field.choices.length > 0) {
 		const multiple = field.type === "array";
 		const select = el("select", {
-			class: "jira-worklog-input jira-transition-input",
+			class: "field jira-worklog-input jira-transition-input",
 			attrs: { ...attrs, ...(multiple ? { multiple: "" } : {}) },
 			children: [
 				...(multiple ? [] : [el("option", { text: "—", attrs: { value: "" } })]),
@@ -251,7 +251,7 @@ function controlOf(field: FieldMeta, step: JiraTransition): Control {
 	}
 	if (field.id === "comment" || field.system === "description" || TEXTAREA.test(field.custom)) {
 		return el("textarea", {
-			class: "jira-worklog-input jira-transition-input",
+			class: "field jira-worklog-input jira-transition-input",
 			attrs: { ...attrs, rows: "3" },
 		});
 	}
@@ -264,7 +264,7 @@ function controlOf(field: FieldMeta, step: JiraTransition): Control {
 					? "datetime-local"
 					: "text";
 	return el("input", {
-		class: "jira-worklog-input jira-transition-input",
+		class: "field jira-worklog-input jira-transition-input",
 		attrs: { ...attrs, type },
 	});
 }
@@ -297,17 +297,17 @@ export function createTransitionForm(options: TransitionFormOptions): HTMLElemen
 	}
 	const status = el("p", { class: "jira-worklog-status", attrs: { role: "status" } });
 	const submit = el("button", {
-		class: "jira-button primary jira-transition-submit",
+		class: "button primary jira-transition-submit",
 		text: t.jiraTransition,
 		attrs: { type: "submit" },
 	});
 	const inJira = el("button", {
-		class: "jira-button jira-transition-jira",
+		class: "button jira-transition-jira",
 		text: t.jiraOpenInJira,
 		attrs: { type: "button" },
 	});
 	inJira.addEventListener("click", () => options.openInJira());
-	const cancel = el("button", { class: "jira-button", text: t.cancel, attrs: { type: "button" } });
+	const cancel = el("button", { class: "button", text: t.cancel, attrs: { type: "button" } });
 	cancel.addEventListener("click", () => options.cancel());
 	const form = el("form", {
 		class: "jira-worklog jira-transition-form",

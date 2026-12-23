@@ -11,6 +11,7 @@ import type { Strings } from "../shared/i18n.js";
 import { format } from "../shared/i18n.js";
 import type { DiffHunk, DiffRow, WordPart } from "../shared/text-diff.js";
 import { diffText, pairedRows, revertHunk, wordDiff } from "../shared/text-diff.js";
+import { closeButton, dialogHead } from "./controls.js";
 import { el } from "./dom.js";
 import { icon } from "./icons.js";
 
@@ -45,62 +46,56 @@ export function createChangesDialog(options: ChangesDialogOptions): {
 	const { t } = options;
 	const title = el("h2", { class: "changes-title" });
 	const summary = el("p", { class: "changes-summary" });
-	const close = el("button", {
-		class: "icon-button",
-		attrs: { type: "button", "aria-label": t.close, title: t.close },
-		children: [icon("close")],
-	});
+	const close = closeButton(t.close);
 	const unified = el("button", {
-		class: "changes-layout-button",
+		class: "segment",
 		text: t.changesUnified,
 		attrs: { type: "button" },
 	});
 	const split = el("button", {
-		class: "changes-layout-button",
+		class: "segment",
 		text: t.changesSplit,
 		attrs: { type: "button" },
 	});
 	const body = el("div", { class: "changes-body", attrs: { tabindex: "0" } });
 	const always = el("input", { attrs: { type: "checkbox" } });
 	const revertAll = el("button", {
-		class: "dialog-button",
+		class: "button",
 		text: t.changesRevertAll,
 		attrs: { type: "button" },
 	});
-	const done = el("button", { class: "dialog-button", text: t.close, attrs: { type: "button" } });
 	const save = el("button", {
-		class: "dialog-button primary",
+		class: "button primary",
 		children: [icon("confluence"), t.changesSave],
 		attrs: { type: "button" },
 	});
 	const status = el("p", { class: "changes-status", attrs: { role: "status" } });
 	const dialog = el("dialog", {
-		class: "changes",
+		class: "dialog changes",
 		attrs: { "aria-labelledby": "changes-title" },
 		children: [
-			el("div", {
-				class: "changes-head",
-				children: [
-					el("div", { class: "changes-heading", children: [title, summary] }),
+			dialogHead({
+				title,
+				note: summary,
+				extras: [
 					el("div", {
-						class: "changes-layout",
+						class: "segmented",
 						attrs: { role: "group", "aria-label": t.changesButton },
 						children: [unified, split],
 					}),
-					close,
 				],
+				close,
 			}),
 			body,
 			status,
 			el("div", {
-				class: "changes-actions",
+				class: "dialog-foot",
 				children: [
 					el("label", {
-						class: "changes-always",
+						class: "changes-always start",
 						children: [always, el("span", { text: t.changesReviewBeforeSave })],
 					}),
 					revertAll,
-					done,
 					save,
 				],
 			}),
@@ -117,7 +112,6 @@ export function createChangesDialog(options: ChangesDialogOptions): {
 		source = null;
 	};
 	close.addEventListener("click", shut);
-	done.addEventListener("click", shut);
 	dialog.addEventListener("close", () => {
 		source = null;
 	});
@@ -185,7 +179,7 @@ export function createChangesDialog(options: ChangesDialogOptions): {
 
 	function hunkView(hunk: DiffHunk, current: string, editable: boolean): HTMLElement {
 		const undo = el("button", {
-			class: "changes-hunk-undo",
+			class: "button small changes-hunk-undo",
 			children: [icon("undo"), t.changesRevertHunk],
 			attrs: { type: "button" },
 		});

@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { clickMenu, launch } from "./launch.js";
+import { clickMenu, launch, openSettingsPage } from "./launch.js";
 
 const height = (page: import("@playwright/test").Page, selector: string) =>
 	page
@@ -71,7 +71,7 @@ test("a palette chosen in the Settings tab colours the whole app, and stays when
 		);
 	await expect.poll(accent).toBe("#0f4e4a");
 	await clickMenu(app, "File", "Settings…");
-	await page.locator('.settings-dialog [data-category="interface"]').click();
+	await openSettingsPage(page.locator(".settings-dialog"), "interface");
 	await page.locator('.settings-dialog [data-palette="rose"]').click();
 	await expect.poll(accent).toBe("#a8325e");
 	// A style sheet that comes after the palette's, as the development server puts one in again.

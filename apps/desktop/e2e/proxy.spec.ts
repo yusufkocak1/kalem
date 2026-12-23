@@ -3,7 +3,7 @@ import { createServer } from "node:http";
 import type { AddressInfo } from "node:net";
 import { join } from "node:path";
 import { expect, test } from "@playwright/test";
-import { clickMenu, closeSettings, launch } from "./launch.js";
+import { clickMenu, closeSettings, launch, openSettingsPage } from "./launch.js";
 
 test("a manual proxy carries the app's requests and its login reaches the programs it starts", async () => {
 	const seen: { target: string; auth: string | undefined }[] = [];
@@ -18,7 +18,7 @@ test("a manual proxy carries the app's requests and its login reaches the progra
 	const { app, page, userData, errors } = await launch();
 	await clickMenu(app, "File", "Settings…");
 	const dialog = page.locator(".settings-dialog");
-	await dialog.locator('[data-category="connections"]').click();
+	await openSettingsPage(dialog, "connections");
 	const section = dialog.locator('[data-section="connections"]');
 	await expect(section.locator('input[data-setting="proxyServer"]')).toBeHidden();
 

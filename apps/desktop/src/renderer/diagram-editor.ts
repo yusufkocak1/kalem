@@ -55,6 +55,7 @@ import {
 import type { Strings } from "../shared/i18n.js";
 import { format } from "../shared/i18n.js";
 import { el } from "./dom.js";
+import { type IconName, icon } from "./icons.js";
 
 const SVG_NS = "http://www.w3.org/2000/svg";
 const MIN_ZOOM = 0.25;
@@ -223,7 +224,11 @@ export function createDiagramEditor(t: Strings): DiagramEditor {
 		both: t.diagramArrowBoth,
 		none: t.diagramArrowNone,
 	};
-	const arrowGlyphs: Record<ArrowKind, string> = { end: "→", both: "↔", none: "—" };
+	const arrowGlyphs: Record<ArrowKind, IconName> = {
+		end: "arrowRight",
+		both: "arrowBoth",
+		none: "line",
+	};
 
 	// --- Elements ------------------------------------------------------------
 
@@ -247,7 +252,7 @@ export function createDiagramEditor(t: Strings): DiagramEditor {
 	};
 
 	const title = el("input", {
-		class: "diagram-title",
+		class: "field small diagram-title",
 		attrs: {
 			type: "text",
 			"aria-label": t.diagramName,
@@ -255,8 +260,8 @@ export function createDiagramEditor(t: Strings): DiagramEditor {
 			spellcheck: "false",
 		},
 	});
-	const undoButton = toolButton(t.undo, "↶", () => undo(), "Ctrl+Z");
-	const redoButton = toolButton(t.redo, "↷", () => redo(), "Ctrl+Y");
+	const undoButton = toolButton(t.undo, icon("undo"), () => undo(), "Ctrl+Z");
+	const redoButton = toolButton(t.redo, icon("redo"), () => redo(), "Ctrl+Y");
 	const swatches = (Object.keys(COLORS) as ColorName[]).map((color) => {
 		const swatch = el("button", {
 			class: "diagram-swatch",
@@ -277,11 +282,16 @@ export function createDiagramEditor(t: Strings): DiagramEditor {
 		attrs: { role: "group", "aria-label": t.diagramColor },
 		children: swatches,
 	});
-	const arrowButton = toolButton(t.diagramArrow, "→", () => cycleArrow());
-	const dashedButton = toolButton(t.diagramDashed, "┄", () => toggleDashed());
+	const arrowButton = toolButton(t.diagramArrow, icon("arrowRight"), () => cycleArrow());
+	const dashedButton = toolButton(t.diagramDashed, icon("dashed"), () => toggleDashed());
 	dashedButton.setAttribute("aria-pressed", "false");
 	const edgeGroup = el("div", { class: "diagram-group", children: [arrowButton, dashedButton] });
-	const deleteButton = toolButton(t.diagramDelete, "🗑", () => deleteSelection(), "Delete");
+	const deleteButton = toolButton(
+		t.diagramDelete,
+		icon("trash"),
+		() => deleteSelection(),
+		"Delete",
+	);
 	const alignButtons = (Object.keys(ALIGN_GLYPHS) as AlignMode[]).map((mode) =>
 		toolButton(alignLabels[mode], glyph(ALIGN_GLYPHS[mode]), () => align(mode)),
 	);
@@ -312,7 +322,7 @@ export function createDiagramEditor(t: Strings): DiagramEditor {
 		() => ungroupSelection(),
 		"Ctrl+Shift+G",
 	);
-	const rotateButton = toolButton(t.diagramRotate, "⟳", () => rotateMux());
+	const rotateButton = toolButton(t.diagramRotate, icon("refresh"), () => rotateMux());
 	const fitTextButton = toolButton(
 		t.diagramFitText,
 		glyph(["M4 5h16v14H4z", "M12 8v8", "m9.5 10.5 2.5-2.5 2.5 2.5", "m9.5 13.5 2.5 2.5 2.5-2.5"]),
@@ -330,12 +340,12 @@ export function createDiagramEditor(t: Strings): DiagramEditor {
 	});
 	zoomLabel.addEventListener("click", () => zoomTo(1));
 	const cancelButton = el("button", {
-		class: "dialog-button",
+		class: "button",
 		text: t.cancel,
 		attrs: { type: "button" },
 	});
 	const saveButton = el("button", {
-		class: "dialog-button primary",
+		class: "button primary",
 		text: t.diagramSave,
 		attrs: { type: "button", title: `${t.diagramSave} (Ctrl+S)` },
 	});
@@ -362,10 +372,10 @@ export function createDiagramEditor(t: Strings): DiagramEditor {
 			el("div", {
 				class: "diagram-group",
 				children: [
-					toolButton(t.diagramZoomOut, "−", () => zoomTo(view.zoom / 1.2)),
+					toolButton(t.diagramZoomOut, icon("line"), () => zoomTo(view.zoom / 1.2)),
 					zoomLabel,
-					toolButton(t.diagramZoomIn, "+", () => zoomTo(view.zoom * 1.2)),
-					toolButton(t.diagramFit, "⤢", () => fit()),
+					toolButton(t.diagramZoomIn, icon("plus"), () => zoomTo(view.zoom * 1.2)),
+					toolButton(t.diagramFit, icon("fit"), () => fit()),
 				],
 			}),
 			el("span", { class: "diagram-spacer" }),
@@ -436,7 +446,7 @@ export function createDiagramEditor(t: Strings): DiagramEditor {
 	const viewport = el("div", { class: "diagram-viewport", children: [canvas, textEdit, status] });
 
 	const dialog = el("dialog", {
-		class: "diagram-editor",
+		class: "dialog diagram-editor",
 		attrs: { "aria-label": t.diagramEditor },
 		children: [toolbar, el("div", { class: "diagram-body", children: [palette, viewport] })],
 	});
@@ -825,7 +835,7 @@ export function createDiagramEditor(t: Strings): DiagramEditor {
 		}
 		edgeGroup.hidden = edges.length === 0;
 		const arrow = edges[0]?.arrow ?? "end";
-		arrowButton.replaceChildren(arrowGlyphs[arrow]);
+		arrowButton.replaceChildren(icon(arrowGlyphs[arrow]));
 		arrowButton.title = `${t.diagramArrow}: ${arrowLabels[arrow]}`;
 		dashedButton.setAttribute(
 			"aria-pressed",

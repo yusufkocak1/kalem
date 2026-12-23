@@ -4,6 +4,7 @@ import type { ExtensionManifest, ExtensionPermissions } from "../shared/extensio
 import { descriptionIn } from "../shared/extensions.js";
 import type { Strings } from "../shared/i18n.js";
 import { format } from "../shared/i18n.js";
+import { closeButton } from "./controls.js";
 import { el } from "./dom.js";
 import type { IconName } from "./icons.js";
 import { icon } from "./icons.js";
@@ -158,13 +159,20 @@ export function avatar(
 export const installedIcon = (manifest: ExtensionManifest): string | null =>
 	manifest.icon === null ? null : `kalem-ext://${manifest.id}/${manifest.icon}`;
 
+const KINDS = {
+	"": "",
+	primary: "primary",
+	ghost: "quiet",
+	danger: "danger quiet small",
+} as const;
+
 export function button(
 	text: string,
 	onClick: () => void,
 	kind: "" | "primary" | "ghost" | "danger" = "",
 ): HTMLButtonElement {
 	const element = el("button", {
-		class: `ext-button${kind === "" ? "" : ` ext-button-${kind}`}`,
+		class: `button ${KINDS[kind]}`.trimEnd(),
 		text,
 		attrs: { type: "button" },
 	});
@@ -184,7 +192,7 @@ export function createConsentDialog(
 	install: (picked: ExtensionPreview) => void,
 ): ConsentDialog {
 	const dialog = el("dialog", {
-		class: "ext-dialog ext-preview",
+		class: "dialog ext-dialog ext-preview",
 		attrs: { "aria-labelledby": "ext-dialog-title" },
 	});
 	const close = (): void => {
@@ -241,6 +249,7 @@ export function createConsentDialog(
 								}),
 							],
 						}),
+						closeButton(t.close, close),
 					],
 				}),
 				...(manifest.description === ""
@@ -261,8 +270,8 @@ export function createConsentDialog(
 					children: [icon("shieldAlert"), el("span", { text: t.extensionTrustHint })],
 				}),
 				el("footer", {
-					class: "ext-dialog-actions",
-					children: [button(t.cancel, close, "ghost"), go],
+					class: "dialog-foot ext-dialog-actions",
+					children: [button(t.cancel, close), go],
 				}),
 			);
 			if (!dialog.open) dialog.showModal();

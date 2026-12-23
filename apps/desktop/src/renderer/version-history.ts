@@ -3,6 +3,7 @@ import { renderToDOM } from "@kalem-editor/viewer";
 import type { Version } from "../shared/bridge.js";
 import type { Strings } from "../shared/i18n.js";
 import { extractTableStyles } from "../shared/table-style.js";
+import { closeButton, dialogHead } from "./controls.js";
 import { el } from "./dom.js";
 
 export interface VersionHistoryOptions {
@@ -36,19 +37,19 @@ export function createVersionHistory(options: VersionHistoryOptions): {
 	const preview = el("div", { class: "versions-preview kalem-theme" });
 	const message = el("p", { class: "versions-message" });
 	const restore = el("button", {
-		class: "dialog-button primary",
+		class: "button primary",
 		text: t.restoreVersion,
 		attrs: { type: "button" },
 	});
-	const close = el("button", { class: "dialog-button", text: t.close, attrs: { type: "button" } });
+	const close = closeButton(t.close);
 	const dialog = el("dialog", {
-		class: "versions",
+		class: "dialog versions",
 		attrs: { "aria-label": t.versionHistoryTitle },
 		children: [
-			el("h2", { class: "versions-title", text: t.versionHistoryTitle }),
+			dialogHead({ title: t.versionHistoryTitle, icon: "clock", close }),
 			message,
 			el("div", { class: "versions-body", children: [list, preview] }),
-			el("div", { class: "versions-actions", children: [close, restore] }),
+			el("div", { class: "dialog-foot versions-actions", children: [restore] }),
 		],
 	});
 	document.body.append(dialog);

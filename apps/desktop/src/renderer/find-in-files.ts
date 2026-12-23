@@ -76,7 +76,7 @@ export function createFindInFiles(options: FindInFilesOptions): FindInFiles {
 	const summary = el("span", { class: "fif-summary", attrs: { "aria-live": "polite" } });
 	const maskCheck = el("input", { attrs: { type: "checkbox", "aria-label": t.findFileMask } });
 	const maskInput = el("input", {
-		class: "fif-mask",
+		class: "field small fif-mask",
 		attrs: {
 			type: "text",
 			placeholder: t.findMaskPlaceholder,

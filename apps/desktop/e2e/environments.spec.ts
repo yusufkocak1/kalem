@@ -2,7 +2,7 @@ import { readFile, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { expect, test } from "@playwright/test";
 import { fakeClaude } from "./fake-claude.js";
-import { clickMenu, launch, tempDir } from "./launch.js";
+import { clickMenu, launch, openSettingsPage, tempDir } from "./launch.js";
 import { shot } from "./shots.js";
 
 test.skip(process.platform === "win32", "The stand-in CLIs are Unix scripts.");
@@ -58,7 +58,7 @@ test("environments: said once in Settings, told to the model in every chat; a se
 	await expect(page.locator(".status-environment")).toBeHidden();
 
 	await clickMenu(app, "Dosya", "Ayarlar…");
-	await page.locator('.settings-dialog [data-category="memory"]').click();
+	await openSettingsPage(page.locator(".settings-dialog"), "memory");
 	const editor = page.locator(".settings-dialog .environment-editor");
 	await editor.scrollIntoViewIfNeeded();
 
@@ -66,30 +66,30 @@ test("environments: said once in Settings, told to the model in every chat; a se
 	await expect(editor.locator(".environment-plain")).toContainText("github: GITHUB_TOKEN");
 
 	// Two environments: local without sign-in, test with a user and a password.
-	await editor.getByRole("button", { name: "+ Ortam ekle" }).click();
-	await editor.getByRole("button", { name: "+ Ortam ekle" }).click();
+	await editor.getByRole("button", { name: "Ortam ekle" }).click();
+	await editor.getByRole("button", { name: "Ortam ekle" }).click();
 	const cards = editor.locator(".environment-card");
 	await expect(cards).toHaveCount(2);
 	const local = cards.nth(0);
-	await local.getByRole("button", { name: "+ Değişken ekle" }).click();
+	await local.getByRole("button", { name: "Değişken ekle" }).click();
 	await local.getByLabel("BASE_URL değeri").fill("http://localhost:4200");
 	await local.getByLabel("BASE_URL değeri").press("Tab");
-	await local.getByRole("button", { name: "+ Değişken ekle" }).click();
+	await local.getByRole("button", { name: "Değişken ekle" }).click();
 	await local.locator(".environment-row").nth(1).getByLabel("Ad").fill("AUTH");
 	await local.locator(".environment-row").nth(1).getByLabel("Ad").press("Tab");
 	await local.getByLabel("AUTH değeri").fill("none");
 	await local.getByLabel("AUTH değeri").press("Tab");
 
 	const testCard = editor.locator(".environment-card").nth(1);
-	await testCard.getByRole("button", { name: "+ Değişken ekle" }).click();
+	await testCard.getByRole("button", { name: "Değişken ekle" }).click();
 	await testCard.getByLabel("BASE_URL değeri").fill("https://test.siparis.example.com");
 	await testCard.getByLabel("BASE_URL değeri").press("Tab");
-	await testCard.getByRole("button", { name: "+ Değişken ekle" }).click();
+	await testCard.getByRole("button", { name: "Değişken ekle" }).click();
 	await testCard.locator(".environment-row").nth(1).getByLabel("Ad").fill("TEST_USER");
 	await testCard.locator(".environment-row").nth(1).getByLabel("Ad").press("Tab");
 	await testCard.getByLabel("TEST_USER değeri").fill("qa.otomasyon");
 	await testCard.getByLabel("TEST_USER değeri").press("Tab");
-	await testCard.getByRole("button", { name: "+ Sır ekle" }).click();
+	await testCard.getByRole("button", { name: "Sır ekle" }).click();
 	const secret = testCard.locator('.environment-secret[data-secret="PASSWORD"]');
 	await secret.getByLabel("Ad").fill("TEST_PASSWORD");
 	await secret.getByLabel("Ad").press("Tab");

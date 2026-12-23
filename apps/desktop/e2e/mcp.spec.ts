@@ -4,7 +4,7 @@ import type { ElectronApplication, Page } from "@playwright/test";
 import { expect, test } from "@playwright/test";
 import type { Call } from "./fake-claude.js";
 import { fakeClaude } from "./fake-claude.js";
-import { clickMenu, closeSettings, launch, tempDir } from "./launch.js";
+import { clickMenu, closeSettings, launch, openSettingsPage, tempDir } from "./launch.js";
 import { shot } from "./shots.js";
 
 /** The settings the app keeps, as written: the parts these tests read. */
@@ -44,7 +44,7 @@ async function questions(claude: { calls(): Promise<Call[]> }): Promise<Call[]> 
 async function openSettings(app: ElectronApplication, page: Page, category: string) {
 	await clickMenu(app, "File", "Settings…");
 	const settings = page.locator(".settings-dialog");
-	await settings.locator(`[data-category="${category}"]`).click();
+	await openSettingsPage(settings, category);
 	return settings;
 }
 
@@ -113,7 +113,7 @@ test("servers kept in modes by an earlier version move to the assistant, and eac
 	);
 	await shot(page, "01-migrated-servers");
 
-	await settings.locator('[data-category="modes"]').click();
+	await openSettingsPage(settings, "modes");
 	await settings.locator('.mode-tab[data-mode="code"]').click();
 	const choice = settings.locator(".mcp-choice-list");
 	await choice.scrollIntoViewIfNeeded();
@@ -193,10 +193,10 @@ test("a server renamed in the assistant is renamed in its modes, and removed fro
 	await renamed.evaluate((card) => card.scrollIntoView({ block: "start" }));
 	await shot(page, "04-renamed-server");
 
-	await settings.locator('[data-category="modes"]').click();
+	await openSettingsPage(settings, "modes");
 	await settings.locator('.mode-tab[data-mode="code"]').click();
 	await expect(settings.getByRole("switch", { name: "database" })).toBeChecked();
-	await settings.locator('[data-category="mcp"]').click();
+	await openSettingsPage(settings, "mcp");
 	await settings.locator('.mcp-pick[data-server="database"]').click();
 	await renamed.getByRole("button", { name: "Remove the server" }).click();
 	await expect(settings.locator('.mcp-card[data-server="database"]')).toHaveCount(0);
@@ -207,7 +207,7 @@ test("a server renamed in the assistant is renamed in its modes, and removed fro
 		})
 		// Code turned Serena-less on purpose is kept; Ask uses none by default, so nothing is kept.
 		.toEqual([[], undefined]);
-	await settings.locator('[data-category="modes"]').click();
+	await openSettingsPage(settings, "modes");
 	await settings.locator('.mode-tab[data-mode="ask"]').click();
 	await expect(settings.locator(".mcp-choice")).toHaveCount(0);
 	await expect(settings.locator(".mcp-choice-list")).toContainText(

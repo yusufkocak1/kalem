@@ -26,6 +26,7 @@ import {
 	prettyBody,
 	shortName,
 } from "../shared/network.js";
+import { closeButton } from "./controls.js";
 import { el } from "./dom.js";
 
 export interface NetworkPanelOptions {
@@ -107,17 +108,17 @@ export function createNetworkPanel(options: NetworkPanelOptions): NetworkPanel {
 
 	// --- Toolbar -----------------------------------------------------------
 
-	const recordButton = button("", "network-tool network-record");
-	const clearButton = button(t.networkClear, "network-tool");
+	const recordButton = button("", "button small network-record");
+	const clearButton = button(t.networkClear, "button small");
 	const filterInput = el("input", {
-		class: "network-filter",
+		class: "field small network-filter",
 		attrs: { type: "search", placeholder: t.networkFilter, "aria-label": t.networkFilter },
 	});
 	const sourceButtons = new Map<NetworkSource | "all", HTMLButtonElement>();
-	const sources = el("div", { class: "network-sources", attrs: { role: "group" } });
+	const sources = el("div", { class: "segmented", attrs: { role: "group" } });
 	for (const id of ["all", ...NETWORK_SOURCES] as const) {
 		const label = id === "all" ? t.networkAll : t[SOURCE_LABELS[id]];
-		const choice = button(label, "network-source");
+		const choice = button(label, "segment");
 		choice.setAttribute("aria-pressed", String(id === "all"));
 		choice.addEventListener("click", () => {
 			source = id;
@@ -129,9 +130,9 @@ export function createNetworkPanel(options: NetworkPanelOptions): NetworkPanel {
 		sourceButtons.set(id, choice);
 		sources.append(choice);
 	}
-	const exportButton = button(t.networkExport, "network-tool");
-	const offButton = button(t.debugModeOff, "network-tool");
-	const closeButton = button("×", "network-tool network-close", t.networkClose);
+	const exportButton = button(t.networkExport, "button small");
+	const offButton = button(t.debugModeOff, "button small");
+	const closePanel = closeButton(t.networkClose);
 
 	const toolbar = el("div", {
 		class: "network-toolbar",
@@ -144,7 +145,7 @@ export function createNetworkPanel(options: NetworkPanelOptions): NetworkPanel {
 			el("span", { class: "network-spacer" }),
 			exportButton,
 			offButton,
-			closeButton,
+			closePanel,
 		],
 	});
 
@@ -175,14 +176,14 @@ export function createNetworkPanel(options: NetworkPanelOptions): NetworkPanel {
 	// --- The details -------------------------------------------------------
 
 	const tabButtons = new Map<DetailTab, HTMLButtonElement>();
-	const tabs = el("div", { class: "network-tabs", attrs: { role: "tablist" } });
+	const tabs = el("div", { class: "tabs network-tabs", attrs: { role: "tablist" } });
 	for (const [id, label] of [
 		["headers", t.networkHeaders],
 		["request", t.networkRequest],
 		["response", t.networkResponse],
 	] as const) {
 		const choice = el("button", {
-			class: "network-tab",
+			class: "tab network-tab",
 			text: label,
 			attrs: { type: "button", role: "tab", "aria-selected": String(id === tab) },
 		});
@@ -195,8 +196,8 @@ export function createNetworkPanel(options: NetworkPanelOptions): NetworkPanel {
 		tabButtons.set(id, choice);
 		tabs.append(choice);
 	}
-	const curlButton = button(t.networkCopyCurl, "network-tool");
-	const closeDetailButton = button("×", "network-tool network-close", t.networkCloseDetail);
+	const curlButton = button(t.networkCopyCurl, "button small");
+	const closeDetailButton = closeButton(t.networkCloseDetail);
 	const detailBody = el("div", { class: "network-detail-body", attrs: { role: "tabpanel" } });
 	const detailPane = el("div", {
 		class: "network-detail",
@@ -343,7 +344,7 @@ export function createNetworkPanel(options: NetworkPanelOptions): NetworkPanel {
 
 	function setRecording(on: boolean): void {
 		recording = on;
-		recordButton.textContent = on ? `● ${t.networkPause}` : `○ ${t.networkResume}`;
+		recordButton.textContent = on ? t.networkPause : t.networkResume;
 		recordButton.setAttribute("aria-pressed", String(on));
 		footerState.hidden = on;
 	}
@@ -442,7 +443,7 @@ export function createNetworkPanel(options: NetworkPanelOptions): NetworkPanel {
 	}
 
 	function copyButton(text: string): HTMLButtonElement {
-		const copy = button(t.networkCopyBody, "network-tool");
+		const copy = button(t.networkCopyBody, "button small");
 		copy.addEventListener("click", () => {
 			void navigator.clipboard.writeText(text).then(() => flash(copy, t.networkCopyBody));
 		});
@@ -533,7 +534,7 @@ export function createNetworkPanel(options: NetworkPanelOptions): NetworkPanel {
 		);
 	});
 	offButton.addEventListener("click", () => options.turnOff());
-	closeButton.addEventListener("click", () => hide());
+	closePanel.addEventListener("click", () => hide());
 	closeDetailButton.addEventListener("click", () => select(null));
 	curlButton.addEventListener("click", () => {
 		if (detail === null) return;

@@ -2,7 +2,7 @@ import { mkdir, mkdtemp, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
-import type { ElectronApplication, Page } from "@playwright/test";
+import type { ElectronApplication, Locator, Page } from "@playwright/test";
 import { _electron as electron, expect } from "@playwright/test";
 
 const appDir = join(dirname(fileURLToPath(import.meta.url)), "..");
@@ -165,4 +165,12 @@ export async function closeSettings(page: Page): Promise<void> {
 	const tab = page.locator('.doc-tab[data-page="settings"]');
 	await tab.locator(".doc-tab-close").click();
 	await expect(tab).toHaveCount(0);
+}
+
+/** Opens a page of Settings: from its menu, or from the list that stands in for it where it is narrow. */
+export async function openSettingsPage(dialog: Locator, page: string): Promise<void> {
+	const list = dialog.locator(".settings-nav-list");
+	await expect(dialog.locator(".settings-nav:visible, .settings-nav-list:visible")).toBeVisible();
+	if (await list.isVisible()) await list.selectOption(page);
+	else await dialog.locator(`.settings-nav-item[data-category="${page}"]`).click();
 }

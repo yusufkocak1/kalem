@@ -31,6 +31,43 @@
 	--app-ease: cubic-bezier(0.2, 0.8, 0.2, 1);
 	/* The one keyboard focus ring: every control draws it, in the palette's accent. */
 	--app-focus-ring: 2px solid var(--app-accent);
+	/* The only sizes the interface uses; styles.test.ts turns any other away. */
+	--app-font-mini: 9px;
+	--app-font-xs: 11px;
+	--app-font-sm: 12px;
+	--app-font-base: 13px;
+	--app-font-lg: 15px;
+	--app-font-xl: 17px;
+	--app-radius-sm: 4px;
+	--app-radius: 8px;
+	--app-radius-lg: 12px;
+	--app-pill: 999px;
+	--app-control: 32px;
+	--app-control-sm: 26px;
+	--app-backdrop: rgb(0 0 0 / 25%);
+	/* A state's colours, wherever it is shown: to do, under way, done, refused, waiting, other. */
+	--tone-neutral: color-mix(in srgb, var(--app-text) 10%, var(--app-raised));
+	--tone-neutral-ink: color-mix(in srgb, var(--app-text) 82%, var(--app-raised));
+	--tone-info: #deebff;
+	--tone-info-ink: #0747a6;
+	--tone-ok: color-mix(in srgb, var(--app-ok) 15%, var(--app-raised));
+	--tone-ok-ink: color-mix(in srgb, var(--app-ok) 72%, var(--app-text));
+	--tone-error: var(--app-error-bg);
+	--tone-error-ink: var(--app-error);
+	--tone-warning: var(--app-warning-bg);
+	--tone-warning-ink: var(--app-warning);
+	--tone-violet: #eae6ff;
+	--tone-violet-ink: #403294;
+}
+
+:root[data-density="compact"] {
+	--app-control: 28px;
+	--app-control-sm: 24px;
+}
+
+:root[data-density="comfortable"] {
+	--app-control: 36px;
+	--app-control-sm: 30px;
 }
 
 @media (prefers-color-scheme: dark) {
@@ -57,6 +94,10 @@
 		--app-shadow-soft: 0 1px 2px rgb(0 0 0 / 25%), 0 4px 14px rgb(0 0 0 / 22%);
 		--app-scrollbar: rgb(232 230 225 / 20%);
 		--app-scrollbar-hover: rgb(232 230 225 / 34%);
+		--tone-info: #1b3358;
+		--tone-info-ink: #9cc2ff;
+		--tone-violet: #352c63;
+		--tone-violet-ink: #c0b6f2;
 	}
 }
 
@@ -141,7 +182,7 @@ button {
 }
 
 .icon-bold {
-	font-weight: 800;
+	font-weight: 700;
 }
 
 .icon-italic {
@@ -160,7 +201,7 @@ button {
 	height: 26px;
 	padding: 0;
 	border: 0;
-	border-radius: 6px;
+	border-radius: var(--app-radius);
 	background: none;
 	color: var(--app-muted);
 	transition:
@@ -250,7 +291,7 @@ button {
 	gap: 6px;
 	margin-left: auto;
 	color: var(--app-muted);
-	font-size: 12px;
+	font-size: var(--app-font-sm);
 	white-space: nowrap;
 }
 
@@ -274,11 +315,11 @@ button {
 	gap: 6px;
 	padding: 4px 10px;
 	border: 1px solid var(--app-accent);
-	border-radius: 999px;
+	border-radius: var(--app-pill);
 	background: var(--app-raised);
 	color: var(--app-accent);
 	font: inherit;
-	font-size: 12px;
+	font-size: var(--app-font-sm);
 	font-weight: 600;
 	white-space: nowrap;
 	cursor: pointer;
@@ -376,7 +417,7 @@ button {
 	height: 30px;
 	padding: 0 6px 0 9px;
 	border: 1px solid transparent;
-	border-radius: 6px;
+	border-radius: var(--app-radius);
 	background: none;
 	color: inherit;
 	font: inherit;
@@ -404,7 +445,7 @@ button {
 	z-index: 55;
 	padding: 6px;
 	border: 1px solid var(--app-border);
-	border-radius: 8px;
+	border-radius: var(--app-radius);
 	background: var(--app-raised);
 	box-shadow: var(--app-shadow);
 }
@@ -444,7 +485,7 @@ button {
 	height: 20px;
 	padding: 0;
 	border: 0;
-	border-radius: 5px;
+	border-radius: var(--app-radius-sm);
 	background: none;
 	color: var(--app-muted);
 }
@@ -487,7 +528,7 @@ button {
 .ribbon-group-label {
 	padding: 2px 0 4px;
 	color: var(--app-muted);
-	font-size: 10.5px;
+	font-size: var(--app-font-xs);
 	text-align: center;
 	white-space: nowrap;
 }
@@ -501,7 +542,7 @@ button {
 	height: 30px;
 	padding: 0 6px;
 	border: 1px solid transparent;
-	border-radius: 6px;
+	border-radius: var(--app-radius);
 	background: none;
 	color: inherit;
 	font: inherit;
@@ -534,7 +575,6 @@ button {
 .ribbon button:focus-visible,
 .notice button:focus-visible,
 .icon-button:focus-visible,
-.focus-exit:focus-visible,
 .table-picker-cell:focus-visible {
 	outline: var(--app-focus-ring);
 	outline-offset: 1px;
@@ -561,7 +601,7 @@ button {
 	height: 30px;
 	padding: 0 6px;
 	border: 1px solid var(--app-line-soft);
-	border-radius: 6px;
+	border-radius: var(--app-radius);
 	background: var(--app-raised);
 	transition:
 		background-color 120ms ease,
@@ -598,7 +638,7 @@ button {
 
 .ribbon-style-code {
 	font-family: ui-monospace, "Cascadia Mono", Consolas, monospace;
-	font-size: 12px;
+	font-size: var(--app-font-sm);
 }
 
 .table-picker {
@@ -606,7 +646,7 @@ button {
 	z-index: 60;
 	padding: 8px;
 	border: 1px solid var(--app-border);
-	border-radius: 8px;
+	border-radius: var(--app-radius);
 	background: var(--app-raised);
 	box-shadow: var(--app-shadow);
 }
@@ -622,7 +662,7 @@ button {
 	height: 18px;
 	padding: 0;
 	border: 1px solid var(--app-border);
-	border-radius: 2px;
+	border-radius: var(--app-radius-sm);
 	background: var(--app-surface);
 }
 
@@ -634,7 +674,7 @@ button {
 .table-picker-caption {
 	margin-top: 6px;
 	color: var(--app-muted);
-	font-size: 12px;
+	font-size: var(--app-font-sm);
 	text-align: center;
 }
 
@@ -684,7 +724,7 @@ button {
 	height: 22px;
 	padding: 0;
 	border: 1px solid color-mix(in srgb, var(--app-text) 25%, transparent);
-	border-radius: 4px;
+	border-radius: var(--app-radius-sm);
 	background: var(--table-color, var(--app-raised));
 }
 
@@ -695,7 +735,7 @@ button {
 	gap: 4px;
 	padding: 8px;
 	border: 1px solid var(--app-border);
-	border-radius: 8px;
+	border-radius: var(--app-radius);
 	background: var(--app-raised);
 	box-shadow: var(--app-shadow);
 }
@@ -719,7 +759,7 @@ button {
 	height: 22px;
 	padding: 0;
 	border: 1px solid var(--app-border);
-	border-radius: 4px;
+	border-radius: var(--app-radius-sm);
 	background: none;
 }
 
@@ -729,7 +769,7 @@ button {
 	bottom: 3px;
 	left: 6px;
 	height: 3px;
-	border-radius: 2px;
+	border-radius: var(--app-radius-sm);
 	background: var(--app-text);
 }
 
@@ -809,7 +849,7 @@ button {
 
 .title-bar .ribbon-file {
 	padding: 0 16px;
-	border-radius: 6px;
+	border-radius: var(--app-radius);
 }
 
 .title-bar .ribbon-quick {
@@ -853,7 +893,7 @@ button {
 	margin: 0 4px 0 8px;
 	padding: 0 8px 0 10px;
 	border: 0;
-	border-radius: 6px;
+	border-radius: var(--app-radius);
 	background: color-mix(in srgb, var(--app-accent) 11%, transparent);
 	color: var(--app-accent-ink);
 	font: inherit;
@@ -879,7 +919,7 @@ button {
 	min-width: 170px;
 	padding: 4px;
 	border: 1px solid var(--app-border);
-	border-radius: 8px;
+	border-radius: var(--app-radius);
 	background: var(--app-raised);
 	box-shadow: var(--app-shadow);
 }
@@ -891,7 +931,7 @@ button {
 .ribbon-switch-item {
 	padding: 7px 12px;
 	border: 0;
-	border-radius: 5px;
+	border-radius: var(--app-radius-sm);
 	background: none;
 	color: var(--app-text);
 	font: inherit;
@@ -954,7 +994,7 @@ button {
 	padding: 0 4px 0 12px;
 	border: 1px solid transparent;
 	border-bottom: 0;
-	border-radius: 6px 6px 0 0;
+	border-radius: var(--app-radius) var(--app-radius) 0 0;
 	color: var(--app-muted);
 }
 
@@ -1009,7 +1049,7 @@ button {
 	justify-content: center;
 	padding: 0;
 	border: 0;
-	border-radius: 4px;
+	border-radius: var(--app-radius-sm);
 	background: none;
 	color: inherit;
 }
@@ -1062,24 +1102,11 @@ button {
 	min-width: 0;
 }
 
-.notice-action {
-	padding: 3px 10px;
-	border: 1px solid var(--app-border);
-	border-radius: 6px;
-	background: var(--app-raised);
-	color: var(--app-text);
-	font: inherit;
-}
-
-.notice-action:hover {
-	border-color: color-mix(in srgb, var(--app-accent) 45%, var(--app-border));
-}
-
 .notice-close {
 	display: inline-flex;
 	padding: 4px;
 	border: 0;
-	border-radius: 5px;
+	border-radius: var(--app-radius-sm);
 	background: none;
 	color: inherit;
 }
@@ -1131,7 +1158,7 @@ button {
 
 .navigation-header h2 {
 	margin: 0;
-	font-size: 13px;
+	font-size: var(--app-font-base);
 	font-weight: 600;
 }
 
@@ -1165,6 +1192,10 @@ button {
 	user-select: none;
 }
 
+.icon-button:disabled {
+	opacity: 0.35;
+}
+
 .icon-button[aria-pressed="true"] {
 	background: var(--app-pressed);
 	color: var(--app-accent-ink);
@@ -1180,7 +1211,7 @@ button {
 .side-pane-tab {
 	padding: 3px 9px;
 	border: 0;
-	border-radius: 6px;
+	border-radius: var(--app-radius);
 	background: none;
 	color: var(--app-muted);
 	font: inherit;
@@ -1234,7 +1265,7 @@ button {
 	min-width: 0;
 	overflow: hidden;
 	color: var(--app-muted);
-	font-size: 12px;
+	font-size: var(--app-font-sm);
 	font-weight: 600;
 	text-overflow: ellipsis;
 	white-space: nowrap;
@@ -1243,25 +1274,13 @@ button {
 .files-search,
 .confluence-pane-search {
 	margin: 0 8px 6px;
-	padding: 5px 8px;
-	border: 1px solid var(--app-border);
-	border-radius: 6px;
-	background: var(--app-raised);
-	color: var(--app-text);
-	font: inherit;
-}
-
-.files-search:focus,
-.confluence-pane-search:focus {
-	outline: var(--app-focus-ring);
-	outline-offset: -1px;
 }
 
 .files-message,
 .confluence-pane-message {
 	margin: 4px 12px 8px;
 	color: var(--app-muted);
-	font-size: 12px;
+	font-size: var(--app-font-sm);
 }
 
 .files-message[hidden],
@@ -1283,7 +1302,7 @@ button {
 	width: 100%;
 	padding: 4px 6px 4px calc(6px + var(--depth, 0) * 14px);
 	border: 0;
-	border-radius: 6px;
+	border-radius: var(--app-radius);
 	background: none;
 	color: var(--app-text);
 	font: inherit;
@@ -1303,7 +1322,7 @@ button {
 .confluence-section.drop-target {
 	outline: 2px dashed var(--app-accent);
 	outline-offset: -2px;
-	border-radius: 5px;
+	border-radius: var(--app-radius-sm);
 }
 
 .confluence-page-item[draggable="true"] {
@@ -1319,10 +1338,10 @@ button {
 	max-width: 280px;
 	padding: 4px;
 	border: 1px solid var(--app-border);
-	border-radius: 8px;
+	border-radius: var(--app-radius);
 	background: var(--app-raised);
 	box-shadow: var(--app-shadow);
-	font-size: 13px;
+	font-size: var(--app-font-base);
 }
 
 .confluence-popup[hidden] {
@@ -1333,7 +1352,7 @@ button {
 	padding: 5px 10px;
 	overflow: hidden;
 	border: 0;
-	border-radius: 5px;
+	border-radius: var(--app-radius-sm);
 	background: none;
 	color: var(--app-text);
 	font: inherit;
@@ -1350,17 +1369,6 @@ button {
 
 .confluence-popup-input {
 	margin: 4px 2px 2px;
-	padding: 5px 8px;
-	border: 1px solid var(--app-border);
-	border-radius: 5px;
-	background: var(--app-surface);
-	color: var(--app-text);
-	font: inherit;
-}
-
-.confluence-popup-input:focus {
-	outline: var(--app-focus-ring);
-	outline-offset: -1px;
 }
 
 .confluence-page-item .icon {
@@ -1398,9 +1406,9 @@ button {
 	width: 100%;
 	height: var(--files-row);
 	padding: 0 6px 0 4px;
-	border-radius: 6px;
+	border-radius: var(--app-radius);
 	color: var(--app-text);
-	font-size: 13px;
+	font-size: var(--app-font-base);
 	cursor: default;
 	user-select: none;
 	outline: none;
@@ -1429,7 +1437,7 @@ button {
 	bottom: 4px;
 	left: 0;
 	width: 3px;
-	border-radius: 2px;
+	border-radius: var(--app-radius-sm);
 	background: var(--app-accent);
 	content: "";
 }
@@ -1549,7 +1557,7 @@ button {
 }
 
 .files-name mark {
-	border-radius: 2px;
+	border-radius: var(--app-radius-sm);
 	background: color-mix(in srgb, var(--app-accent) 22%, transparent);
 	color: inherit;
 }
@@ -1561,7 +1569,7 @@ button {
 
 .files-root-name {
 	margin-top: 4px;
-	font-size: 12px;
+	font-size: var(--app-font-sm);
 	font-weight: 600;
 }
 
@@ -1592,7 +1600,7 @@ button {
 	height: 20px;
 	padding: 0 4px;
 	border: 1px solid var(--app-accent);
-	border-radius: 3px;
+	border-radius: var(--app-radius-sm);
 	background: var(--app-raised);
 	color: var(--app-text);
 	font: inherit;
@@ -1607,10 +1615,10 @@ button {
 	min-width: 220px;
 	padding: 5px;
 	border: 1px solid var(--app-border);
-	border-radius: 8px;
+	border-radius: var(--app-radius);
 	background: var(--app-raised);
 	box-shadow: var(--app-shadow);
-	font-size: 13px;
+	font-size: var(--app-font-base);
 }
 
 .files-menu-item {
@@ -1620,7 +1628,7 @@ button {
 	width: 100%;
 	padding: 6px 10px;
 	border: 0;
-	border-radius: 6px;
+	border-radius: var(--app-radius);
 	background: none;
 	color: var(--app-text);
 	font: inherit;
@@ -1639,7 +1647,7 @@ button {
 
 .files-menu-shortcut {
 	color: var(--app-muted);
-	font-size: 12px;
+	font-size: var(--app-font-sm);
 }
 
 .files-menu-separator {
@@ -1653,7 +1661,7 @@ button {
 .search-group-title {
 	padding: 6px 6px 2px;
 	color: var(--app-muted);
-	font-size: 12px;
+	font-size: var(--app-font-sm);
 	font-weight: 600;
 }
 
@@ -1669,11 +1677,11 @@ button {
 	height: 24px;
 	padding: 0 6px;
 	border: 0;
-	border-radius: 5px;
+	border-radius: var(--app-radius-sm);
 	background: none;
 	color: var(--app-text);
 	font: inherit;
-	font-size: 13px;
+	font-size: var(--app-font-base);
 	text-align: start;
 }
 
@@ -1690,7 +1698,7 @@ button {
 	min-width: 0;
 	overflow: hidden;
 	color: var(--app-muted);
-	font-size: 11px;
+	font-size: var(--app-font-xs);
 	text-overflow: ellipsis;
 	white-space: nowrap;
 }
@@ -1703,7 +1711,7 @@ button {
 	padding: 3px 6px;
 	overflow: hidden;
 	color: var(--app-muted);
-	font-size: 12px;
+	font-size: var(--app-font-sm);
 	font-weight: 600;
 	text-overflow: ellipsis;
 	white-space: nowrap;
@@ -1715,11 +1723,11 @@ button {
 	width: 100%;
 	padding: 3px 6px;
 	border: 0;
-	border-radius: 5px;
+	border-radius: var(--app-radius-sm);
 	background: none;
 	color: var(--app-text);
 	font: inherit;
-	font-size: 12px;
+	font-size: var(--app-font-sm);
 	text-align: start;
 }
 
@@ -1743,45 +1751,30 @@ button {
 }
 
 .search-hit mark {
-	border-radius: 2px;
+	border-radius: var(--app-radius-sm);
 	background: color-mix(in srgb, var(--app-accent) 22%, transparent);
 	color: inherit;
 }
 
 /* --- Quick open ------------------------------------------------------------ */
 
-.quick-open,
-.confluence-dialog {
+.quick-open {
 	width: min(560px, calc(100vw - 32px));
 	margin: 12vh auto auto;
 	padding: 8px;
 	border: 1px solid var(--app-border);
-	border-radius: 10px;
+	border-radius: var(--app-radius-lg);
 	background: var(--app-raised);
 	color: var(--app-text);
 	box-shadow: var(--app-shadow);
 }
 
-.quick-open::backdrop,
-.confluence-dialog::backdrop {
-	background: rgb(0 0 0 / 18%);
+.quick-open::backdrop {
+	background: var(--app-backdrop);
 }
 
 .quick-open-input {
-	box-sizing: border-box;
 	width: 100%;
-	padding: 9px 12px;
-	border: 1px solid var(--app-border);
-	border-radius: 8px;
-	background: var(--app-surface);
-	color: var(--app-text);
-	font: inherit;
-	font-size: 14px;
-}
-
-.quick-open-input:focus {
-	outline: var(--app-focus-ring);
-	outline-offset: -1px;
 }
 
 .quick-open-empty {
@@ -1806,7 +1799,7 @@ button {
 	align-items: baseline;
 	gap: 10px;
 	padding: 7px 10px;
-	border-radius: 6px;
+	border-radius: var(--app-radius);
 }
 
 .quick-open-item[aria-selected="true"] {
@@ -1822,93 +1815,39 @@ button {
 	min-width: 0;
 	overflow: hidden;
 	color: var(--app-muted);
-	font-size: 12px;
+	font-size: var(--app-font-sm);
 	text-overflow: ellipsis;
 	white-space: nowrap;
 }
 /* --- Confluence ------------------------------------------------------------ */
 
-.confluence-dialog {
-	width: min(640px, calc(100vw - 32px));
-}
-
-.confluence-login {
-	display: grid;
-	gap: 10px;
-	padding: 8px;
-}
-
-.confluence-login h2 {
-	margin: 0 0 4px;
-	font-size: 16px;
-}
-
 .confluence-field {
 	display: grid;
 	gap: 4px;
-	font-size: 12px;
+	font-size: var(--app-font-sm);
 	color: var(--app-muted);
-}
-
-.confluence-field input,
-.confluence-space {
-	box-sizing: border-box;
-	padding: 7px 10px;
-	border: 1px solid var(--app-border);
-	border-radius: 6px;
-	background: var(--app-surface);
-	color: var(--app-text);
-	font: inherit;
-	font-size: 14px;
 }
 
 .confluence-hint {
 	margin: 0;
 	color: var(--app-muted);
-	font-size: 12px;
+	font-size: var(--app-font-sm);
 	line-height: 1.45;
 }
 
 .confluence-error {
 	margin: 0;
 	color: var(--app-error);
-	font-size: 13px;
+	font-size: var(--app-font-base);
 }
 
-.confluence-error:empty,
-.confluence-login[hidden],
-.confluence-browser[hidden] {
+.confluence-error:empty {
 	display: none;
 }
 
 .confluence-actions {
 	display: flex;
 	justify-content: flex-end;
-}
-
-.confluence-primary {
-	padding: 7px 16px;
-	border: 0;
-	border-radius: 6px;
-	background: var(--app-accent);
-	color: var(--app-accent-text);
-	font: inherit;
-	cursor: pointer;
-}
-
-.confluence-primary:disabled {
-	opacity: 0.6;
-	cursor: default;
-}
-
-.confluence-header {
-	display: flex;
-	align-items: center;
-	justify-content: space-between;
-	gap: 12px;
-	padding: 2px 4px 8px;
-	font-size: 12px;
-	color: var(--app-muted);
 }
 
 .confluence-site {
@@ -1996,7 +1935,7 @@ button {
 	padding: 0;
 	list-style: none;
 	color: var(--app-muted);
-	font-size: 12px;
+	font-size: var(--app-font-sm);
 	white-space: nowrap;
 }
 
@@ -2021,7 +1960,7 @@ button {
 
 .path-bar-button {
 	border: 0;
-	border-radius: 4px;
+	border-radius: var(--app-radius-sm);
 	background: none;
 	color: inherit;
 	font: inherit;
@@ -2047,7 +1986,7 @@ button {
 	overflow-y: auto;
 	padding: 4px;
 	border: 1px solid var(--app-border);
-	border-radius: 8px;
+	border-radius: var(--app-radius);
 	background: var(--app-raised);
 	box-shadow: var(--app-shadow);
 }
@@ -2062,11 +2001,11 @@ button {
 	gap: 8px;
 	padding: 6px 10px;
 	border: 0;
-	border-radius: 5px;
+	border-radius: var(--app-radius-sm);
 	background: none;
 	color: var(--app-text);
 	font: inherit;
-	font-size: 13px;
+	font-size: var(--app-font-base);
 	text-align: start;
 }
 
@@ -2096,7 +2035,7 @@ button {
 	margin: 0;
 	padding: 8px 10px;
 	color: var(--app-muted);
-	font-size: 13px;
+	font-size: var(--app-font-base);
 }
 
 /* --- The document map, beside the scrollbar (document-map.ts) ------------ */
@@ -2108,7 +2047,7 @@ button {
 	bottom: 6px;
 	z-index: 4;
 	width: 10px;
-	border-radius: 4px;
+	border-radius: var(--app-radius-sm);
 	cursor: pointer;
 }
 
@@ -2125,7 +2064,7 @@ button {
 	position: absolute;
 	right: 0;
 	left: 0;
-	border-radius: 3px;
+	border-radius: var(--app-radius-sm);
 	background: color-mix(in srgb, var(--app-accent) 14%, transparent);
 	opacity: 0;
 	transition: opacity 120ms ease;
@@ -2145,7 +2084,7 @@ button {
 	right: 1px;
 	width: 8px;
 	height: 2px;
-	border-radius: 1px;
+	border-radius: var(--app-radius-sm);
 	background: var(--app-muted);
 	transform: translateY(-1px);
 }
@@ -2334,7 +2273,7 @@ button {
 	overflow: hidden;
 	/* A plain grey strip, as in a code editor (Notepad++): it reads as the editor's, not the document's. */
 	border-right: 1px solid color-mix(in srgb, var(--app-text) 12%, var(--app-page));
-	border-radius: 4px 0 0 4px;
+	border-radius: var(--app-radius-sm) 0 0 var(--app-radius-sm);
 	background: color-mix(in srgb, var(--app-text) 6%, var(--app-page));
 	pointer-events: none;
 	user-select: none;
@@ -2450,8 +2389,63 @@ button {
 }
 
 /* The library pins this panel to the editor's top edge, which scrolls under the ribbon. */
+/* The editor's find panel, with the window's own fields, buttons and icons. */
 .kalem-find {
 	top: calc(var(--desk-top, 100px) + 10px) !important;
+	gap: 8px;
+	padding: 10px;
+	border-radius: var(--app-radius-lg);
+	font-size: var(--app-font-sm);
+}
+
+.kalem-find :is(.kalem-find-input, .kalem-find-mode) {
+	height: var(--app-control-sm);
+	padding-block: 0;
+	border-color: var(--app-border);
+	border-radius: var(--app-radius);
+	background-color: var(--app-raised);
+	font-size: var(--app-font-sm);
+}
+
+.kalem-find .kalem-find-input {
+	flex: 1 1 15ch;
+}
+
+.kalem-find .kalem-find-btn {
+	height: var(--app-control-sm);
+	border-radius: var(--app-radius);
+}
+
+.kalem-find .kalem-find-btn-text {
+	padding: 0 9px;
+	border-color: var(--app-border);
+	background: var(--app-raised);
+	font-size: var(--app-font-sm);
+	font-weight: 500;
+}
+
+.kalem-find .kalem-find-btn:not(.kalem-find-btn-text) {
+	padding: 0;
+	font-size: 0;
+}
+
+.kalem-find .kalem-find-btn:not(.kalem-find-btn-text)::before {
+	content: "";
+	display: block;
+	width: 16px;
+	height: 16px;
+	margin: auto;
+	background: currentcolor;
+	mask: center / contain no-repeat;
+	mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M12 19V5m-6 6 6-6 6 6'/%3E%3C/svg%3E");
+}
+
+.kalem-find .kalem-find-btn:nth-last-child(2):not(.kalem-find-btn-text)::before {
+	mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M12 5v14m-6-6 6 6 6-6'/%3E%3C/svg%3E");
+}
+
+.kalem-find .kalem-find-btn:last-child:not(.kalem-find-btn-text)::before {
+	mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 6 12 12M18 6 6 18'/%3E%3C/svg%3E");
 }
 
 /* --- Status bar ---------------------------------------------------------- */
@@ -2466,12 +2460,13 @@ button {
 	border-top: 1px solid var(--app-line-soft);
 	background: color-mix(in srgb, var(--app-surface) 70%, var(--app-desk));
 	color: var(--app-muted);
-	font-size: 12px;
+	font-size: var(--app-font-sm);
 	user-select: none;
 }
 
 .status-counts .kalem-wordcount {
-	font-size: 12px;
+	font-size: var(--app-font-sm);
+	flex-wrap: nowrap;
 }
 
 .status-spacer {
@@ -2480,7 +2475,7 @@ button {
 
 .status-badge {
 	padding: 1px 8px;
-	border-radius: 9px;
+	border-radius: var(--app-radius);
 	background: var(--app-warning-bg);
 	color: var(--app-warning);
 }
@@ -2499,7 +2494,7 @@ button {
 .zoom-value {
 	min-width: 38px;
 	padding: 1px 4px;
-	border-radius: 4px;
+	border-radius: var(--app-radius-sm);
 	text-align: right;
 	font-variant-numeric: tabular-nums;
 	cursor: default;
@@ -2518,7 +2513,7 @@ button {
 	height: 20px;
 	padding: 0 6px;
 	border: 0;
-	border-radius: 6px;
+	border-radius: var(--app-radius);
 	background: none;
 	color: inherit;
 	font: inherit;
@@ -2541,7 +2536,7 @@ button {
 /* The connections only say they are there: their names are in the tooltip. */
 .status-confluence .status-chip-text,
 .status-jira .status-chip-text {
-	font-size: 11px;
+	font-size: var(--app-font-xs);
 }
 
 .status-assistant {
@@ -2590,11 +2585,11 @@ button {
 	z-index: 60;
 	padding: 6px;
 	border: 1px solid var(--app-border);
-	border-radius: 8px;
+	border-radius: var(--app-radius);
 	background: var(--app-raised);
 	color: var(--app-text);
 	box-shadow: var(--app-shadow);
-	font-size: 12.5px;
+	font-size: var(--app-font-base);
 }
 
 .status-popover[hidden] {
@@ -2614,31 +2609,6 @@ button {
 	color: var(--app-muted);
 }
 
-.status-goal-input {
-	padding: 4px 6px;
-	border: 1px solid var(--app-border);
-	border-radius: 5px;
-	background: var(--app-surface);
-	color: inherit;
-	font: inherit;
-}
-
-.status-goal-save,
-.status-goal-remove {
-	padding: 4px 10px;
-	border: 1px solid var(--app-border);
-	border-radius: 5px;
-	background: var(--app-raised);
-	color: inherit;
-	font: inherit;
-}
-
-.status-goal-save {
-	border-color: var(--app-accent);
-	background: var(--app-accent);
-	color: var(--app-accent-text);
-}
-
 .zoom-menu {
 	display: grid;
 	min-width: 80px;
@@ -2647,7 +2617,7 @@ button {
 .zoom-menu-item {
 	padding: 4px 10px;
 	border: 0;
-	border-radius: 5px;
+	border-radius: var(--app-radius-sm);
 	background: none;
 	color: inherit;
 	font: inherit;
@@ -2726,22 +2696,11 @@ button {
 	top: 10px;
 	right: 22px;
 	z-index: 50;
-	padding: 5px 12px;
-	border: 1px solid var(--app-border);
-	border-radius: 6px;
-	background: var(--app-raised);
-	color: var(--app-text);
-	font: inherit;
 	opacity: 0.35;
 }
 
 .app[data-focus] .focus-exit {
-	display: block;
-}
-
-.focus-exit:hover,
-.focus-exit:focus-visible {
-	opacity: 1;
+	display: inline-flex;
 }
 
 /* The mouse at rest: the way out fades (`wakeFocusExit` in main.ts); a key reaches it still. */
@@ -2770,7 +2729,6 @@ button {
 }
 
 @media (prefers-reduced-motion: reduce) {
-	.focus-exit,
 	.app[data-focus] .kalem-editor > [contenteditable] {
 		transition: none;
 	}
@@ -2800,7 +2758,6 @@ button {
 	.assistant,
 	.assistant-rail,
 	.statusbar,
-	.focus-exit,
 	.table-picker,
 	.kalem-handle,
 	.kalem-bubble,
@@ -2870,39 +2827,13 @@ button {
 /* --- Confluence attachments ------------------------------------------------ */
 
 .attachments {
-	display: none;
-	flex-direction: column;
-	gap: 10px;
-	box-sizing: border-box;
 	width: min(760px, calc(100vw - 48px));
 	height: min(600px, calc(100vh - 64px));
-	padding: 16px;
-	border: 1px solid var(--app-border);
-	border-radius: 10px;
-	background: var(--app-raised);
-	color: var(--app-text);
-	box-shadow: var(--app-shadow);
-}
-
-.attachments[open] {
-	display: flex;
-}
-
-.attachments::backdrop {
-	background: rgb(0 0 0 / 18%);
 }
 
 .attachments.dropping {
 	outline: 2px dashed var(--app-accent);
 	outline-offset: -6px;
-}
-
-.attachments-title {
-	margin: 0;
-	overflow: hidden;
-	font-size: 15px;
-	text-overflow: ellipsis;
-	white-space: nowrap;
 }
 
 .attachments-toolbar {
@@ -2913,12 +2844,6 @@ button {
 .attachments-filter {
 	flex: 1;
 	min-width: 0;
-	padding: 6px 10px;
-	border: 1px solid var(--app-border);
-	border-radius: 6px;
-	background: var(--app-page);
-	color: var(--app-text);
-	font: inherit;
 }
 
 .attachments-message {
@@ -2949,7 +2874,7 @@ button {
 	align-items: center;
 	gap: 10px;
 	padding: 6px 8px;
-	border-radius: 6px;
+	border-radius: var(--app-radius);
 }
 
 .attachments-item:hover,
@@ -2967,7 +2892,7 @@ button {
 	height: 40px;
 	overflow: hidden;
 	border: 1px solid var(--app-border);
-	border-radius: 4px;
+	border-radius: var(--app-radius-sm);
 	background: var(--app-page);
 	color: var(--app-muted);
 }
@@ -2984,7 +2909,7 @@ button {
 }
 
 .attachments-ext {
-	font-size: 9px;
+	font-size: var(--app-font-mini);
 	font-weight: 600;
 	text-transform: uppercase;
 }
@@ -3004,14 +2929,14 @@ button {
 
 .attachments-meta {
 	color: var(--app-muted);
-	font-size: 12px;
+	font-size: var(--app-font-sm);
 	font-variant-numeric: tabular-nums;
 }
 
 .attachments-used {
 	margin-inline-start: 8px;
 	padding: 0 6px;
-	border-radius: 8px;
+	border-radius: var(--app-radius);
 	background: var(--app-pressed);
 	color: var(--app-accent-ink);
 }
@@ -3020,27 +2945,6 @@ button {
 	display: flex;
 	flex: none;
 	gap: 4px;
-}
-
-.attachments-button {
-	padding: 4px 8px;
-	border: 1px solid transparent;
-	border-radius: 5px;
-	background: none;
-	color: var(--app-text);
-	font: inherit;
-	font-size: 12px;
-}
-
-.attachments-button:hover {
-	border-color: var(--app-border);
-	background: var(--app-raised);
-}
-
-.attachments-button:focus-visible,
-.attachments-actions {
-	display: flex;
-	justify-content: flex-end;
 }
 
 /* An attachment link's card: open or download without the dialog. */
@@ -3053,11 +2957,11 @@ button {
 	max-width: min(360px, calc(100vw - 16px));
 	padding: 8px 10px;
 	border: 1px solid var(--app-border);
-	border-radius: 8px;
+	border-radius: var(--app-radius);
 	background: var(--app-raised);
 	color: var(--app-text);
 	box-shadow: var(--app-shadow);
-	font-size: 13px;
+	font-size: var(--app-font-base);
 }
 
 .attachment-card[hidden] {
@@ -3089,24 +2993,6 @@ button {
 	gap: 4px;
 }
 
-.attachment-card-button {
-	padding: 4px 10px;
-	border: 1px solid var(--app-border);
-	border-radius: 5px;
-	background: var(--app-raised);
-	color: var(--app-text);
-	font: inherit;
-}
-
-.attachment-card-button:hover {
-	background: var(--app-hover);
-}
-
-.attachment-card-button:focus-visible {
-	outline: var(--app-focus-ring);
-	outline-offset: -1px;
-}
-
 /* --- Link card: what a link or a kept Confluence atom is (link-card.ts) ------ */
 
 .link-card {
@@ -3121,11 +3007,11 @@ button {
 	max-width: min(440px, calc(100vw - 16px));
 	padding: 10px 12px;
 	border: 1px solid var(--app-border);
-	border-radius: 10px;
+	border-radius: var(--app-radius-lg);
 	background: var(--app-raised);
 	color: var(--app-text);
 	box-shadow: var(--app-shadow);
-	font-size: 13px;
+	font-size: var(--app-font-base);
 	animation: link-card-in 0.12s ease-out;
 }
 
@@ -3151,7 +3037,7 @@ button {
 	align-items: center;
 	gap: 6px;
 	color: var(--app-muted);
-	font-size: 12px;
+	font-size: var(--app-font-sm);
 	font-weight: 600;
 }
 
@@ -3162,86 +3048,16 @@ button {
 }
 
 .link-card-title {
-	font-size: 15px;
+	font-size: var(--app-font-lg);
 	font-weight: 600;
 	overflow-wrap: anywhere;
 }
 
 /* A status shows as Confluence draws it: a coloured lozenge. */
-.link-card-status {
-	align-self: flex-start;
-	padding: 1px 8px;
-	border-radius: 4px;
-	background: #dfe1e6;
-	color: #42526e;
-	font-size: 12px;
-	font-weight: 700;
-	text-transform: uppercase;
-}
-
-.link-card-status[data-colour="green"] {
-	background: #e3fcef;
-	color: #006644;
-}
-
-.link-card-status[data-colour="red"] {
-	background: #ffebe6;
-	color: #bf2600;
-}
-
-.link-card-status[data-colour="yellow"] {
-	background: #fffae6;
-	color: #974f0c;
-}
-
-.link-card-status[data-colour="blue"] {
-	background: #deebff;
-	color: #0747a6;
-}
-
-.link-card-status[data-colour="purple"] {
-	background: #eae6ff;
-	color: #403294;
-}
-
-@media (prefers-color-scheme: dark) {
-	:root .link-card-status,
-	:root .jira-status {
-		background: #3a3b46;
-		color: #c7cad6;
-	}
-
-	:root .link-card-status[data-colour="green"],
-	:root .jira-status[data-category="done"] {
-		background: #173d30;
-		color: #7ee2b8;
-	}
-
-	:root .link-card-status[data-colour="red"] {
-		background: #4b2320;
-		color: #ff9c8f;
-	}
-
-	:root .link-card-status[data-colour="yellow"] {
-		background: #443512;
-		color: #f5cd47;
-	}
-
-	:root .link-card-status[data-colour="blue"],
-	:root .jira-status[data-category="indeterminate"] {
-		background: #1b3358;
-		color: #9cc2ff;
-	}
-
-	:root .link-card-status[data-colour="purple"] {
-		background: #352c63;
-		color: #c0b6f2;
-	}
-}
 
 .link-card-subtitle {
 	color: var(--app-muted);
-	font-size: 12px;
+	font-size: var(--app-font-sm);
 	overflow-wrap: anywhere;
 }
 
@@ -3253,9 +3069,9 @@ button {
 	margin: 0;
 	padding: 6px 8px;
 	overflow-y: auto;
-	border-radius: 6px;
+	border-radius: var(--app-radius);
 	background: var(--app-surface);
-	font-size: 12px;
+	font-size: var(--app-font-sm);
 }
 
 .link-card-fields dt {
@@ -3273,7 +3089,7 @@ button {
 .link-card-url {
 	overflow: hidden;
 	color: var(--app-accent);
-	font-size: 12px;
+	font-size: var(--app-font-sm);
 	text-overflow: ellipsis;
 	white-space: nowrap;
 }
@@ -3289,78 +3105,19 @@ button {
 	margin-top: 2px;
 }
 
-.link-card-button {
-	display: inline-flex;
-	align-items: center;
-	gap: 5px;
-	padding: 4px 9px;
-	border: 1px solid var(--app-border);
-	border-radius: 6px;
-	background: var(--app-raised);
-	color: var(--app-text);
-	font: inherit;
-	font-size: 12px;
-	cursor: pointer;
-}
-
-.link-card-button .icon {
-	width: 13px;
-	height: 13px;
-}
-
-.link-card-button:hover {
-	border-color: color-mix(in srgb, var(--app-text) 20%, var(--app-border));
-	background: var(--app-hover);
-}
-
-.link-card-button.primary {
-	border-color: var(--app-accent);
-	background: var(--app-accent);
-	color: var(--app-accent-text);
-}
-
-.link-card-button.primary:hover {
-	color: var(--app-accent-text);
-	background: color-mix(in srgb, var(--app-accent) 86%, var(--app-text));
-}
-
-.link-card-button:focus-visible {
-	outline: var(--app-focus-ring);
-	outline-offset: 1px;
-}
-
 .link-card-hint {
 	margin: 2px 0 0;
 	color: var(--app-muted);
-	font-size: 11px;
+	font-size: var(--app-font-xs);
 	line-height: 1.4;
 }
 
 /* --- Diagram editor ---------------------------------------------------------- */
 
 .diagram-editor {
-	display: none;
-	flex-direction: column;
-	box-sizing: border-box;
 	width: calc(100vw - 32px);
-	max-width: none;
 	height: calc(100vh - 32px);
 	max-height: none;
-	padding: 0;
-	overflow: hidden;
-	border: 1px solid var(--app-border);
-	border-radius: 10px;
-	background: var(--app-raised);
-	color: var(--app-text);
-	box-shadow: var(--app-shadow);
-}
-
-.diagram-editor[open] {
-	display: flex;
-}
-
-.diagram-editor::backdrop {
-	background: rgb(0 0 0 / 25%);
 }
 
 .diagram-toolbar {
@@ -3375,12 +3132,6 @@ button {
 .diagram-title {
 	width: 220px;
 	min-width: 0;
-	padding: 5px 8px;
-	border: 1px solid var(--app-border);
-	border-radius: 6px;
-	background: var(--app-page);
-	color: var(--app-text);
-	font: inherit;
 }
 
 .diagram-group {
@@ -3398,11 +3149,11 @@ button {
 	height: 30px;
 	padding: 0 6px;
 	border: 1px solid transparent;
-	border-radius: 6px;
+	border-radius: var(--app-radius);
 	background: none;
 	color: var(--app-text);
 	font: inherit;
-	font-size: 16px;
+	font-size: var(--app-font-lg);
 }
 
 .diagram-tool:hover:not(:disabled) {
@@ -3421,7 +3172,7 @@ button {
 
 .diagram-zoom {
 	min-width: 52px;
-	font-size: 12px;
+	font-size: var(--app-font-sm);
 	font-variant-numeric: tabular-nums;
 }
 
@@ -3468,11 +3219,11 @@ button {
 	gap: 2px;
 	padding: 6px 4px;
 	border: 1px solid var(--app-border);
-	border-radius: 6px;
+	border-radius: var(--app-radius);
 	background: var(--app-page);
 	color: var(--app-text);
 	font: inherit;
-	font-size: 12px;
+	font-size: var(--app-font-sm);
 	cursor: grab;
 }
 
@@ -3486,7 +3237,7 @@ button {
 }
 
 .diagram-shape span {
-	font-size: 11px;
+	font-size: var(--app-font-xs);
 	line-height: 1.2;
 	text-align: center;
 }
@@ -3495,7 +3246,7 @@ button {
 	grid-column: 1 / -1;
 	margin: 6px 0 0;
 	color: var(--app-muted);
-	font-size: 11px;
+	font-size: var(--app-font-xs);
 	line-height: 1.4;
 }
 
@@ -3618,7 +3369,7 @@ button {
 	padding: 4px;
 	resize: none;
 	border: 2px solid #2563eb;
-	border-radius: 4px;
+	border-radius: var(--app-radius-sm);
 	background: rgb(255 255 255 / 95%);
 	color: #0f172a;
 	font-family: "Segoe UI", Arial, Helvetica, sans-serif;
@@ -3642,7 +3393,7 @@ button {
 	max-width: 70%;
 	padding: 6px 12px;
 	border: 1px solid #fca5a5;
-	border-radius: 6px;
+	border-radius: var(--app-radius);
 	background: #fef2f2;
 	color: #991b1b;
 	text-align: center;
@@ -3656,48 +3407,13 @@ button {
 .diagram-edit-button {
 	position: fixed;
 	z-index: 40;
-	padding: 4px 10px;
-	border: 1px solid var(--app-border);
-	border-radius: 6px;
-	background: var(--app-raised);
-	color: var(--app-text);
-	box-shadow: var(--app-shadow);
-	font: inherit;
-	font-size: 12px;
-}
-
-.diagram-edit-button:hover {
-	background: var(--app-hover);
 }
 
 /* --- Version history ------------------------------------------------------- */
 
 .versions {
-	display: none;
-	flex-direction: column;
-	gap: 10px;
-	box-sizing: border-box;
 	width: min(920px, calc(100vw - 48px));
 	height: min(640px, calc(100vh - 64px));
-	padding: 16px;
-	border: 1px solid var(--app-border);
-	border-radius: 10px;
-	background: var(--app-raised);
-	color: var(--app-text);
-	box-shadow: var(--app-shadow);
-}
-
-.versions[open] {
-	display: flex;
-}
-
-.versions::backdrop {
-	background: rgb(0 0 0 / 18%);
-}
-
-.versions-title {
-	margin: 0;
-	font-size: 15px;
 }
 
 .versions-message {
@@ -3727,7 +3443,7 @@ button {
 
 .versions-item {
 	padding: 7px 10px;
-	border-radius: 6px;
+	border-radius: var(--app-radius);
 	cursor: default;
 	font-variant-numeric: tabular-nums;
 }
@@ -3753,45 +3469,12 @@ button {
 	padding: 8px 20px;
 	overflow: auto;
 	border: 1px solid var(--app-border);
-	border-radius: 6px;
+	border-radius: var(--app-radius);
 	background: var(--app-page);
 }
 
 .versions-preview:empty {
 	display: none;
-}
-
-.versions-actions {
-	display: flex;
-	justify-content: flex-end;
-	gap: 8px;
-}
-
-.dialog-button {
-	padding: 6px 14px;
-	border: 1px solid var(--app-border);
-	border-radius: 6px;
-	background: var(--app-raised);
-	color: var(--app-text);
-	font: inherit;
-}
-
-.dialog-button:hover:not(:disabled) {
-	background: var(--app-hover);
-}
-
-.dialog-button.primary {
-	border-color: var(--app-accent);
-	background: var(--app-accent);
-	color: var(--app-accent-text);
-}
-
-.dialog-button.primary:hover:not(:disabled) {
-	background: color-mix(in srgb, var(--app-accent) 88%, black);
-}
-
-.dialog-button:disabled {
-	opacity: 0.5;
 }
 
 /* --- My notes: balloons beside the text (see local-notes.ts) ------------------ */
@@ -3853,7 +3536,7 @@ button {
 	padding: 8px 10px 12px;
 	overflow-y: auto;
 	color: var(--app-text);
-	font-size: 13px;
+	font-size: var(--app-font-base);
 	line-height: 1.4;
 }
 
@@ -3874,10 +3557,10 @@ button {
 .notes-count {
 	min-width: 18px;
 	padding: 0 6px;
-	border-radius: 999px;
+	border-radius: var(--app-pill);
 	background: var(--app-pressed);
 	color: var(--app-accent-ink);
-	font-size: 11px;
+	font-size: var(--app-font-xs);
 	font-weight: 600;
 	text-align: center;
 }
@@ -3899,11 +3582,11 @@ button {
 	gap: 4px;
 	padding: 3px 8px;
 	border: 1px solid transparent;
-	border-radius: 6px;
+	border-radius: var(--app-radius);
 	background: transparent;
 	color: var(--app-muted);
 	font: inherit;
-	font-size: 12px;
+	font-size: var(--app-font-sm);
 	white-space: nowrap;
 }
 
@@ -3932,7 +3615,7 @@ button {
 	flex-basis: 100%;
 	margin: 0;
 	color: var(--app-muted);
-	font-size: 11px;
+	font-size: var(--app-font-xs);
 }
 
 .notes-list {
@@ -3979,7 +3662,7 @@ button {
 .notes-empty {
 	margin: 8px 2px;
 	color: var(--app-muted);
-	font-size: 12px;
+	font-size: var(--app-font-sm);
 }
 
 .note-balloon {
@@ -3988,7 +3671,7 @@ button {
 	padding: 7px 10px 6px;
 	border: 1px solid var(--app-border);
 	border-inline-start: 3px solid var(--kind);
-	border-radius: 8px;
+	border-radius: var(--app-radius);
 	background: var(--app-raised);
 	box-shadow: var(--app-shadow-soft);
 	cursor: default;
@@ -4035,7 +3718,7 @@ button {
 	align-items: center;
 	gap: 4px;
 	color: var(--kind);
-	font-size: 12px;
+	font-size: var(--app-font-sm);
 	font-weight: 600;
 }
 
@@ -4048,7 +3731,7 @@ button {
 
 .note-time {
 	color: var(--app-muted);
-	font-size: 11px;
+	font-size: var(--app-font-xs);
 }
 
 .note-actions {
@@ -4069,7 +3752,7 @@ button {
 	display: inline-flex;
 	padding: 3px;
 	border: 0;
-	border-radius: 5px;
+	border-radius: var(--app-radius-sm);
 	background: transparent;
 	color: var(--app-muted);
 }
@@ -4085,7 +3768,7 @@ button {
 	padding-inline-start: 7px;
 	border-inline-start: 2px solid var(--app-border);
 	color: var(--app-muted);
-	font-size: 12px;
+	font-size: var(--app-font-sm);
 	overflow-wrap: anywhere;
 }
 
@@ -4111,11 +3794,11 @@ button {
 	gap: 3px;
 	padding: 2px 7px 2px 5px;
 	border: 1px solid var(--app-border);
-	border-radius: 999px;
+	border-radius: var(--app-pill);
 	background: var(--app-surface);
 	color: var(--app-muted);
 	font: inherit;
-	font-size: 11px;
+	font-size: var(--app-font-xs);
 }
 
 .note-kind-chip.kind-question {
@@ -4180,82 +3863,19 @@ button {
 	--diff-add-strong: color-mix(in srgb, #16a34a 34%, transparent);
 	--diff-remove: color-mix(in srgb, #dc2626 12%, transparent);
 	--diff-remove-strong: color-mix(in srgb, #dc2626 32%, transparent);
-	display: none;
-	flex-direction: column;
-	gap: 10px;
-	box-sizing: border-box;
 	width: min(1100px, calc(100vw - 48px));
 	height: min(760px, calc(100vh - 48px));
-	padding: 16px;
-	border: 1px solid var(--app-border);
-	border-radius: 10px;
-	background: var(--app-raised);
-	color: var(--app-text);
-	box-shadow: var(--app-shadow);
-}
-
-.changes[open],
-.merge-dialog[open] {
-	display: flex;
-}
-
-.changes::backdrop,
-.merge-dialog::backdrop {
-	background: rgb(0 0 0 / 18%);
-}
-
-.changes-head {
-	display: flex;
-	align-items: flex-start;
-	gap: 12px;
-}
-
-.changes-heading {
-	flex: 1;
-	min-width: 0;
-}
-
-.changes-title {
-	margin: 0;
-	overflow: hidden;
-	font-size: 15px;
-	text-overflow: ellipsis;
-	white-space: nowrap;
 }
 
 .changes-summary,
 .changes-status {
 	margin: 2px 0 0;
 	color: var(--app-muted);
-	font-size: 12px;
+	font-size: var(--app-font-sm);
 }
 
 .changes-status:empty {
 	display: none;
-}
-
-.changes-layout {
-	display: inline-flex;
-	padding: 2px;
-	border: 1px solid var(--app-border);
-	border-radius: 7px;
-	background: var(--app-surface);
-}
-
-.changes-layout-button {
-	padding: 3px 10px;
-	border: 0;
-	border-radius: 5px;
-	background: transparent;
-	color: var(--app-muted);
-	font: inherit;
-	font-size: 12px;
-}
-
-.changes-layout-button[aria-pressed="true"] {
-	background: var(--app-raised);
-	color: var(--app-text);
-	box-shadow: var(--app-shadow-soft);
 }
 
 .changes-body {
@@ -4263,7 +3883,7 @@ button {
 	min-height: 0;
 	overflow: auto;
 	border: 1px solid var(--app-border);
-	border-radius: 6px;
+	border-radius: var(--app-radius);
 	background: var(--app-surface);
 }
 
@@ -4288,7 +3908,7 @@ button {
 	border-bottom: 1px solid var(--app-border);
 	background: var(--app-raised);
 	color: var(--app-muted);
-	font-size: 12px;
+	font-size: var(--app-font-sm);
 	font-weight: 600;
 }
 
@@ -4306,7 +3926,7 @@ button {
 	gap: 10px;
 	padding: 4px 10px;
 	background: color-mix(in srgb, var(--app-accent) 9%, var(--app-surface));
-	font-size: 12px;
+	font-size: var(--app-font-sm);
 }
 
 .changes-hunk-range {
@@ -4324,37 +3944,12 @@ button {
 }
 
 .changes-hunk-undo {
-	display: inline-flex;
-	align-items: center;
-	gap: 4px;
 	margin-inline-start: auto;
-	padding: 2px 8px;
-	border: 1px solid var(--app-border);
-	border-radius: 5px;
-	background: var(--app-raised);
-	color: var(--app-text);
-	font: inherit;
-	font-size: 12px;
-	white-space: nowrap;
-}
-
-.changes-hunk-undo svg {
-	width: 13px;
-	height: 13px;
-}
-
-.changes-hunk-undo:hover:not(:disabled) {
-	border-color: var(--app-error);
-	color: var(--app-error);
-}
-
-.changes-hunk-undo:disabled {
-	opacity: 0.5;
 }
 
 .changes-rows {
 	font-family: ui-monospace, "Cascadia Mono", Consolas, monospace;
-	font-size: 12px;
+	font-size: var(--app-font-sm);
 	line-height: 1.5;
 }
 
@@ -4421,7 +4016,7 @@ button {
 }
 
 .changes-word {
-	border-radius: 2px;
+	border-radius: var(--app-radius-sm);
 	color: inherit;
 }
 
@@ -4435,13 +4030,6 @@ button {
 	background: var(--diff-remove-strong);
 }
 
-.changes-actions {
-	display: flex;
-	flex-wrap: wrap;
-	align-items: center;
-	gap: 8px;
-}
-
 .changes-always {
 	display: inline-flex;
 	flex: 1;
@@ -4449,18 +4037,7 @@ button {
 	gap: 6px;
 	min-width: 220px;
 	color: var(--app-muted);
-	font-size: 12px;
-}
-
-.changes-actions .dialog-button.primary {
-	display: inline-flex;
-	align-items: center;
-	gap: 6px;
-}
-
-.changes-actions .dialog-button.primary svg {
-	width: 15px;
-	height: 15px;
+	font-size: var(--app-font-sm);
 }
 
 /* --- Merging with a newer page version (see merge-dialog.ts) --------------- */
@@ -4487,7 +4064,7 @@ button {
 	min-width: 0;
 	padding: 8px 10px;
 	border: 1px solid var(--app-border);
-	border-radius: 8px;
+	border-radius: var(--app-radius);
 	cursor: pointer;
 }
 
@@ -4509,7 +4086,7 @@ button {
 	display: inline-flex;
 	align-items: center;
 	gap: 6px;
-	font-size: 12px;
+	font-size: var(--app-font-sm);
 	font-weight: 600;
 }
 
@@ -4524,9 +4101,9 @@ button {
 
 .merge-text {
 	padding: 6px 8px;
-	border-radius: 4px;
+	border-radius: var(--app-radius-sm);
 	font-family: var(--app-mono, ui-monospace, monospace);
-	font-size: 12px;
+	font-size: var(--app-font-sm);
 	line-height: 1.5;
 	white-space: pre-wrap;
 	overflow-wrap: anywhere;
@@ -4568,7 +4145,7 @@ button {
 	flex: 1;
 	min-width: 200px;
 	color: var(--app-muted);
-	font-size: 12px;
+	font-size: var(--app-font-sm);
 }
 
 .merge-base summary {
@@ -4597,7 +4174,7 @@ pre[data-preview="ready"]::after {
 	width: min(100%, calc(var(--preview-width) * var(--zoom, 1)));
 	aspect-ratio: var(--preview-ratio);
 	margin-top: 0.75em;
-	border-radius: 6px;
+	border-radius: var(--app-radius);
 	background: #fff var(--preview) no-repeat center / contain;
 }
 
@@ -4629,12 +4206,6 @@ pre[data-preview="error"]::after {
 
 .confluence-pane-space {
 	margin: 0 8px 6px;
-	padding: 4px 6px;
-	border: 1px solid var(--app-border);
-	border-radius: 6px;
-	background: var(--app-raised);
-	color: var(--app-text);
-	font: inherit;
 }
 
 .combo.confluence-pane-space-combo {
@@ -4651,11 +4222,6 @@ pre[data-preview="error"]::after {
 	width: 100%;
 	min-width: 0;
 	margin: 0;
-}
-
-.confluence-pane-space:focus {
-	outline: var(--app-focus-ring);
-	outline-offset: -1px;
 }
 
 .confluence-pane-connect {
@@ -4698,7 +4264,7 @@ pre[data-preview="error"]::after {
 	bottom: 4px;
 	left: calc(var(--depth, 0) * var(--tree-indent));
 	width: 3px;
-	border-radius: 2px;
+	border-radius: var(--app-radius-sm);
 	background: var(--app-accent);
 	content: "";
 }
@@ -4723,7 +4289,7 @@ pre[data-preview="error"]::after {
 	align-self: stretch;
 	padding: 0;
 	border: 0;
-	border-radius: 4px;
+	border-radius: var(--app-radius-sm);
 	background: none;
 	color: var(--app-muted);
 	cursor: pointer;
@@ -4755,7 +4321,7 @@ pre[data-preview="error"]::after {
 	min-width: 0;
 	padding: 4px 4px 4px 0;
 	border: 0;
-	border-radius: 4px;
+	border-radius: var(--app-radius-sm);
 	background: none;
 	color: inherit;
 	font: inherit;
@@ -4802,7 +4368,7 @@ pre[data-preview="error"]::after {
 	display: flex;
 	align-items: center;
 	padding: 1px;
-	border-radius: 6px;
+	border-radius: var(--app-radius);
 	background: var(--app-raised);
 	box-shadow: 0 0 0 1px var(--app-border);
 	transform: translateY(-50%);
@@ -4860,7 +4426,7 @@ pre[data-preview="error"]::after {
 	min-width: 0;
 	padding: 3px 6px;
 	border: 1px solid var(--app-accent);
-	border-radius: 5px;
+	border-radius: var(--app-radius-sm);
 	background: var(--app-raised);
 	color: var(--app-text);
 	font: inherit;
@@ -4881,7 +4447,7 @@ pre[data-preview="error"]::after {
 .confluence-section {
 	padding: 10px 8px 3px;
 	color: var(--app-muted);
-	font-size: 12px;
+	font-size: var(--app-font-sm);
 	font-weight: 600;
 }
 
@@ -4892,7 +4458,7 @@ pre[data-preview="error"]::after {
 	margin: 2px 0;
 	padding: 3px 0 3px calc(18px + var(--depth, 0) * var(--tree-indent));
 	color: var(--app-muted);
-	font-size: 12px;
+	font-size: var(--app-font-sm);
 }
 
 .confluence-tree-note.error {
@@ -4933,7 +4499,7 @@ pre[data-preview="error"]::after {
 .confluence-page-meta {
 	overflow: hidden;
 	color: var(--app-muted);
-	font-size: 11px;
+	font-size: var(--app-font-xs);
 	font-weight: 400;
 	text-overflow: ellipsis;
 	white-space: nowrap;
@@ -5018,10 +4584,10 @@ pre[data-preview="error"]::after {
 	right: 0;
 	min-width: 13px;
 	padding: 0 3px;
-	border-radius: 7px;
+	border-radius: var(--app-radius);
 	background: var(--app-accent);
 	color: var(--app-accent-text);
-	font-size: 9px;
+	font-size: var(--app-font-mini);
 	font-weight: 700;
 	line-height: 13px;
 	text-align: center;
@@ -5037,22 +4603,14 @@ pre[data-preview="error"]::after {
 	gap: 4px;
 }
 
-.confluence-mode {
-	flex-wrap: nowrap;
-	gap: 0;
-	padding: 2px;
-	border-radius: 7px;
-	background: var(--app-pressed);
-}
-
 .confluence-choice {
 	padding: 2px 8px;
 	border: 1px solid var(--app-border);
-	border-radius: 11px;
+	border-radius: var(--app-radius-lg);
 	background: var(--app-raised);
 	color: var(--app-text);
 	font: inherit;
-	font-size: 11px;
+	font-size: var(--app-font-xs);
 	cursor: pointer;
 }
 
@@ -5066,32 +4624,15 @@ pre[data-preview="error"]::after {
 	color: var(--app-accent-ink);
 }
 
-.confluence-mode .confluence-choice {
-	flex: 1;
-	padding: 3px 8px;
-	border: 0;
-	border-radius: 5px;
-	background: none;
-	color: var(--app-muted);
-	font-size: 12px;
-}
-
-.confluence-mode .confluence-choice[aria-pressed="true"] {
-	background: var(--app-raised);
-	color: var(--app-text);
-	font-weight: 600;
-	box-shadow: 0 1px 2px rgb(0 0 0 / 12%);
-}
-
 .confluence-pane .confluence-filters {
 	display: flex;
 	flex-direction: column;
 	gap: 8px;
 	padding: 8px;
 	border: 1px solid var(--app-border);
-	border-radius: 8px;
+	border-radius: var(--app-radius);
 	background: var(--app-raised);
-	font-size: 12px;
+	font-size: var(--app-font-sm);
 }
 
 .confluence-filter {
@@ -5102,17 +4643,8 @@ pre[data-preview="error"]::after {
 
 .confluence-filter-name {
 	color: var(--app-muted);
-	font-size: 11px;
+	font-size: var(--app-font-xs);
 	font-weight: 600;
-}
-
-.confluence-filter-label {
-	padding: 3px 7px;
-	border: 1px solid var(--app-border);
-	border-radius: 5px;
-	background: var(--app-surface);
-	color: var(--app-text);
-	font: inherit;
 }
 
 .confluence-filter-check {
@@ -5125,7 +4657,7 @@ pre[data-preview="error"]::after {
 .confluence-filter-tips {
 	margin: 0;
 	color: var(--app-muted);
-	font-size: 11px;
+	font-size: var(--app-font-xs);
 	line-height: 1.4;
 }
 
@@ -5136,7 +4668,7 @@ pre[data-preview="error"]::after {
 	background: none;
 	color: var(--app-accent);
 	font: inherit;
-	font-size: 12px;
+	font-size: var(--app-font-sm);
 	cursor: pointer;
 }
 
@@ -5151,9 +4683,9 @@ pre[data-preview="error"]::after {
 	align-self: flex-start;
 	max-width: 100%;
 	padding: 1px 2px 1px 8px;
-	border-radius: 10px;
+	border-radius: var(--app-radius-lg);
 	background: var(--app-pressed);
-	font-size: 12px;
+	font-size: var(--app-font-sm);
 }
 
 .confluence-under > .icon {
@@ -5188,7 +4720,7 @@ pre[data-preview="error"]::after {
 .confluence-page-path {
 	overflow: hidden;
 	color: var(--app-muted);
-	font-size: 11px;
+	font-size: var(--app-font-xs);
 	text-overflow: ellipsis;
 	white-space: nowrap;
 }
@@ -5197,7 +4729,7 @@ pre[data-preview="error"]::after {
 	display: -webkit-box;
 	overflow: hidden;
 	color: var(--app-text);
-	font-size: 12px;
+	font-size: var(--app-font-sm);
 	line-height: 1.45;
 	opacity: 0.85;
 	-webkit-box-orient: vertical;
@@ -5207,7 +4739,7 @@ pre[data-preview="error"]::after {
 .confluence-page-title mark,
 .confluence-excerpt mark {
 	padding: 0 1px;
-	border-radius: 2px;
+	border-radius: var(--app-radius-sm);
 	background: color-mix(in srgb, var(--app-warning, #f2c94c) 40%, transparent);
 	color: inherit;
 	font-weight: 600;
@@ -5219,11 +4751,11 @@ pre[data-preview="error"]::after {
 	margin: 8px 6px;
 	padding: 6px;
 	border: 1px dashed var(--app-border);
-	border-radius: 6px;
+	border-radius: var(--app-radius);
 	background: none;
 	color: var(--app-accent);
 	font: inherit;
-	font-size: 12px;
+	font-size: var(--app-font-sm);
 	cursor: pointer;
 }
 
@@ -5276,8 +4808,16 @@ pre[data-confluence-locked]::before {
 }
 
 #editor a[href^="#confluence-keep-"]::before {
-	content: "🔒 ";
-	font-size: 0.75em;
+	content: "";
+	display: inline-block;
+	width: 0.8em;
+	height: 0.8em;
+	margin-right: 0.25em;
+	background: currentcolor;
+	mask:
+		url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2.2' stroke-linejoin='round'%3E%3Cpath d='M5 11h14v10H5zM8 11V8a4 4 0 0 1 8 0v3'/%3E%3C/svg%3E")
+		center / contain no-repeat;
+	vertical-align: -0.06em;
 }
 
 /* A kept atom opens with a click: it reads as something to follow. */
@@ -5322,7 +4862,7 @@ pre[data-confluence-locked]::before {
 
 .atom-picker-detail {
 	overflow: hidden;
-	font-size: 11px;
+	font-size: var(--app-font-xs);
 	white-space: nowrap;
 	text-overflow: ellipsis;
 	opacity: 0.75;
@@ -5341,7 +4881,7 @@ pre[data-confluence-kind="layout"] {
 pre[data-confluence-kind="layout"]::before {
 	padding: 0;
 	align-items: flex-end;
-	font-size: 11px;
+	font-size: var(--app-font-xs);
 	letter-spacing: 0.02em;
 }
 
@@ -5375,7 +4915,7 @@ pre[data-confluence-kind="layout"]::before {
 	align-items: center;
 	gap: 8px;
 	padding: 8px 12px;
-	font-size: 13px;
+	font-size: var(--app-font-base);
 }
 
 .image-viewer-caption {
@@ -5395,7 +4935,7 @@ pre[data-confluence-kind="layout"]::before {
 .image-viewer-text-button,
 .image-viewer-nav {
 	border: 0;
-	border-radius: 6px;
+	border-radius: var(--app-radius);
 	background: rgb(255 255 255 / 12%);
 	color: #fff;
 	font: inherit;
@@ -5459,8 +4999,8 @@ pre[data-confluence-kind="layout"]::before {
 	width: 40px;
 	height: 56px;
 	transform: translateY(-50%);
-	font-size: 32px;
-	line-height: 1;
+	display: grid;
+	place-items: center;
 }
 
 .image-viewer-previous {
@@ -5520,7 +5060,7 @@ pre[data-confluence-kind="layout"]::before {
 	border-bottom: 1px solid var(--app-border);
 	background: var(--app-surface);
 	color: var(--app-muted);
-	font-size: 12px;
+	font-size: var(--app-font-sm);
 }
 
 .text-view-kind {
@@ -5536,7 +5076,7 @@ pre[data-confluence-kind="layout"]::before {
 	gap: 5px;
 	padding: 3px 6px;
 	border: 0;
-	border-radius: 5px;
+	border-radius: var(--app-radius-sm);
 	background: none;
 	color: var(--app-text);
 	font: inherit;
@@ -5555,13 +5095,6 @@ pre[data-confluence-kind="layout"]::before {
 	height: 15px;
 }
 
-.text-view-text-button {
-	min-width: 24px;
-	justify-content: center;
-	font-size: 14px;
-	line-height: 1;
-}
-
 .text-view-wrap {
 	display: inline-flex;
 	align-items: center;
@@ -5571,12 +5104,6 @@ pre[data-confluence-kind="layout"]::before {
 
 .text-view-find-input {
 	width: 260px;
-	padding: 3px 6px;
-	border: 1px solid var(--app-border);
-	border-radius: 5px;
-	background: var(--app-raised);
-	color: var(--app-text);
-	font: inherit;
 }
 
 .text-view-find-count {
@@ -5630,40 +5157,9 @@ pre[data-confluence-kind="layout"]::before {
 /* --- Jira -------------------------------------------------------------------- */
 
 .jira-dialog {
-	display: none;
-	flex-direction: column;
 	/* Wide enough for a description's tables and code, the fields beside it. */
 	width: min(960px, calc(100vw - 32px));
 	max-height: min(84vh, 900px);
-	margin: 6vh auto auto;
-	padding: 0;
-	overflow: hidden;
-	border: 1px solid var(--app-border);
-	border-radius: 14px;
-	background: var(--app-raised);
-	color: var(--app-text);
-	box-shadow: var(--app-shadow);
-}
-
-.jira-dialog[open] {
-	display: flex;
-}
-
-.jira-dialog::backdrop {
-	background: rgb(0 0 0 / 18%);
-}
-
-.jira-header {
-	display: flex;
-	align-items: center;
-	gap: 8px;
-	padding: 9px 10px 9px 16px;
-	border-bottom: 1px solid var(--app-line-soft);
-}
-
-.jira-heading {
-	flex: none;
-	font-weight: 700;
 }
 
 .jira-site {
@@ -5672,10 +5168,10 @@ pre[data-confluence-kind="layout"]::before {
 	margin-right: auto;
 	padding: 1px 8px;
 	overflow: hidden;
-	border-radius: 999px;
+	border-radius: var(--app-pill);
 	background: var(--app-hover);
 	color: var(--app-muted);
-	font-size: 11.5px;
+	font-size: var(--app-font-sm);
 	text-overflow: ellipsis;
 	white-space: nowrap;
 }
@@ -5684,36 +5180,6 @@ pre[data-confluence-kind="layout"]::before {
 .jira-site:empty {
 	padding: 0;
 	background: none;
-}
-
-.jira-icon-button {
-	display: inline-flex;
-	flex: none;
-	align-items: center;
-	justify-content: center;
-	width: 28px;
-	height: 28px;
-	padding: 0;
-	border: 0;
-	border-radius: 6px;
-	background: none;
-	color: inherit;
-	font: inherit;
-	cursor: pointer;
-}
-
-.jira-icon-button:hover {
-	background: var(--app-hover);
-}
-
-.jira-icon-button[hidden] {
-	display: none;
-}
-
-.jira-icon-button svg,
-.jira-button svg {
-	width: 16px;
-	height: 16px;
 }
 
 .jira-body {
@@ -5727,7 +5193,7 @@ pre[data-confluence-kind="layout"]::before {
 .jira-message {
 	margin: 0;
 	color: var(--app-muted);
-	font-size: 13px;
+	font-size: var(--app-font-base);
 }
 
 .jira-message:empty {
@@ -5737,7 +5203,7 @@ pre[data-confluence-kind="layout"]::before {
 .jira-error {
 	margin: 0;
 	color: var(--app-error);
-	font-size: 13px;
+	font-size: var(--app-font-base);
 }
 
 .jira-issue-head {
@@ -5745,7 +5211,7 @@ pre[data-confluence-kind="layout"]::before {
 	flex-wrap: wrap;
 	align-items: center;
 	gap: 8px;
-	font-size: 13px;
+	font-size: var(--app-font-base);
 }
 
 .jira-key {
@@ -5761,69 +5227,18 @@ pre[data-confluence-kind="layout"]::before {
 
 .jira-title {
 	margin: 0;
-	font-size: 19px;
+	font-size: var(--app-font-xl);
 	line-height: 1.3;
 	overflow-wrap: anywhere;
 }
 
 /* Statuses are coloured by their category, as Jira draws them. */
-.jira-status {
-	flex: none;
-	padding: 1px 7px;
-	border-radius: 5px;
-	background: #dfe1e6;
-	color: #42526e;
-	font-size: 11px;
-	font-weight: 600;
-	text-transform: uppercase;
-	white-space: nowrap;
-	letter-spacing: 0.01em;
-}
-
-.jira-status[data-category="indeterminate"] {
-	background: #deebff;
-	color: #0747a6;
-}
-
-.jira-status[data-category="done"] {
-	background: #e3fcef;
-	color: #006644;
-}
 
 .jira-actions {
 	display: flex;
 	flex-wrap: wrap;
 	justify-content: flex-start;
 	gap: 6px;
-}
-
-.confluence-actions.jira-actions {
-	justify-content: flex-end;
-}
-
-.jira-button {
-	display: inline-flex;
-	align-items: center;
-	gap: 6px;
-	padding: 5px 12px;
-	border: 1px solid var(--app-border);
-	border-radius: 6px;
-	background: var(--app-surface);
-	color: var(--app-text);
-	font: inherit;
-	font-size: 13px;
-	cursor: pointer;
-}
-
-.jira-button:hover {
-	background: var(--app-hover);
-	border-color: color-mix(in srgb, var(--app-text) 20%, var(--app-border));
-}
-
-.jira-button.primary {
-	border-color: var(--app-accent);
-	background: var(--app-accent);
-	color: var(--app-accent-text);
 }
 
 /* The issue's facts as small cards, two or three to a row as the dialog allows. */
@@ -5834,9 +5249,9 @@ pre[data-confluence-kind="layout"]::before {
 	/* Clip, not hidden: a scroll container in the scrolling body may shrink to nothing. */
 	overflow: clip;
 	border: 1px solid var(--app-border);
-	border-radius: 10px;
+	border-radius: var(--app-radius-lg);
 	background: var(--app-raised);
-	font-size: 13px;
+	font-size: var(--app-font-base);
 }
 
 .jira-fact {
@@ -5857,7 +5272,7 @@ pre[data-confluence-kind="layout"]::before {
 
 .jira-fields dt {
 	color: var(--app-muted);
-	font-size: 12px;
+	font-size: var(--app-font-sm);
 	font-weight: 600;
 }
 
@@ -5882,7 +5297,7 @@ pre[data-confluence-kind="layout"]::before {
 .jira-person > .jira-avatar.jira-avatar-mark {
 	width: 22px;
 	height: 22px;
-	font-size: 9.5px;
+	font-size: var(--app-font-mini);
 }
 
 .jira-muted {
@@ -5910,7 +5325,7 @@ pre[data-confluence-kind="layout"]::before {
 	width: 10px;
 	height: 3px;
 	border: 0;
-	border-radius: 2px;
+	border-radius: var(--app-radius-sm);
 	background: #e2a03f;
 	box-shadow: 0 4px 0 #e2a03f;
 	transform: translateY(-2px);
@@ -5933,24 +5348,24 @@ pre[data-confluence-kind="layout"]::before {
 	height: 4px;
 	overflow: hidden;
 	border: 0;
-	border-radius: 999px;
+	border-radius: var(--app-pill);
 	background: var(--app-hover);
 	appearance: none;
 }
 
 .jira-time-bar::-webkit-progress-bar {
-	border-radius: 999px;
+	border-radius: var(--app-pill);
 	background: var(--app-hover);
 }
 
 .jira-time-bar::-webkit-progress-value {
-	border-radius: 999px;
+	border-radius: var(--app-pill);
 	background: var(--app-accent);
 }
 
 .jira-time-text {
 	color: var(--app-muted);
-	font-size: 12px;
+	font-size: var(--app-font-sm);
 	white-space: nowrap;
 }
 
@@ -5963,9 +5378,9 @@ pre[data-confluence-kind="layout"]::before {
 .jira-chip {
 	padding: 1px 8px;
 	border: 1px solid var(--app-border);
-	border-radius: 999px;
+	border-radius: var(--app-pill);
 	background: var(--app-surface);
-	font-size: 12px;
+	font-size: var(--app-font-sm);
 }
 
 /* Copy: one button, the key or the link from its menu. */
@@ -5995,13 +5410,13 @@ pre[data-confluence-kind="layout"]::before {
 
 .jira-section h3 {
 	margin: 4px 0 6px;
-	font-size: 13px;
+	font-size: var(--app-font-base);
 	color: var(--app-muted);
 	font-weight: 600;
 }
 
 .jira-markdown {
-	font-size: 14px;
+	font-size: var(--app-font-base);
 	line-height: 1.5;
 	overflow-wrap: anywhere;
 }
@@ -6031,8 +5446,8 @@ pre[data-confluence-kind="layout"]::before {
 	align-items: center;
 	gap: 10px;
 	padding: 7px 8px;
-	border-radius: 6px;
-	font-size: 13px;
+	border-radius: var(--app-radius);
+	font-size: var(--app-font-base);
 	cursor: pointer;
 	transition: background-color 120ms ease;
 }
@@ -6046,7 +5461,7 @@ pre[data-confluence-kind="layout"]::before {
 .jira-relation {
 	flex: none;
 	color: var(--app-muted);
-	font-size: 12px;
+	font-size: var(--app-font-sm);
 }
 
 .jira-summary {
@@ -6062,7 +5477,7 @@ pre[data-confluence-kind="layout"]::before {
 	max-width: 30%;
 	overflow: hidden;
 	color: var(--app-muted);
-	font-size: 12px;
+	font-size: var(--app-font-sm);
 	text-overflow: ellipsis;
 	white-space: nowrap;
 }
@@ -6070,7 +5485,7 @@ pre[data-confluence-kind="layout"]::before {
 .jira-comment {
 	padding: 10px 12px;
 	border: 1px solid var(--app-line-soft);
-	border-radius: 10px;
+	border-radius: var(--app-radius-lg);
 	background: var(--app-surface);
 }
 
@@ -6084,14 +5499,14 @@ pre[data-confluence-kind="layout"]::before {
 	gap: 6px;
 	min-width: 0;
 	margin-bottom: 4px;
-	font-size: 12px;
+	font-size: var(--app-font-sm);
 	color: var(--app-muted);
 }
 
 .jira-comment .jira-avatar {
 	width: 20px;
 	height: 20px;
-	font-size: 8.5px;
+	font-size: var(--app-font-mini);
 }
 
 .jira-comment-author {
@@ -6099,7 +5514,7 @@ pre[data-confluence-kind="layout"]::before {
 	max-width: 45%;
 	overflow: hidden;
 	color: var(--app-text);
-	font-size: 12.5px;
+	font-size: var(--app-font-base);
 	text-overflow: ellipsis;
 	white-space: nowrap;
 }
@@ -6109,10 +5524,10 @@ pre[data-confluence-kind="layout"]::before {
 	max-width: 180px;
 	padding: 0 6px;
 	overflow: hidden;
-	border-radius: 6px;
+	border-radius: var(--app-radius);
 	background: var(--app-hover);
 	color: var(--app-muted);
-	font-size: 11px;
+	font-size: var(--app-font-xs);
 	line-height: 18px;
 	text-overflow: ellipsis;
 	white-space: nowrap;
@@ -6122,7 +5537,7 @@ pre[data-confluence-kind="layout"]::before {
 	flex: none;
 	margin-left: auto;
 	color: var(--app-muted);
-	font-size: 11.5px;
+	font-size: var(--app-font-sm);
 	white-space: nowrap;
 }
 
@@ -6155,7 +5570,7 @@ pre[data-confluence-kind="layout"]::before {
 	flex: 1 1 auto;
 	min-width: 0;
 	overflow: hidden;
-	font-size: 13px;
+	font-size: var(--app-font-base);
 	text-overflow: ellipsis;
 	white-space: nowrap;
 }
@@ -6167,7 +5582,7 @@ pre[data-confluence-kind="layout"]::before {
 .jira-mention {
 	display: inline-block;
 	padding: 0 6px;
-	border-radius: 999px;
+	border-radius: var(--app-pill);
 	background: color-mix(in srgb, var(--app-accent) 14%, transparent);
 	color: var(--app-accent-ink);
 	font-size: 0.92em;
@@ -6179,7 +5594,7 @@ pre[data-confluence-kind="layout"]::before {
 
 .jira-more {
 	justify-self: start;
-	font-size: 13px;
+	font-size: var(--app-font-base);
 }
 
 .jira-more[hidden] {
@@ -6190,7 +5605,7 @@ pre[data-confluence-kind="layout"]::before {
 	display: flex;
 	align-items: center;
 	gap: 8px;
-	font-size: 13px;
+	font-size: var(--app-font-base);
 }
 
 .link-card-issue .jira-summary {
@@ -6208,11 +5623,6 @@ pre[data-confluence-kind="layout"]::before {
 
 .dock-spacer {
 	flex: 1;
-}
-
-.navigation-header .dock-layout {
-	font-weight: 700;
-	letter-spacing: 0.05em;
 }
 
 .tool-dock {
@@ -6329,7 +5739,8 @@ pre[data-confluence-kind="layout"]::before {
 
 /* More buttons than the bar has room for scroll; they must not push the window aside. */
 .stripe-bottom {
-	flex: 0 1 auto;
+	flex: none;
+	max-width: 40%;
 	align-items: center;
 	min-width: 0;
 	margin-right: 8px;
@@ -6348,11 +5759,11 @@ pre[data-confluence-kind="layout"]::before {
 	gap: 6px;
 	padding: 8px 4px;
 	border: 0;
-	border-radius: 6px;
+	border-radius: var(--app-radius);
 	background: none;
 	color: var(--app-muted);
 	font: inherit;
-	font-size: 12px;
+	font-size: var(--app-font-sm);
 	font-weight: 600;
 	cursor: pointer;
 	transition:
@@ -6399,7 +5810,7 @@ pre[data-confluence-kind="layout"]::before {
 	margin: 0;
 	overflow: hidden;
 	color: var(--app-text);
-	font-size: 13px;
+	font-size: var(--app-font-base);
 	font-weight: 600;
 	text-overflow: ellipsis;
 	white-space: nowrap;
@@ -6412,7 +5823,7 @@ pre[data-confluence-kind="layout"]::before {
 	min-width: 170px;
 	padding: 4px;
 	border: 1px solid var(--app-border);
-	border-radius: 8px;
+	border-radius: var(--app-radius);
 	background: var(--app-raised);
 	box-shadow: var(--app-shadow);
 }
@@ -6424,11 +5835,11 @@ pre[data-confluence-kind="layout"]::before {
 .dock-menu-item {
 	padding: 6px 10px;
 	border: 0;
-	border-radius: 5px;
+	border-radius: var(--app-radius-sm);
 	background: none;
 	color: var(--app-text);
 	font: inherit;
-	font-size: 13px;
+	font-size: var(--app-font-base);
 	text-align: start;
 	cursor: pointer;
 }
@@ -6478,7 +5889,7 @@ body.dock-dragging * {
 	justify-content: center;
 	margin: 6px;
 	border: 2px dashed color-mix(in srgb, var(--app-accent) 32%, transparent);
-	border-radius: 10px;
+	border-radius: var(--app-radius-lg);
 	background: color-mix(in srgb, var(--app-accent) 6%, transparent);
 	transition:
 		background 120ms ease,
@@ -6513,10 +5924,10 @@ body.dock-dragging * {
 
 .dock-drop-label {
 	padding: 4px 10px;
-	border-radius: 6px;
+	border-radius: var(--app-radius);
 	background: var(--app-raised);
 	color: var(--app-accent);
-	font-size: 13px;
+	font-size: var(--app-font-base);
 	font-weight: 600;
 	box-shadow: var(--app-shadow);
 }
@@ -6525,7 +5936,7 @@ body.dock-dragging * {
 .dock-drop-marker {
 	position: fixed;
 	z-index: 46;
-	border-radius: 2px;
+	border-radius: var(--app-radius-sm);
 	background: var(--app-accent);
 	pointer-events: none;
 }
@@ -6535,10 +5946,10 @@ body.dock-dragging * {
 	z-index: 46;
 	padding: 4px 10px;
 	border: 1px solid var(--app-border);
-	border-radius: 6px;
+	border-radius: var(--app-radius);
 	background: var(--app-raised);
 	color: var(--app-text);
-	font-size: 13px;
+	font-size: var(--app-font-base);
 	font-weight: 600;
 	box-shadow: var(--app-shadow);
 	pointer-events: none;
@@ -6584,7 +5995,7 @@ body.dock-dragging * {
 	padding: 20px 24px 12px;
 	border: 1px solid var(--app-border);
 	border-bottom: 0;
-	border-radius: 12px 12px 0 0;
+	border-radius: var(--app-radius-lg) var(--app-radius-lg) 0 0;
 	box-shadow: none;
 }
 
@@ -6610,34 +6021,13 @@ body.dock-dragging * {
 		gap: 12px;
 	}
 
+	/* No room for the menu: the same pages as one list, under their groups. */
 	.settings-dialog[data-docked] .settings-nav {
-		flex-direction: row;
-		flex-wrap: wrap;
-		gap: 2px 8px;
-		padding: 0 0 8px;
-		border-inline-end: 0;
-		border-bottom: 1px solid var(--app-border);
-	}
-
-	.settings-dialog[data-docked] .settings-nav-group {
-		flex-direction: row;
-		flex-wrap: wrap;
-		align-items: center;
-	}
-
-	.settings-dialog[data-docked] .settings-nav-group:not(:has(.settings-nav-heading)) {
-		padding-top: 0;
-		border-top: 0;
-	}
-
-	.settings-dialog[data-docked] .settings-nav-item {
-		padding: 4px 8px;
-		font-size: 13px;
-	}
-
-	/* The groups' names would take a row each: the pages alone, in one wrapping row. */
-	.settings-dialog[data-docked] .settings-nav-heading {
 		display: none;
+	}
+
+	.settings-dialog[data-docked] .settings-nav-list {
+		display: block;
 	}
 
 	.settings-dialog[data-docked] .settings-search {
@@ -6673,7 +6063,7 @@ body.dock-dragging * {
 }
 
 /* In a tab there is nothing to be done with: the tab closes it. */
-.settings-dialog[data-docked] .settings-actions .confluence-primary {
+.settings-dialog[data-docked] .settings-actions .button.primary {
 	display: none;
 }
 
@@ -6691,7 +6081,7 @@ body.dock-dragging * {
 	margin: 6vh auto auto;
 	padding: 16px 18px;
 	border: 1px solid var(--app-border);
-	border-radius: 14px;
+	border-radius: var(--app-radius-lg);
 	background: var(--app-raised);
 	color: var(--app-text);
 	box-shadow: var(--app-shadow);
@@ -6704,12 +6094,12 @@ body.dock-dragging * {
 }
 
 .settings-dialog::backdrop {
-	background: rgb(0 0 0 / 18%);
+	background: var(--app-backdrop);
 }
 
 .settings-dialog h2 {
 	margin: 0;
-	font-size: 17px;
+	font-size: var(--app-font-xl);
 }
 
 .settings-head {
@@ -6722,13 +6112,6 @@ body.dock-dragging * {
 	flex: 1;
 	max-width: 320px;
 	margin-inline-start: auto;
-	padding: 7px 12px;
-	border: 1px solid var(--app-border);
-	border-radius: 8px;
-	background: var(--app-surface);
-	color: var(--app-text);
-	font: inherit;
-	font-size: 14px;
 }
 
 /* Categories at the left, the chosen one (or what the search found) at the right. */
@@ -6764,7 +6147,7 @@ body.dock-dragging * {
 .settings-nav-heading {
 	padding: 0 10px 2px;
 	color: var(--app-muted);
-	font-size: 12px;
+	font-size: var(--app-font-sm);
 	font-weight: 600;
 }
 
@@ -6772,12 +6155,6 @@ body.dock-dragging * {
 .settings-changed-only {
 	flex: none;
 	white-space: nowrap;
-}
-
-.settings-changed-only[aria-pressed="true"] {
-	border-color: color-mix(in srgb, var(--app-accent) 32%, transparent);
-	background: color-mix(in srgb, var(--app-accent) 14%, transparent);
-	color: var(--app-accent-ink);
 }
 
 /* A row of the schema: a mark when it is not as installed, the setting, and a button that puts it back. */
@@ -6810,7 +6187,7 @@ body.dock-dragging * {
 
 .settings-changed-mark {
 	align-self: stretch;
-	border-radius: 2px;
+	border-radius: var(--app-radius-sm);
 	margin-block: 4px;
 }
 
@@ -6825,7 +6202,7 @@ body.dock-dragging * {
 	height: 26px;
 	padding: 0;
 	border: 0;
-	border-radius: 6px;
+	border-radius: var(--app-radius);
 	background: none;
 	color: var(--app-muted);
 	cursor: pointer;
@@ -6864,14 +6241,14 @@ body.dock-dragging * {
 /* A long note is a line until it is opened; a search shows it whole. */
 .settings-hint {
 	cursor: pointer;
-	border-radius: 4px;
+	border-radius: var(--app-radius-sm);
 }
 
 .settings-hint[aria-expanded="false"] {
 	display: -webkit-box;
 	overflow: hidden;
 	-webkit-box-orient: vertical;
-	-webkit-line-clamp: 1;
+	-webkit-line-clamp: 2;
 }
 
 .settings-dialog[data-searching] .settings-hint[aria-expanded="false"] {
@@ -6891,11 +6268,11 @@ body.dock-dragging * {
 .settings-nav-item {
 	padding: 6px 10px;
 	border: 0;
-	border-radius: 6px;
+	border-radius: var(--app-radius);
 	background: none;
 	color: var(--app-text);
 	font: inherit;
-	font-size: 14px;
+	font-size: var(--app-font-base);
 	text-align: start;
 	cursor: pointer;
 	transition: background-color 120ms ease;
@@ -6943,7 +6320,7 @@ body.dock-dragging * {
 
 .settings-section h3 {
 	margin: 0;
-	font-size: 15px;
+	font-size: var(--app-font-lg);
 	color: var(--app-text);
 	font-weight: 600;
 }
@@ -6969,37 +6346,18 @@ body.dock-dragging * {
 	margin-top: 22px;
 }
 
-.settings-section h4.settings-part-title {
-	margin: 0 0 4px;
-	color: var(--app-muted);
-	font-size: 12px;
-	font-weight: 600;
-}
-
 .settings-part > .settings-part-title + .settings-row,
 .settings-card > .settings-block:first-child {
 	margin-top: 0;
 }
 
 /* Seldom changed: under one line at the end of its page. */
-.settings-section h4.settings-advanced {
-	margin: 0;
-	padding: 10px 0;
-	border-top: 1px solid var(--app-line-soft);
-	color: var(--app-muted);
-	font-size: 13px;
-	font-weight: 600;
-}
-
-.settings-section h4.settings-advanced:hover {
-	color: var(--app-text);
-}
 
 /* One service with everything of its own. */
 .settings-card {
 	padding: 12px 16px;
 	border: 1px solid var(--app-line-soft);
-	border-radius: 12px;
+	border-radius: var(--app-radius-lg);
 	background: var(--app-raised);
 }
 
@@ -7017,7 +6375,7 @@ body.dock-dragging * {
 	display: block;
 	margin-top: 2px;
 	color: var(--app-muted);
-	font-size: 12px;
+	font-size: var(--app-font-sm);
 	font-weight: 400;
 }
 
@@ -7030,11 +6388,6 @@ body.dock-dragging * {
 	display: none;
 }
 
-.settings-block h4 {
-	margin: 0 0 6px;
-	font-size: 14px;
-}
-
 /* A heading that folds what follows it: a chevron, turned when it is open. */
 .settings-fold {
 	display: flex;
@@ -7042,27 +6395,7 @@ body.dock-dragging * {
 	gap: 6px;
 	cursor: pointer;
 	user-select: none;
-	border-radius: 5px;
-}
-
-.settings-fold::before {
-	content: "";
-	flex: none;
-	width: 6px;
-	height: 6px;
-	border-right: 1.5px solid currentColor;
-	border-bottom: 1.5px solid currentColor;
-	transform: rotate(-45deg);
-	transition: transform 0.12s;
-	opacity: 0.7;
-}
-
-.settings-fold[aria-expanded="true"]::before {
-	transform: rotate(45deg);
-}
-
-.settings-fold:hover::before {
-	opacity: 1;
+	border-radius: var(--app-radius-sm);
 }
 
 .settings-fold:focus-visible {
@@ -7109,17 +6442,7 @@ body.dock-dragging * {
 
 .settings-empty {
 	color: var(--app-muted);
-	font-size: 14px;
-}
-
-.settings-grid input[type="number"],
-.settings-row .settings-grid input[type="text"] {
-	padding: 5px 8px;
-	border: 1px solid var(--app-border);
-	border-radius: 6px;
-	background: var(--app-surface);
-	color: var(--app-text);
-	font: inherit;
+	font-size: var(--app-font-base);
 }
 
 @media (max-width: 560px) {
@@ -7127,12 +6450,12 @@ body.dock-dragging * {
 		grid-template-columns: 1fr;
 	}
 
-	.settings-nav {
-		flex-direction: row;
-		flex-wrap: wrap;
-		padding: 0 0 8px;
-		border-inline-end: 0;
-		border-bottom: 1px solid var(--app-border);
+	.settings-dialog .settings-nav {
+		display: none;
+	}
+
+	.settings-dialog .settings-nav-list {
+		display: block;
 	}
 }
 
@@ -7145,21 +6468,12 @@ body.dock-dragging * {
 	grid-template-columns: 1fr minmax(140px, 240px);
 	align-items: center;
 	gap: 8px 16px;
-	font-size: 14px;
-}
-
-.settings-grid select {
-	padding: 5px 8px;
-	border: 1px solid var(--app-border);
-	border-radius: 6px;
-	background: var(--app-surface);
-	color: var(--app-text);
-	font: inherit;
+	font-size: var(--app-font-base);
 }
 
 .settings-note {
 	color: var(--app-muted);
-	font-size: 12px;
+	font-size: var(--app-font-sm);
 }
 
 .settings-connections,
@@ -7173,14 +6487,14 @@ body.dock-dragging * {
 	grid-template-columns: 110px 1fr auto;
 	align-items: center;
 	gap: 10px;
-	font-size: 14px;
+	font-size: var(--app-font-base);
 }
 
 .settings-connection-state {
 	min-width: 0;
 	overflow: hidden;
 	color: var(--app-muted);
-	font-size: 13px;
+	font-size: var(--app-font-base);
 	text-overflow: ellipsis;
 	white-space: nowrap;
 }
@@ -7189,7 +6503,7 @@ body.dock-dragging * {
 	display: flex;
 	align-items: center;
 	gap: 8px;
-	font-size: 14px;
+	font-size: var(--app-font-base);
 }
 
 /* The Jira pane's styles are at the end of the file. */
@@ -7208,23 +6522,6 @@ details.jira-section > summary {
 	cursor: pointer;
 }
 
-details.jira-section > summary::-webkit-details-marker {
-	display: none;
-}
-
-details.jira-section > summary::before {
-	content: "›";
-	display: inline-block;
-	width: 10px;
-	color: var(--app-muted);
-	font-weight: 700;
-	transition: transform 120ms ease;
-}
-
-details.jira-section[open] > summary::before {
-	transform: rotate(90deg);
-}
-
 details.jira-section > summary h3 {
 	margin: 4px 0 6px;
 }
@@ -7236,7 +6533,7 @@ details.jira-section > summary h3 {
 .jira-link-group h4 {
 	margin: 4px 0 2px;
 	color: var(--app-muted);
-	font-size: 12px;
+	font-size: var(--app-font-sm);
 	font-weight: 600;
 }
 
@@ -7257,7 +6554,7 @@ details.jira-section > .jira-list {
 	margin: 8px 0;
 	padding: 6px 12px;
 	border-left: 3px solid color-mix(in srgb, var(--app-accent) 55%, var(--app-border));
-	border-radius: 0 8px 8px 0;
+	border-radius: 0 var(--app-radius) var(--app-radius) 0;
 	background: var(--app-surface);
 }
 
@@ -7316,7 +6613,7 @@ details.jira-section > .jira-list {
 	min-width: 0;
 	margin: 0;
 	padding: 6px 10px 6px 30px;
-	border-radius: 8px;
+	border-radius: var(--app-radius);
 	transition:
 		border-color 120ms ease,
 		box-shadow 120ms ease;
@@ -7337,7 +6634,7 @@ details.jira-section > .jira-list {
 	width: 30px;
 	padding: 0;
 	border: 1px solid var(--app-border);
-	border-radius: 8px;
+	border-radius: var(--app-radius);
 	background: var(--app-raised);
 	color: var(--app-text);
 	cursor: pointer;
@@ -7385,7 +6682,7 @@ details.jira-section > .jira-list {
 
 .jira-facet-name {
 	color: var(--app-muted);
-	font-size: 11px;
+	font-size: var(--app-font-xs);
 	font-weight: 600;
 }
 
@@ -7408,7 +6705,7 @@ details.jira-section > .jira-list {
 	height: 16px;
 	padding: 0;
 	border: 0;
-	border-radius: 999px;
+	border-radius: var(--app-pill);
 	background: none;
 	color: var(--app-muted);
 	cursor: pointer;
@@ -7460,7 +6757,7 @@ details.jira-section > .jira-list {
 .jira-facet-option .jira-type-badge {
 	width: 14px;
 	height: 14px;
-	border-radius: 4px;
+	border-radius: var(--app-radius-sm);
 }
 
 .jira-facet-option-label {
@@ -7476,7 +6773,7 @@ details.jira-section > .jira-list {
 	width: 14px;
 	height: 14px;
 	border: 1px solid var(--app-muted);
-	border-radius: 4px;
+	border-radius: var(--app-radius-sm);
 }
 
 .jira-facet-option[aria-checked="true"] .jira-facet-check {
@@ -7489,24 +6786,12 @@ details.jira-section > .jira-list {
 
 .jira-facet-find {
 	margin: 2px 4px 4px;
-	padding: 5px 8px;
-	border: 1px solid var(--app-border);
-	border-radius: 6px;
-	background: var(--app-raised);
-	color: var(--app-text);
-	font: inherit;
-	font-size: 12px;
-}
-
-.jira-facet-find:focus {
-	border-color: var(--app-accent);
-	outline: none;
 }
 
 .jira-facet-empty {
 	margin: 4px 10px;
 	color: var(--app-muted);
-	font-size: 12px;
+	font-size: var(--app-font-sm);
 }
 
 .jira-facet-empty[hidden] {
@@ -7520,11 +6805,11 @@ details.jira-section > .jira-list {
 	max-width: 100%;
 	padding: 3px 8px 3px 5px;
 	border: 1px solid var(--app-border);
-	border-radius: 999px;
+	border-radius: var(--app-pill);
 	background: var(--app-raised);
 	color: var(--app-text);
 	font: inherit;
-	font-size: 12px;
+	font-size: var(--app-font-sm);
 	cursor: pointer;
 	transition:
 		background 120ms ease,
@@ -7560,9 +6845,9 @@ details.jira-section > .jira-list {
 .jira-type-chip-count {
 	min-width: 16px;
 	padding: 0 5px;
-	border-radius: 999px;
+	border-radius: var(--app-pill);
 	background: var(--app-hover);
-	font-size: 11px;
+	font-size: var(--app-font-xs);
 	font-variant-numeric: tabular-nums;
 	text-align: center;
 }
@@ -7580,7 +6865,7 @@ details.jira-section > .jira-list {
 	justify-content: center;
 	width: 18px;
 	height: 18px;
-	border-radius: 5px;
+	border-radius: var(--app-radius-sm);
 	background: var(--type-color);
 	color: #ffffff;
 }
@@ -7628,12 +6913,12 @@ details.jira-section > .jira-list {
 .jira-type-chip .jira-type-badge {
 	width: 14px;
 	height: 14px;
-	border-radius: 4px;
+	border-radius: var(--app-radius-sm);
 }
 
 .jira-pane-message {
 	padding: 0 4px;
-	font-size: 12px;
+	font-size: var(--app-font-sm);
 }
 
 .jira-pane-rows {
@@ -7656,7 +6941,7 @@ details.jira-section > .jira-list {
 	gap: 8px;
 	padding: 8px 10px 8px 6px;
 	border: 1px solid var(--app-border);
-	border-radius: 10px;
+	border-radius: var(--app-radius-lg);
 	background: var(--app-raised);
 	transition:
 		border-color 120ms ease,
@@ -7703,23 +6988,15 @@ details.jira-section > .jira-list {
 }
 
 .jira-pane-row-head .jira-key {
-	font-size: 12px;
+	font-size: var(--app-font-sm);
 	font-variant-numeric: tabular-nums;
 	letter-spacing: 0.01em;
-}
-
-.jira-pane-row-head .jira-status {
-	margin-left: auto;
-	padding: 1px 6px;
-	border-radius: 999px;
-	font-size: 10px;
-	letter-spacing: 0.02em;
 }
 
 .jira-pane-row .jira-summary {
 	display: -webkit-box;
 	color: var(--app-text);
-	font-size: 13px;
+	font-size: var(--app-font-base);
 	line-height: 1.35;
 	white-space: normal;
 	-webkit-line-clamp: 2;
@@ -7743,7 +7020,7 @@ details.jira-section > .jira-list {
 	max-width: 140px;
 	margin-right: auto;
 	color: var(--app-muted);
-	font-size: 11px;
+	font-size: var(--app-font-xs);
 	font-variant-numeric: tabular-nums;
 }
 
@@ -7752,19 +7029,19 @@ details.jira-section > .jira-list {
 	min-width: 30px;
 	height: 4px;
 	border: 0;
-	border-radius: 999px;
+	border-radius: var(--app-pill);
 	background: var(--app-hover);
 	appearance: none;
 	overflow: hidden;
 }
 
 .jira-progress progress::-webkit-progress-bar {
-	border-radius: 999px;
+	border-radius: var(--app-pill);
 	background: var(--app-hover);
 }
 
 .jira-progress progress::-webkit-progress-value {
-	border-radius: 999px;
+	border-radius: var(--app-pill);
 	background: var(--app-ok);
 }
 
@@ -7780,7 +7057,7 @@ details.jira-section > .jira-list {
 	border-radius: 50%;
 	background: var(--avatar-color);
 	color: #ffffff;
-	font-size: 9px;
+	font-size: var(--app-font-mini);
 	font-weight: 700;
 	letter-spacing: 0.02em;
 }
@@ -7834,7 +7111,7 @@ details.jira-section > .jira-list {
 	margin-top: 1px;
 	padding: 0;
 	border: 0;
-	border-radius: 5px;
+	border-radius: var(--app-radius-sm);
 	background: none;
 	color: var(--app-muted);
 	cursor: pointer;
@@ -7863,7 +7140,7 @@ details.jira-section > .jira-list {
 /* A parent with its sub-tasks open joins them: one card, with a guide line down the side. */
 .jira-tree-parent[aria-expanded="true"] {
 	border-bottom-color: transparent;
-	border-radius: 10px 10px 0 0;
+	border-radius: var(--app-radius-lg) var(--app-radius-lg) 0 0;
 	box-shadow: none;
 }
 
@@ -7876,7 +7153,7 @@ details.jira-section > .jira-list {
 }
 
 .jira-tree-child.jira-tree-last {
-	border-radius: 0 0 10px 10px;
+	border-radius: 0 0 var(--app-radius-lg) var(--app-radius-lg);
 }
 
 .jira-tree-child::before {
@@ -7919,7 +7196,7 @@ details.jira-section > .jira-list {
 }
 
 .jira-tree-child .jira-summary {
-	font-size: 12px;
+	font-size: var(--app-font-sm);
 	-webkit-line-clamp: 1;
 }
 
@@ -7930,7 +7207,7 @@ details.jira-section > .jira-list {
 .jira-tree-child .jira-avatar {
 	width: 18px;
 	height: 18px;
-	font-size: 8px;
+	font-size: var(--app-font-mini);
 }
 
 .jira-tree-child:hover,
@@ -7975,7 +7252,7 @@ details.jira-section > .jira-list {
 	gap: 12px;
 	padding: 14px 16px;
 	border: 1px solid var(--app-line-soft);
-	border-radius: 12px;
+	border-radius: var(--app-radius-lg);
 	background: var(--app-surface);
 }
 
@@ -7989,12 +7266,12 @@ details.jira-section > .jira-list {
 
 .jira-worklog-title {
 	margin: 0;
-	font-size: 14px;
+	font-size: var(--app-font-base);
 }
 
 .jira-worklog-summary {
 	color: var(--app-muted);
-	font-size: 12px;
+	font-size: var(--app-font-sm);
 	font-variant-numeric: tabular-nums;
 }
 
@@ -8009,11 +7286,11 @@ details.jira-section > .jira-list {
 	min-width: 48px;
 	padding: 6px 12px;
 	border: 1px solid var(--app-border);
-	border-radius: 999px;
+	border-radius: var(--app-pill);
 	background: var(--app-raised);
 	color: var(--app-text);
 	font: inherit;
-	font-size: 13px;
+	font-size: var(--app-font-base);
 	font-weight: 600;
 	font-variant-numeric: tabular-nums;
 	cursor: pointer;
@@ -8040,7 +7317,7 @@ details.jira-section > .jira-list {
 .jira-worklog-days .jira-worklog-chip {
 	min-width: 0;
 	padding: 3px 10px;
-	font-size: 12px;
+	font-size: var(--app-font-sm);
 	font-weight: 500;
 }
 
@@ -8064,7 +7341,7 @@ details.jira-section > .jira-list {
 	grid-template-columns: minmax(110px, 30%) 1fr;
 	align-items: center;
 	gap: 12px;
-	font-size: 13px;
+	font-size: var(--app-font-base);
 }
 
 .jira-worklog-label {
@@ -8084,19 +7361,6 @@ details.jira-section > .jira-list {
 	flex: 1 1 160px;
 	min-width: 0;
 	max-width: 360px;
-	padding: 6px 9px;
-	border: 1px solid var(--app-border);
-	border-radius: 8px;
-	background: var(--app-raised);
-	color: var(--app-text);
-	font: inherit;
-	font-size: 13px;
-}
-
-.jira-worklog-input:focus {
-	border-color: var(--app-accent);
-	outline: none;
-	box-shadow: 0 0 0 3px var(--app-pressed);
 }
 
 .jira-worklog-input.invalid {
@@ -8130,10 +7394,10 @@ details.jira-section > .jira-list {
 	overscroll-behavior: contain;
 	list-style: none;
 	border: 1px solid var(--app-border);
-	border-radius: 8px;
+	border-radius: var(--app-radius);
 	background: var(--app-raised);
 	box-shadow: 0 8px 24px rgb(0 0 0 / 18%);
-	font-size: 13px;
+	font-size: var(--app-font-base);
 }
 
 .combo-list[hidden] {
@@ -8143,7 +7407,7 @@ details.jira-section > .jira-list {
 .combo-option,
 .combo-empty {
 	padding: 5px 8px;
-	border-radius: 6px;
+	border-radius: var(--app-radius);
 }
 
 .combo-option {
@@ -8191,7 +7455,7 @@ textarea.jira-worklog-input {
 	align-items: center;
 	gap: 6px;
 	color: var(--app-muted);
-	font-size: 12px;
+	font-size: var(--app-font-sm);
 	cursor: pointer;
 }
 
@@ -8202,7 +7466,7 @@ textarea.jira-worklog-input {
 
 .jira-worklog-status {
 	margin: 0;
-	font-size: 12px;
+	font-size: var(--app-font-sm);
 }
 
 .jira-worklog-status:empty {
@@ -8225,7 +7489,7 @@ textarea.jira-worklog-input {
 .jira-worklog-history h4 {
 	margin: 0 0 4px;
 	color: var(--app-muted);
-	font-size: 12px;
+	font-size: var(--app-font-sm);
 	font-weight: 600;
 }
 
@@ -8235,7 +7499,7 @@ textarea.jira-worklog-input {
 	margin: 0;
 	padding: 0;
 	list-style: none;
-	font-size: 12px;
+	font-size: var(--app-font-sm);
 }
 
 .jira-worklog-log {
@@ -8293,10 +7557,10 @@ textarea.jira-worklog-input {
 	height: 20px;
 	padding: 0;
 	border: 0;
-	border-radius: 5px;
+	border-radius: var(--app-radius-sm);
 	background: none;
 	color: var(--app-muted);
-	font-size: 14px;
+	font-size: var(--app-font-base);
 	line-height: 20px;
 	cursor: pointer;
 	opacity: 0;
@@ -8324,10 +7588,10 @@ textarea.jira-worklog-input {
 	max-width: 60%;
 	overflow: hidden;
 	padding: 1px 7px;
-	border-radius: 999px;
+	border-radius: var(--app-pill);
 	background: var(--app-hover);
 	color: var(--app-muted);
-	font-size: 11px;
+	font-size: var(--app-font-xs);
 	font-weight: 600;
 	text-overflow: ellipsis;
 	white-space: nowrap;
@@ -8350,7 +7614,7 @@ textarea.jira-worklog-input {
 .jira-menu-heading {
 	padding: 4px 10px 2px;
 	color: var(--app-muted);
-	font-size: 11px;
+	font-size: var(--app-font-xs);
 	font-weight: 600;
 }
 
@@ -8364,7 +7628,7 @@ textarea.jira-worklog-input {
 	flex: 1;
 	min-width: 0;
 	padding: 4px 0;
-	font-size: 12px;
+	font-size: var(--app-font-sm);
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -8388,7 +7652,7 @@ textarea.jira-worklog-input {
 	gap: 2px;
 	padding: 2px 4px 2px 2px;
 	border: 1px solid transparent;
-	border-radius: 7px;
+	border-radius: var(--app-radius);
 	background: none;
 	color: var(--app-muted);
 	font: inherit;
@@ -8437,7 +7701,7 @@ textarea.jira-worklog-input {
 .jira-transition-name {
 	overflow: hidden;
 	color: var(--app-muted);
-	font-size: 12px;
+	font-size: var(--app-font-sm);
 	text-overflow: ellipsis;
 	white-space: nowrap;
 }
@@ -8456,7 +7720,7 @@ textarea.jira-worklog-input {
 	z-index: 20;
 	width: min(480px, calc(100vw - 48px));
 	box-shadow: var(--app-shadow);
-	border-radius: 12px;
+	border-radius: var(--app-radius-lg);
 }
 
 .jira-transition-panel[hidden] {
@@ -8484,7 +7748,7 @@ textarea.jira-worklog-input {
 }
 
 .jira-transition-note {
-	font-size: 12px;
+	font-size: var(--app-font-sm);
 	color: var(--app-muted);
 }
 
@@ -8509,11 +7773,11 @@ textarea.jira-worklog-input {
 	width: 100%;
 	padding: 6px 8px;
 	border: 0;
-	border-radius: 6px;
+	border-radius: var(--app-radius);
 	background: none;
 	color: var(--app-text);
 	font: inherit;
-	font-size: 13px;
+	font-size: var(--app-font-base);
 	text-align: left;
 	cursor: pointer;
 }
@@ -8546,32 +7810,7 @@ textarea.jira-worklog-input {
 .jira-dev-when {
 	margin-left: auto;
 	color: var(--app-muted);
-	font-size: 12px;
-}
-
-.jira-dev-state {
-	padding: 1px 6px;
-	border-radius: 4px;
-	background: #dfe1e6;
-	color: #42526e;
-	font-size: 10px;
-	font-weight: 700;
-	letter-spacing: 0.02em;
-}
-
-.jira-dev-state[data-state="MERGED"] {
-	background: #e3fcef;
-	color: #006644;
-}
-
-.jira-dev-state[data-state="OPEN"] {
-	background: #deebff;
-	color: #0747a6;
-}
-
-.jira-dev-state[data-state="DECLINED"] {
-	background: #ffebe6;
-	color: #bf2600;
+	font-size: var(--app-font-sm);
 }
 
 .jira-dev-items {
@@ -8591,9 +7830,9 @@ textarea.jira-worklog-input {
 	gap: 2px;
 	padding: 6px 10px;
 	border: 1px solid var(--app-border);
-	border-radius: 8px;
+	border-radius: var(--app-radius);
 	background: var(--app-surface);
-	font-size: 12px;
+	font-size: var(--app-font-sm);
 	cursor: pointer;
 }
 
@@ -8630,7 +7869,7 @@ textarea.jira-worklog-input {
 
 .jira-dev-note {
 	padding: 4px 0;
-	font-size: 12px;
+	font-size: var(--app-font-sm);
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -8649,7 +7888,7 @@ textarea.jira-worklog-input {
 	display: flex;
 	align-items: center;
 	gap: 12px;
-	font-size: 14px;
+	font-size: var(--app-font-base);
 }
 
 /* --- The assistant's tools in Settings: each on, off, asked about or not ---------- */
@@ -8674,17 +7913,6 @@ textarea.jira-worklog-input {
 .tool-settings-filter {
 	width: 100%;
 	padding: 7px 10px 7px 32px;
-	border: 1px solid var(--app-border);
-	border-radius: 8px;
-	background: var(--app-raised);
-	color: var(--app-text);
-	font: inherit;
-}
-
-.tool-settings-filter:focus-visible {
-	outline: none;
-	border-color: var(--app-accent);
-	box-shadow: 0 0 0 3px color-mix(in srgb, var(--app-accent) 22%, transparent);
 }
 
 .tool-settings-list {
@@ -8696,14 +7924,14 @@ textarea.jira-worklog-input {
 .tool-settings-empty {
 	margin: 0 0 12px;
 	color: var(--app-muted);
-	font-size: 13px;
+	font-size: var(--app-font-base);
 }
 
 .tool-settings-group {
 	display: grid;
 	overflow: hidden;
 	border: 1px solid var(--app-border);
-	border-radius: 12px;
+	border-radius: var(--app-radius-lg);
 	background: var(--app-raised);
 	box-shadow: 0 1px 2px color-mix(in srgb, var(--app-text) 5%, transparent);
 }
@@ -8721,7 +7949,7 @@ textarea.jira-worklog-input {
 	margin: 0;
 	padding: 10px 12px;
 	color: var(--app-text);
-	font-size: 13px;
+	font-size: var(--app-font-base);
 	font-weight: 600;
 	letter-spacing: 0;
 	text-transform: none;
@@ -8739,7 +7967,7 @@ textarea.jira-worklog-input {
 	place-items: center;
 	width: 28px;
 	height: 28px;
-	border-radius: 8px;
+	border-radius: var(--app-radius);
 	background: color-mix(in srgb, var(--app-accent) 13%, transparent);
 	color: var(--app-accent-ink);
 }
@@ -8771,10 +7999,10 @@ textarea.jira-worklog-input {
 .tool-group-tag {
 	flex: none;
 	padding: 1px 7px;
-	border-radius: 999px;
+	border-radius: var(--app-pill);
 	background: color-mix(in srgb, var(--app-text) 8%, transparent);
 	color: var(--app-muted);
-	font-size: 10px;
+	font-size: var(--app-font-xs);
 	font-weight: 600;
 	letter-spacing: 0.04em;
 	text-transform: uppercase;
@@ -8783,7 +8011,7 @@ textarea.jira-worklog-input {
 .tool-group-count {
 	flex: none;
 	color: var(--app-muted);
-	font-size: 12px;
+	font-size: var(--app-font-sm);
 	font-weight: 400;
 	font-variant-numeric: tabular-nums;
 }
@@ -8815,7 +8043,7 @@ textarea.jira-worklog-input {
 	position: relative;
 	width: 34px;
 	height: 20px;
-	border-radius: 999px;
+	border-radius: var(--app-pill);
 	background: color-mix(in srgb, var(--app-text) 22%, transparent);
 	transition: background 150ms var(--app-ease, ease);
 }
@@ -8857,7 +8085,7 @@ textarea.jira-worklog-input {
 	padding: 8px 12px;
 	background: color-mix(in srgb, var(--app-text) 4%, transparent);
 	color: var(--app-muted);
-	font-size: 12px;
+	font-size: var(--app-font-sm);
 }
 
 .tool-settings-group[data-state="off"] .tool-group-off-note {
@@ -8870,7 +8098,7 @@ textarea.jira-worklog-input {
 	justify-content: space-between;
 	gap: 12px;
 	padding: 9px 12px;
-	font-size: 12px;
+	font-size: var(--app-font-sm);
 }
 
 .tool-setting + .tool-setting {
@@ -8900,20 +8128,20 @@ textarea.jira-worklog-input {
 
 .tool-setting-name {
 	padding: 1px 6px;
-	border-radius: 5px;
+	border-radius: var(--app-radius-sm);
 	background: color-mix(in srgb, var(--app-accent) 10%, transparent);
 	color: var(--app-accent-ink);
 	font-family: var(--app-mono, ui-monospace, monospace);
-	font-size: 11.5px;
+	font-size: var(--app-font-sm);
 	font-weight: 600;
 }
 
 .tool-risk {
 	padding: 1px 7px;
-	border-radius: 999px;
+	border-radius: var(--app-pill);
 	background: color-mix(in srgb, var(--app-text) 7%, transparent);
 	color: var(--app-muted);
-	font-size: 10.5px;
+	font-size: var(--app-font-xs);
 	font-weight: 600;
 }
 
@@ -8950,12 +8178,6 @@ textarea.jira-worklog-input {
 .tool-setting select {
 	flex: none;
 	max-width: 240px;
-	padding: 5px 8px;
-	border: 1px solid var(--app-border);
-	border-radius: 7px;
-	background: var(--app-surface);
-	color: var(--app-text);
-	font: inherit;
 }
 
 .tool-setting select:disabled {
@@ -8978,7 +8200,7 @@ textarea.jira-worklog-input {
 	gap: 2px;
 	padding: 8px 10px;
 	border: 1px solid var(--app-border);
-	border-radius: 6px;
+	border-radius: var(--app-radius);
 	background: var(--app-surface);
 	color: var(--app-text);
 	font: inherit;
@@ -8993,7 +8215,7 @@ textarea.jira-worklog-input {
 
 .template-meta {
 	color: var(--app-muted);
-	font-size: 12px;
+	font-size: var(--app-font-sm);
 }
 
 .settings-template {
@@ -9032,39 +8254,6 @@ textarea.jira-worklog-input {
 .settings-template-keep input[type="text"] {
 	flex: 1;
 	min-width: 160px;
-	padding: 5px 8px;
-	border: 1px solid var(--app-border);
-	border-radius: 6px;
-	background: var(--app-surface);
-	color: var(--app-text);
-	font: inherit;
-}
-
-.template-picker {
-	width: min(560px, calc(100vw - 32px));
-	max-height: 80vh;
-	margin: 8vh auto auto;
-	padding: 16px 18px;
-	border: 1px solid var(--app-border);
-	border-radius: 10px;
-	background: var(--app-raised);
-	color: var(--app-text);
-	box-shadow: var(--app-shadow);
-}
-
-.template-picker[open] {
-	display: flex;
-	flex-direction: column;
-	gap: 12px;
-}
-
-.template-picker::backdrop {
-	background: rgb(0 0 0 / 18%);
-}
-
-.template-picker h2 {
-	margin: 0;
-	font-size: 17px;
 }
 
 .template-picker .template-list {
@@ -9079,7 +8268,7 @@ textarea.jira-worklog-input {
 	display: grid;
 	gap: 6px;
 	color: var(--app-muted);
-	font-size: 12px;
+	font-size: var(--app-font-sm);
 }
 
 .jira-worklog-diagnostics-summary {
@@ -9096,10 +8285,10 @@ textarea.jira-worklog-input {
 	padding: 8px;
 	overflow: auto;
 	border: 1px solid var(--app-border);
-	border-radius: 6px;
+	border-radius: var(--app-radius);
 	background: var(--app-raised);
 	color: var(--app-text);
-	font-size: 11px;
+	font-size: var(--app-font-xs);
 	white-space: pre-wrap;
 }
 
@@ -9108,46 +8297,6 @@ textarea.jira-worklog-input {
 .publish-dialog {
 	width: min(620px, calc(100vw - 32px));
 	max-height: 86vh;
-	margin: 7vh auto auto;
-	padding: 0;
-	border: 1px solid var(--app-border);
-	border-radius: 12px;
-	background: var(--app-raised);
-	color: var(--app-text);
-	box-shadow: var(--app-shadow);
-}
-
-.publish-dialog[open] {
-	display: flex;
-	flex-direction: column;
-}
-
-.publish-dialog::backdrop {
-	background: rgb(0 0 0 / 18%);
-}
-
-.publish-header {
-	display: flex;
-	align-items: center;
-	gap: 8px;
-	padding: 12px 12px 10px 16px;
-	border-bottom: 1px solid var(--app-border);
-	color: var(--app-accent);
-}
-
-.publish-header h2 {
-	margin: 0;
-	color: var(--app-text);
-	font-size: 15px;
-}
-
-.publish-spacer {
-	flex: 1;
-}
-
-.publish-body {
-	overflow-y: auto;
-	padding: 14px 16px 16px;
 }
 
 .publish-form,
@@ -9163,33 +8312,19 @@ textarea.jira-worklog-input {
 
 .publish-label {
 	color: var(--app-muted);
-	font-size: 12px;
+	font-size: var(--app-font-sm);
 	font-weight: 600;
 }
 
 .publish-input {
-	box-sizing: border-box;
 	width: 100%;
-	padding: 7px 10px;
-	border: 1px solid var(--app-border);
-	border-radius: 8px;
-	background: var(--app-surface);
-	color: var(--app-text);
-	font: inherit;
-	font-size: 14px;
-}
-
-.publish-input:focus {
-	border-color: var(--app-accent);
-	outline: none;
-	box-shadow: 0 0 0 3px var(--app-pressed);
 }
 
 .publish-check {
 	display: flex;
 	align-items: center;
 	gap: 8px;
-	font-size: 13px;
+	font-size: var(--app-font-base);
 	cursor: pointer;
 }
 
@@ -9218,7 +8353,7 @@ textarea.jira-worklog-input {
 	overflow-y: auto;
 	padding: 4px;
 	border: 1px solid var(--app-border);
-	border-radius: 8px;
+	border-radius: var(--app-radius);
 	background: var(--app-surface);
 }
 
@@ -9241,7 +8376,7 @@ textarea.jira-worklog-input {
 	height: 20px;
 	padding: 0;
 	border: 0;
-	border-radius: 5px;
+	border-radius: var(--app-radius-sm);
 	background: none;
 	color: var(--app-muted);
 	cursor: pointer;
@@ -9271,11 +8406,11 @@ textarea.jira-worklog-input {
 	overflow: hidden;
 	padding: 4px 8px;
 	border: 0;
-	border-radius: 6px;
+	border-radius: var(--app-radius);
 	background: none;
 	color: var(--app-text);
 	font: inherit;
-	font-size: 13px;
+	font-size: var(--app-font-base);
 	text-align: left;
 	text-overflow: ellipsis;
 	white-space: nowrap;
@@ -9308,7 +8443,7 @@ textarea.jira-worklog-input {
 .publish-note {
 	padding: 4px 8px;
 	color: var(--app-muted);
-	font-size: 12px;
+	font-size: var(--app-font-sm);
 }
 
 .publish-error {
@@ -9319,12 +8454,12 @@ textarea.jira-worklog-input {
 .publish-files {
 	margin: 0;
 	color: var(--app-muted);
-	font-size: 12px;
+	font-size: var(--app-font-sm);
 }
 
 .publish-status {
 	margin: 0;
-	font-size: 12px;
+	font-size: var(--app-font-sm);
 }
 
 .publish-status:empty {
@@ -9335,21 +8470,10 @@ textarea.jira-worklog-input {
 	color: var(--app-error);
 }
 
-.publish-actions {
-	display: flex;
-	justify-content: flex-end;
-	gap: 8px;
-}
-
-.publish-submit:disabled {
-	opacity: 0.6;
-	cursor: progress;
-}
-
 .publish-done-title {
 	margin: 0;
 	color: var(--app-ok);
-	font-size: 15px;
+	font-size: var(--app-font-lg);
 	font-weight: 600;
 }
 
@@ -9391,9 +8515,9 @@ textarea.jira-worklog-input {
 .mode-share-status {
 	margin: 0;
 	padding: 6px 10px;
-	border-radius: 6px;
+	border-radius: var(--app-radius);
 	background: color-mix(in srgb, var(--app-accent) 10%, transparent);
-	font-size: 12px;
+	font-size: var(--app-font-sm);
 	overflow-wrap: anywhere;
 }
 
@@ -9404,24 +8528,13 @@ textarea.jira-worklog-input {
 	column-gap: 12px;
 	padding: 9px 12px;
 	border: 1px solid var(--app-border);
-	border-radius: 10px;
+	border-radius: var(--app-radius-lg);
 	background: var(--app-surface);
 	color: var(--app-text);
 	font: inherit;
 	text-align: start;
 	cursor: pointer;
 	transition: border-color 120ms ease;
-}
-
-.mode-tab-new,
-.mode-tab-import {
-	grid-template-columns: auto auto;
-	column-gap: 8px;
-	padding: 7px 12px;
-}
-
-.mode-tabs-more .mode-tab-icon {
-	grid-row: auto;
 }
 
 .mode-tab:hover {
@@ -9446,7 +8559,7 @@ textarea.jira-worklog-input {
 
 .mode-tab-label {
 	overflow: hidden;
-	font-size: 13px;
+	font-size: var(--app-font-base);
 	font-weight: 600;
 	text-overflow: ellipsis;
 	white-space: nowrap;
@@ -9457,7 +8570,7 @@ textarea.jira-worklog-input {
 	grid-row: 2;
 	overflow: hidden;
 	color: var(--app-muted);
-	font-size: 12px;
+	font-size: var(--app-font-sm);
 	text-overflow: ellipsis;
 	white-space: nowrap;
 }
@@ -9470,7 +8583,7 @@ textarea.jira-worklog-input {
 	grid-column: 3;
 	grid-row: 1 / span 2;
 	color: var(--app-muted);
-	font-size: 12px;
+	font-size: var(--app-font-sm);
 }
 
 /* An arrow into what the row opens. */
@@ -9492,11 +8605,11 @@ textarea.jira-worklog-input {
 	margin-inline-start: -8px;
 	padding: 4px 8px;
 	border: 0;
-	border-radius: 6px;
+	border-radius: var(--app-radius);
 	background: none;
 	color: var(--app-accent-ink);
 	font: inherit;
-	font-size: 13px;
+	font-size: var(--app-font-base);
 	font-weight: 600;
 	cursor: pointer;
 }
@@ -9522,7 +8635,7 @@ textarea.jira-worklog-input {
 	gap: 16px;
 	padding: 16px;
 	border: 1px solid var(--app-border);
-	border-radius: 12px;
+	border-radius: var(--app-radius-lg);
 	background: var(--app-raised);
 }
 
@@ -9540,7 +8653,7 @@ textarea.jira-worklog-input {
 	justify-content: center;
 	width: 38px;
 	height: 38px;
-	border-radius: 10px;
+	border-radius: var(--app-radius-lg);
 	background: var(--app-accent);
 	color: var(--app-accent-text);
 }
@@ -9554,7 +8667,7 @@ textarea.jira-worklog-input {
 h3.mode-panel-name {
 	margin: 0;
 	color: var(--app-text);
-	font-size: 16px;
+	font-size: var(--app-font-lg);
 	letter-spacing: normal;
 	text-transform: none;
 }
@@ -9562,14 +8675,14 @@ h3.mode-panel-name {
 .mode-panel-hint {
 	margin: 2px 0 0;
 	color: var(--app-muted);
-	font-size: 12px;
+	font-size: var(--app-font-sm);
 }
 
 .mode-offered {
 	display: flex;
 	align-items: center;
 	gap: 10px;
-	font-size: 13px;
+	font-size: var(--app-font-base);
 	cursor: pointer;
 }
 
@@ -9579,17 +8692,10 @@ h3.mode-panel-name {
 	gap: 8px;
 }
 
-.mode-section h4 {
-	margin: 0;
-	color: var(--app-muted);
-	font-size: 12px;
-	font-weight: 600;
-}
-
 .mode-section-hint {
 	margin: -4px 0 2px;
 	color: var(--app-muted);
-	font-size: 12px;
+	font-size: var(--app-font-sm);
 }
 
 .mode-steps {
@@ -9607,7 +8713,7 @@ h3.mode-panel-name {
 	gap: 8px;
 	padding: 6px 8px;
 	border: 1px solid var(--app-line-soft);
-	border-radius: 10px;
+	border-radius: var(--app-radius-lg);
 	background: var(--app-surface);
 	transition: opacity 120ms ease;
 }
@@ -9630,7 +8736,7 @@ h3.mode-panel-name {
 	border-radius: 50%;
 	background: var(--app-hover);
 	color: var(--app-muted);
-	font-size: 11px;
+	font-size: var(--app-font-xs);
 	font-weight: 700;
 	font-variant-numeric: tabular-nums;
 }
@@ -9648,17 +8754,17 @@ h3.mode-panel-name {
 	background: none;
 	color: var(--app-text);
 	font: inherit;
-	font-size: 13px;
+	font-size: var(--app-font-base);
 	text-align: left;
 	cursor: pointer;
 }
 
 .mode-badge {
 	padding: 0 6px;
-	border-radius: 999px;
+	border-radius: var(--app-pill);
 	background: var(--app-pressed);
 	color: var(--app-accent-ink);
-	font-size: 10px;
+	font-size: var(--app-font-xs);
 	font-weight: 700;
 }
 
@@ -9679,11 +8785,11 @@ h3.mode-panel-name {
 	flex: none;
 	padding: 1px 8px;
 	border: 1px solid var(--app-border);
-	border-radius: 999px;
+	border-radius: var(--app-pill);
 	background: var(--app-surface);
 	color: var(--app-muted);
 	font: inherit;
-	font-size: 11px;
+	font-size: var(--app-font-xs);
 	font-weight: 600;
 	cursor: pointer;
 }
@@ -9720,7 +8826,7 @@ h3.mode-panel-name {
 .mode-run-order {
 	margin: 2px 0 0;
 	color: var(--app-muted);
-	font-size: 12px;
+	font-size: var(--app-font-sm);
 	font-variant-numeric: tabular-nums;
 }
 
@@ -9728,30 +8834,6 @@ h3.mode-panel-name {
 	display: inline-flex;
 	flex: none;
 	gap: 2px;
-}
-
-.mode-icon-button {
-	display: inline-flex;
-	align-items: center;
-	justify-content: center;
-	width: 26px;
-	height: 26px;
-	padding: 0;
-	border: 0;
-	border-radius: 6px;
-	background: none;
-	color: var(--app-muted);
-	cursor: pointer;
-}
-
-.mode-icon-button:hover:not(:disabled) {
-	background: var(--app-hover);
-	color: var(--app-text);
-}
-
-.mode-icon-button:disabled {
-	opacity: 0.3;
-	cursor: default;
 }
 
 .mode-icon {
@@ -9771,28 +8853,7 @@ h3.mode-panel-name {
 
 .mode-step-text {
 	resize: vertical;
-	font-size: 13px;
-}
-
-.mode-add {
-	display: inline-flex;
-	align-items: center;
-	justify-self: start;
-	gap: 6px;
-	padding: 6px 12px;
-	border: 1px dashed var(--app-border);
-	border-radius: 999px;
-	background: none;
-	color: var(--app-accent);
-	font: inherit;
-	font-size: 13px;
-	font-weight: 600;
-	cursor: pointer;
-}
-
-.mode-add:hover {
-	border-color: var(--app-accent);
-	background: var(--app-pressed);
+	font-size: var(--app-font-base);
 }
 
 .mode-options {
@@ -9808,7 +8869,7 @@ h3.mode-panel-name {
 
 .mode-label {
 	color: var(--app-muted);
-	font-size: 12px;
+	font-size: var(--app-font-sm);
 	font-weight: 600;
 }
 
@@ -9818,7 +8879,7 @@ h3.mode-panel-name {
 	gap: 4px;
 	padding: 3px;
 	border: 1px solid var(--app-border);
-	border-radius: 999px;
+	border-radius: var(--app-pill);
 	background: var(--app-surface);
 	justify-self: start;
 }
@@ -9826,11 +8887,11 @@ h3.mode-panel-name {
 .mode-pill {
 	padding: 4px 12px;
 	border: 0;
-	border-radius: 999px;
+	border-radius: var(--app-pill);
 	background: none;
 	color: var(--app-text);
 	font: inherit;
-	font-size: 12px;
+	font-size: var(--app-font-sm);
 	cursor: pointer;
 }
 
@@ -9874,7 +8935,7 @@ h3.mode-panel-name {
 	position: relative;
 	width: 100%;
 	height: 100%;
-	border-radius: 999px;
+	border-radius: var(--app-pill);
 	background: var(--app-border);
 	transition: background 150ms ease;
 }
@@ -9907,14 +8968,14 @@ h3.mode-panel-name {
 
 .mode-preview {
 	border: 1px solid var(--app-border);
-	border-radius: 10px;
+	border-radius: var(--app-radius-lg);
 	background: var(--app-surface);
 }
 
 .mode-preview-summary {
 	padding: 8px 12px;
 	color: var(--app-muted);
-	font-size: 12px;
+	font-size: var(--app-font-sm);
 	font-weight: 600;
 	cursor: pointer;
 }
@@ -9925,7 +8986,7 @@ h3.mode-panel-name {
 	padding: 0 12px 12px;
 	overflow: auto;
 	color: var(--app-text);
-	font-size: 12px;
+	font-size: var(--app-font-sm);
 	line-height: 1.5;
 	white-space: pre-wrap;
 }
@@ -9942,31 +9003,9 @@ h3.mode-panel-name {
 
 /* --- The user's own modes in Settings ------------------------------------------------- */
 
-.mode-tab-new,
-.mode-tab-import {
-	align-content: center;
-	border-style: dashed;
-	background: none;
-	color: var(--app-accent);
-}
-
-.mode-tab-new .mode-tab-label,
-.mode-tab-import .mode-tab-label {
-	color: var(--app-accent);
-}
-
 .custom-mode {
 	display: grid;
 	gap: 16px;
-}
-
-.custom-remove {
-	border-color: var(--app-error);
-	color: var(--app-error);
-}
-
-.custom-remove:hover {
-	background: var(--app-error-bg);
 }
 
 .custom-icons {
@@ -9982,7 +9021,7 @@ h3.mode-panel-name {
 	width: 34px;
 	height: 34px;
 	border: 1px solid var(--app-border);
-	border-radius: 9px;
+	border-radius: var(--app-radius);
 	background: var(--app-surface);
 	color: var(--app-text);
 	cursor: pointer;
@@ -10005,7 +9044,7 @@ h3.mode-panel-name {
 	overflow-y: auto;
 	padding: 4px;
 	border: 1px solid var(--app-border);
-	border-radius: 10px;
+	border-radius: var(--app-radius-lg);
 	background: var(--app-surface);
 }
 
@@ -10018,8 +9057,8 @@ h3.mode-panel-name {
 	align-items: flex-start;
 	gap: 8px;
 	padding: 6px 8px;
-	border-radius: 7px;
-	font-size: 12px;
+	border-radius: var(--app-radius);
+	font-size: var(--app-font-sm);
 	cursor: pointer;
 }
 
@@ -10043,7 +9082,7 @@ h3.mode-panel-name {
 
 .custom-tool-name {
 	color: var(--app-accent);
-	font-size: 12px;
+	font-size: var(--app-font-sm);
 	font-weight: 600;
 }
 
@@ -10061,7 +9100,7 @@ h3.mode-panel-name {
 	gap: 10px;
 	padding: 12px;
 	border: 1px solid var(--app-border);
-	border-radius: 10px;
+	border-radius: var(--app-radius-lg);
 	background: var(--app-surface);
 }
 
@@ -10089,7 +9128,7 @@ h3.mode-panel-name {
 
 .mcp-card textarea {
 	font-family: ui-monospace, monospace;
-	font-size: 12px;
+	font-size: var(--app-font-sm);
 }
 
 /* In a server's head, the connection's pills speak for themselves. */
@@ -10097,7 +9136,7 @@ h3.mode-panel-name {
 	display: none;
 }
 
-.mcp-card-head .mode-icon-button {
+.mcp-card-head .icon-button {
 	margin-left: auto;
 }
 
@@ -10120,7 +9159,7 @@ h3.mode-panel-name {
 	min-width: 0;
 	padding: 9px 12px;
 	border: 1px solid var(--app-border);
-	border-radius: 10px;
+	border-radius: var(--app-radius-lg);
 	background: var(--app-surface);
 	color: var(--app-text);
 	font: inherit;
@@ -10143,7 +9182,7 @@ h3.mode-panel-name {
 	align-items: center;
 	gap: 6px;
 	min-width: 0;
-	font-size: 13px;
+	font-size: var(--app-font-base);
 	font-weight: 600;
 }
 
@@ -10186,7 +9225,7 @@ h3.mode-panel-name {
 	min-width: 0;
 	overflow: hidden;
 	color: var(--app-muted);
-	font-size: 11px;
+	font-size: var(--app-font-xs);
 	text-overflow: ellipsis;
 	white-space: nowrap;
 }
@@ -10195,9 +9234,9 @@ h3.mode-panel-name {
 	flex: none;
 	padding: 0 6px;
 	border: 1px solid var(--app-border);
-	border-radius: 999px;
+	border-radius: var(--app-pill);
 	color: var(--app-muted);
-	font-size: 10px;
+	font-size: var(--app-font-xs);
 	line-height: 16px;
 }
 
@@ -10218,7 +9257,7 @@ h3.mode-panel-name {
 
 .mcp-tools-status {
 	color: var(--app-muted);
-	font-size: 12px;
+	font-size: var(--app-font-sm);
 	white-space: pre-wrap;
 }
 
@@ -10265,12 +9304,12 @@ h3.mode-panel-name {
 }
 
 .mcp-tool-name {
-	font-size: 12px;
+	font-size: var(--app-font-sm);
 }
 
 .mcp-tool-description {
 	color: var(--app-muted);
-	font-size: 12px;
+	font-size: var(--app-font-sm);
 	overflow-wrap: anywhere;
 }
 
@@ -10279,7 +9318,7 @@ h3.mode-panel-name {
 	gap: 6px;
 	padding: 10px 12px;
 	border: 1px solid var(--app-error);
-	border-radius: 8px;
+	border-radius: var(--app-radius);
 }
 
 .mcp-missing[hidden] {
@@ -10297,7 +9336,7 @@ h3.mode-panel-name {
 
 .mcp-missing-text {
 	margin: 0;
-	font-size: 12px;
+	font-size: var(--app-font-sm);
 	color: var(--app-muted);
 	overflow-wrap: anywhere;
 }
@@ -10316,13 +9355,6 @@ h3.mode-panel-name {
 	gap: 8px;
 }
 
-.mcp-presets-summary {
-	color: var(--app-accent);
-	font-size: 13px;
-	font-weight: 600;
-	cursor: pointer;
-}
-
 .mcp-preset-list {
 	display: grid;
 	grid-template-columns: repeat(auto-fill, minmax(min(220px, 100%), 1fr));
@@ -10335,7 +9367,7 @@ h3.mode-panel-name {
 	gap: 4px;
 	padding: 10px 12px;
 	border: 1px solid var(--app-border);
-	border-radius: 10px;
+	border-radius: var(--app-radius-lg);
 	background: var(--app-surface);
 }
 
@@ -10351,19 +9383,19 @@ h3.mode-panel-name {
 }
 
 .mcp-preset-name {
-	font-size: 13px;
+	font-size: var(--app-font-base);
 	font-weight: 600;
 }
 
 .mcp-preset-kind {
 	margin-left: auto;
 	color: var(--app-muted);
-	font-size: 11px;
+	font-size: var(--app-font-xs);
 }
 
 .mcp-preset-text {
 	color: var(--app-muted);
-	font-size: 12px;
+	font-size: var(--app-font-sm);
 	line-height: 1.4;
 }
 
@@ -10381,11 +9413,11 @@ h3.mode-panel-name {
 	gap: 4px;
 	padding: 3px 10px;
 	border: 1px solid var(--app-border);
-	border-radius: 999px;
+	border-radius: var(--app-pill);
 	background: none;
 	color: var(--app-accent);
 	font: inherit;
-	font-size: 12px;
+	font-size: var(--app-font-sm);
 	font-weight: 600;
 	cursor: pointer;
 }
@@ -10396,7 +9428,7 @@ h3.mode-panel-name {
 }
 
 .mcp-preset-help {
-	font-size: 12px;
+	font-size: var(--app-font-sm);
 }
 
 .mcp-guide-panel {
@@ -10405,19 +9437,19 @@ h3.mode-panel-name {
 	gap: 8px;
 	padding: 12px 14px;
 	border: 1px solid var(--app-accent);
-	border-radius: 10px;
+	border-radius: var(--app-radius-lg);
 	background: var(--app-surface);
 }
 
 .mcp-guide-title {
 	margin: 0;
-	font-size: 14px;
+	font-size: var(--app-font-base);
 }
 
 .mcp-guide {
 	display: grid;
 	gap: 8px;
-	font-size: 13px;
+	font-size: var(--app-font-base);
 	line-height: 1.5;
 }
 
@@ -10449,10 +9481,10 @@ h3.mode-panel-name {
 	padding: 8px 10px;
 	overflow: auto;
 	border: 1px solid var(--app-border);
-	border-radius: 7px;
+	border-radius: var(--app-radius);
 	background: var(--app-raised);
 	font-family: ui-monospace, monospace;
-	font-size: 12px;
+	font-size: var(--app-font-sm);
 	line-height: 1.45;
 	white-space: pre;
 }
@@ -10464,13 +9496,6 @@ h3.mode-panel-name {
 .mcp-card-guide {
 	display: grid;
 	gap: 8px;
-}
-
-.mcp-guide-summary {
-	color: var(--app-accent);
-	font-size: 13px;
-	font-weight: 600;
-	cursor: pointer;
 }
 
 /* The empty document's hint wraps inside the page instead of running past its
@@ -10545,7 +9570,7 @@ h3.mode-panel-name {
 	padding-top: 1.75em;
 	border-top: 1px solid var(--app-border);
 	color: var(--app-text);
-	font-size: 13px;
+	font-size: var(--app-font-base);
 	animation: start-in 220ms ease-out;
 }
 
@@ -10563,7 +9588,7 @@ h3.mode-panel-name {
 .start-title {
 	margin: 0 0 14px;
 	color: var(--app-muted);
-	font-size: 13px;
+	font-size: var(--app-font-base);
 }
 
 .start-actions {
@@ -10588,7 +9613,7 @@ h3.mode-panel-name {
 	min-width: 0;
 	padding: 10px 12px;
 	border: 1px solid var(--app-border);
-	border-radius: 10px;
+	border-radius: var(--app-radius-lg);
 	background: var(--app-surface);
 	color: inherit;
 	font: inherit;
@@ -10621,7 +9646,7 @@ h3.mode-panel-name {
 	justify-content: center;
 	width: 32px;
 	height: 32px;
-	border-radius: 8px;
+	border-radius: var(--app-radius);
 	background: color-mix(in srgb, var(--app-accent) 12%, transparent);
 	color: var(--app-accent-ink);
 }
@@ -10642,7 +9667,7 @@ h3.mode-panel-name {
 
 .start-action-hint {
 	color: var(--app-muted);
-	font-size: 12px;
+	font-size: var(--app-font-sm);
 	line-height: 1.3;
 }
 
@@ -10657,7 +9682,7 @@ h3.mode-panel-name {
 .start-heading {
 	margin: 0 0 6px;
 	color: var(--app-muted);
-	font-size: 12px;
+	font-size: var(--app-font-sm);
 	font-weight: 600;
 }
 
@@ -10676,7 +9701,7 @@ h3.mode-panel-name {
 	min-width: 0;
 	padding: 6px 8px;
 	border: 0;
-	border-radius: 6px;
+	border-radius: var(--app-radius);
 	background: none;
 	color: inherit;
 	font: inherit;
@@ -10695,7 +9720,7 @@ h3.mode-panel-name {
 
 .start-recent-name {
 	flex: none;
-	max-width: 50%;
+	max-width: 40%;
 	overflow: hidden;
 	font-weight: 500;
 	text-overflow: ellipsis;
@@ -10707,7 +9732,7 @@ h3.mode-panel-name {
 	min-width: 0;
 	overflow: hidden;
 	color: var(--app-muted);
-	font-size: 12px;
+	font-size: var(--app-font-sm);
 	text-overflow: ellipsis;
 	white-space: nowrap;
 }
@@ -10771,38 +9796,14 @@ dialog[open]::backdrop {
 }
 
 .files-empty-action {
-	display: inline-flex;
-	align-items: center;
 	align-self: flex-start;
-	gap: 6px;
 	margin: 0 12px 8px;
-	padding: 5px 12px 5px 10px;
-	border: 1px solid var(--app-border);
-	border-radius: 6px;
-	background: var(--app-raised);
-	color: var(--app-text);
-	font: inherit;
-	font-size: 12px;
-	cursor: pointer;
-}
-
-.files-empty-action:hover {
-	border-color: color-mix(in srgb, var(--app-accent) 45%, var(--app-border));
-}
-
-.files-empty-action:focus-visible {
-	outline: var(--app-focus-ring);
-	outline-offset: 1px;
 }
 
 .files-empty-action > svg.icon {
 	width: 15px;
 	height: 15px;
 	color: var(--app-accent);
-}
-
-.files-empty-action[hidden] {
-	display: none;
 }
 
 /* --- Command palette (F1): the menu's commands by name --------------------------- */
@@ -10813,7 +9814,7 @@ dialog[open]::backdrop {
 	margin: 10vh auto auto;
 	padding: 6px;
 	border: 1px solid var(--app-border);
-	border-radius: 12px;
+	border-radius: var(--app-radius-lg);
 	background: var(--app-raised);
 	color: var(--app-text);
 	box-shadow: var(--app-shadow);
@@ -10821,7 +9822,7 @@ dialog[open]::backdrop {
 
 .command-palette::backdrop,
 .search-everywhere::backdrop {
-	background: rgb(0 0 0 / 18%);
+	background: var(--app-backdrop);
 }
 
 .palette-field {
@@ -10830,7 +9831,7 @@ dialog[open]::backdrop {
 	gap: 6px;
 	padding: 0 4px 0 10px;
 	border: 1px solid var(--app-border);
-	border-radius: 8px;
+	border-radius: var(--app-radius);
 	background: var(--app-surface);
 }
 
@@ -10853,7 +9854,7 @@ dialog[open]::backdrop {
 	background: none;
 	color: var(--app-text);
 	font: inherit;
-	font-size: 14px;
+	font-size: var(--app-font-base);
 	outline: none;
 }
 
@@ -10870,7 +9871,7 @@ dialog[open]::backdrop {
 .palette-section {
 	padding: 8px 10px 3px;
 	color: var(--app-muted);
-	font-size: 12px;
+	font-size: var(--app-font-sm);
 	font-weight: 600;
 	list-style: none;
 }
@@ -10887,10 +9888,10 @@ dialog[open]::backdrop {
 	margin: 6px -6px -6px;
 	padding: 6px 12px;
 	border-top: 1px solid var(--app-line-soft);
-	border-radius: 0 0 12px 12px;
+	border-radius: 0 0 var(--app-radius-lg) var(--app-radius-lg);
 	background: var(--app-surface);
 	color: var(--app-muted);
-	font-size: 11.5px;
+	font-size: var(--app-font-sm);
 }
 
 .palette-empty[hidden] {
@@ -10910,7 +9911,7 @@ dialog[open]::backdrop {
 	align-items: center;
 	gap: 10px;
 	padding: 7px 10px;
-	border-radius: 6px;
+	border-radius: var(--app-radius);
 	cursor: pointer;
 }
 
@@ -10953,7 +9954,7 @@ dialog[open]::backdrop {
 }
 
 .palette-icon > .icon-letter {
-	font-size: 13px;
+	font-size: var(--app-font-base);
 	line-height: 16px;
 }
 
@@ -10971,7 +9972,7 @@ dialog[open]::backdrop {
 	min-width: 0;
 	overflow: hidden;
 	color: var(--app-muted);
-	font-size: 12px;
+	font-size: var(--app-font-sm);
 	text-overflow: ellipsis;
 	white-space: nowrap;
 }
@@ -10981,11 +9982,11 @@ dialog[open]::backdrop {
 	padding: 1px 6px;
 	border: 1px solid var(--app-border);
 	border-bottom-width: 2px;
-	border-radius: 5px;
+	border-radius: var(--app-radius-sm);
 	background: var(--app-surface);
 	color: var(--app-muted);
 	font-family: inherit;
-	font-size: 11px;
+	font-size: var(--app-font-xs);
 	white-space: nowrap;
 }
 
@@ -10996,37 +9997,13 @@ dialog[open]::backdrop {
 }
 
 .se-tabs {
-	display: flex;
-	gap: 2px;
 	margin: 0 0 6px;
-}
-
-.se-tab {
-	padding: 4px 12px;
-	border: 0;
-	border-radius: 6px;
-	background: none;
-	color: var(--app-muted);
-	font: inherit;
-	font-size: 12.5px;
-	font-weight: 500;
-	cursor: pointer;
-}
-
-.se-tab:hover {
-	background: var(--app-hover);
-	color: var(--app-text);
-}
-
-.se-tab[aria-selected="true"] {
-	background: color-mix(in srgb, var(--app-accent) 16%, transparent);
-	color: var(--app-accent-ink);
 }
 
 .se-status {
 	flex: none;
 	color: var(--app-muted);
-	font-size: 11.5px;
+	font-size: var(--app-font-sm);
 }
 
 .search-everywhere .palette-list {
@@ -11042,7 +10019,7 @@ dialog[open]::backdrop {
 
 .search-everywhere mark,
 .find-in-files mark {
-	border-radius: 2px;
+	border-radius: var(--app-radius-sm);
 	background: color-mix(in srgb, var(--app-accent) 26%, transparent);
 	color: inherit;
 }
@@ -11050,7 +10027,7 @@ dialog[open]::backdrop {
 .se-text-line {
 	flex: 1;
 	font-family: ui-monospace, "Cascadia Code", Consolas, monospace;
-	font-size: 12px;
+	font-size: var(--app-font-sm);
 	font-weight: 400;
 }
 
@@ -11073,7 +10050,7 @@ dialog[open]::backdrop {
 	margin: 5vh auto auto;
 	padding: 0;
 	border: 1px solid var(--app-border);
-	border-radius: 12px;
+	border-radius: var(--app-radius-lg);
 	background: var(--app-raised);
 	color: var(--app-text);
 	box-shadow: var(--app-shadow);
@@ -11086,7 +10063,7 @@ dialog[open]::backdrop {
 }
 
 .find-in-files::backdrop {
-	background: rgb(0 0 0 / 18%);
+	background: var(--app-backdrop);
 }
 
 .fif-head {
@@ -11097,14 +10074,14 @@ dialog[open]::backdrop {
 }
 
 .fif-title {
-	font-size: 13.5px;
+	font-size: var(--app-font-base);
 }
 
 .fif-summary {
 	flex: 1;
 	min-width: 0;
 	color: var(--app-muted);
-	font-size: 12.5px;
+	font-size: var(--app-font-base);
 }
 
 .fif-mask-field {
@@ -11112,23 +10089,12 @@ dialog[open]::backdrop {
 	align-items: center;
 	gap: 6px;
 	color: var(--app-muted);
-	font-size: 12.5px;
+	font-size: var(--app-font-base);
 }
 
 .fif-mask {
 	width: 180px;
-	padding: 3px 8px;
-	border: 1px solid var(--app-border);
-	border-radius: 6px;
-	background: var(--app-surface);
-	color: var(--app-text);
-	font: inherit;
 	font-family: ui-monospace, "Cascadia Code", Consolas, monospace;
-	font-size: 12px;
-}
-
-.fif-mask:disabled {
-	opacity: 0.55;
 }
 
 .fif-field {
@@ -11138,7 +10104,7 @@ dialog[open]::backdrop {
 	margin: 0 14px;
 	padding: 0 6px 0 10px;
 	border: 1px solid var(--app-border);
-	border-radius: 8px;
+	border-radius: var(--app-radius);
 	background: var(--app-surface);
 }
 
@@ -11167,7 +10133,7 @@ dialog[open]::backdrop {
 	color: var(--app-text);
 	font: inherit;
 	font-family: ui-monospace, "Cascadia Code", Consolas, monospace;
-	font-size: 14px;
+	font-size: var(--app-font-base);
 	outline: none;
 }
 
@@ -11176,11 +10142,11 @@ dialog[open]::backdrop {
 	min-width: 28px;
 	padding: 3px 6px;
 	border: 1px solid transparent;
-	border-radius: 5px;
+	border-radius: var(--app-radius-sm);
 	background: none;
 	color: var(--app-muted);
 	font-family: ui-monospace, "Cascadia Code", Consolas, monospace;
-	font-size: 12px;
+	font-size: var(--app-font-sm);
 	font-weight: 600;
 	cursor: pointer;
 }
@@ -11227,7 +10193,7 @@ dialog[open]::backdrop {
 	align-items: center;
 	gap: 16px;
 	padding: 3px 8px;
-	border-radius: 5px;
+	border-radius: var(--app-radius-sm);
 	cursor: pointer;
 }
 
@@ -11244,7 +10210,7 @@ dialog[open]::backdrop {
 	min-width: 0;
 	overflow: hidden;
 	font-family: ui-monospace, "Cascadia Code", Consolas, monospace;
-	font-size: 12.5px;
+	font-size: var(--app-font-base);
 	text-overflow: ellipsis;
 	white-space: pre;
 }
@@ -11255,7 +10221,7 @@ dialog[open]::backdrop {
 	gap: 6px;
 	max-width: 38%;
 	color: var(--app-muted);
-	font-size: 12px;
+	font-size: var(--app-font-sm);
 }
 
 .fif-file {
@@ -11288,7 +10254,7 @@ dialog[open]::backdrop {
 	padding: 6px 14px;
 	border-bottom: 1px solid var(--app-border);
 	background: var(--app-surface);
-	font-size: 12.5px;
+	font-size: var(--app-font-base);
 }
 
 .fif-preview-title .icon {
@@ -11310,7 +10276,7 @@ dialog[open]::backdrop {
 	padding: 4px 0;
 	overflow: auto;
 	font-family: ui-monospace, "Cascadia Code", Consolas, monospace;
-	font-size: 12.5px;
+	font-size: var(--app-font-base);
 	line-height: 1.55;
 }
 
@@ -11350,7 +10316,7 @@ dialog[open]::backdrop {
 	border-top: 1px solid var(--app-border);
 	background: var(--app-surface);
 	color: var(--app-muted);
-	font-size: 11.5px;
+	font-size: var(--app-font-sm);
 }
 
 /* --- Status bar: the branch, and a save status that saves --------------------- */
@@ -11358,7 +10324,7 @@ dialog[open]::backdrop {
 .save-status[data-status="unsaved"],
 .save-status[data-status="error"] {
 	padding: 2px 8px;
-	border-radius: 999px;
+	border-radius: var(--app-pill);
 	cursor: pointer;
 }
 
@@ -11385,7 +10351,7 @@ dialog[open]::backdrop {
 	display: flex;
 	align-items: center;
 	gap: 2px;
-	border-radius: 6px;
+	border-radius: var(--app-radius);
 }
 
 .start-file:hover {
@@ -11411,7 +10377,7 @@ dialog[open]::backdrop {
 	margin-right: 2px;
 	padding: 0;
 	border: 0;
-	border-radius: 5px;
+	border-radius: var(--app-radius-sm);
 	background: none;
 	color: var(--app-muted);
 	cursor: pointer;
@@ -11469,7 +10435,7 @@ body {
 
 ::-webkit-scrollbar-thumb {
 	border: 3px solid transparent;
-	border-radius: 999px;
+	border-radius: var(--app-pill);
 	background: var(--app-scrollbar) padding-box;
 }
 
@@ -11485,7 +10451,7 @@ body {
 .ribbon-file {
 	margin: 4px 0 4px 6px;
 	padding: 0 16px;
-	border-radius: 7px;
+	border-radius: var(--app-radius);
 	box-shadow: 0 1px 2px rgb(0 0 0 / 12%);
 	transition: filter 120ms ease;
 }
@@ -11508,13 +10474,13 @@ body {
 	bottom: 0;
 	left: 10px;
 	height: 3px;
-	border-radius: 3px 3px 0 0;
+	border-radius: var(--app-radius-sm) var(--app-radius-sm) 0 0;
 	background: var(--app-accent);
 }
 
 /* Tabs: rounder, and the open one lifts a little off the strip. */
 .doc-tab {
-	border-radius: 8px 8px 0 0;
+	border-radius: var(--app-radius) var(--app-radius) 0 0;
 }
 
 .doc-tab[aria-selected="true"] {
@@ -11525,76 +10491,19 @@ body {
 
 /* Dialogs and menus: rounder, with the layered shadow. */
 dialog {
-	border-radius: 12px;
+	border-radius: var(--app-radius-lg);
 }
 
 .dock-menu,
 .files-menu,
 .jira-row-menu,
 .kalem-menu {
-	border-radius: 10px;
+	border-radius: var(--app-radius-lg);
 	box-shadow: var(--app-shadow);
 }
 
 .dock-menu-item {
-	border-radius: 6px;
-}
-
-/* Buttons and fields: a hair of depth, an edge that darkens under the pointer. */
-.jira-button,
-.link-card-button,
-.dialog-button,
-.confluence-primary {
-	box-shadow: 0 1px 2px rgb(0 0 0 / 5%);
-	transition:
-		background-color 120ms ease,
-		border-color 120ms ease;
-}
-
-.confluence-primary:hover:not(:disabled) {
-	background: color-mix(in srgb, var(--app-accent) 86%, var(--app-text));
-}
-
-:is(
-	.settings-search,
-	.settings-grid input[type="number"],
-	.settings-grid select,
-	.settings-proxy-manual .settings-grid input,
-	.tool-settings-filter,
-	.tool-setting select,
-	.typography-select,
-	.confluence-field input,
-	.confluence-space,
-	.confluence-pane-search,
-	.confluence-pane-space,
-	.files-search,
-	.jira-filter-select
-):hover:not(:disabled, :focus) {
-	border-color: color-mix(in srgb, var(--app-text) 24%, var(--app-border));
-}
-
-/* The field being typed in: the accent's edge and a soft ring, as the command palette's. */
-:is(
-	.settings-search,
-	.settings-grid input:not([type="checkbox"]),
-	.settings-grid select,
-	.tool-setting select,
-	.typography-select,
-	.typography-number,
-	.confluence-field input,
-	input.confluence-space,
-	.confluence-pane-search,
-	.confluence-pane-space,
-	.files-search,
-	.quick-open-input,
-	.attachments-filter,
-	.profile-field input[type="text"],
-	.profile-field textarea
-):focus {
-	border-color: var(--app-accent);
-	/* Contrast themes draw no shadow: they show this. */
-	outline: 2px solid transparent;
-	box-shadow: 0 0 0 3px color-mix(in srgb, var(--app-accent) 18%, transparent);
+	border-radius: var(--app-radius);
 }
 
 :where(a) {
@@ -11627,7 +10536,7 @@ input[type="search"]::-webkit-search-cancel-button:hover {
 		width: 16px;
 		height: 16px;
 		border: 1.5px solid color-mix(in srgb, var(--app-text) 38%, var(--app-raised));
-		border-radius: 5px;
+		border-radius: var(--app-radius-sm);
 		background: var(--app-raised);
 		transition:
 			background-color 120ms ease,
@@ -11687,7 +10596,7 @@ input[type="search"]::-webkit-search-cancel-button:hover {
 		width: 32px;
 		height: 18px;
 		border: 0;
-		border-radius: 999px;
+		border-radius: var(--app-pill);
 		background: color-mix(in srgb, var(--app-text) 34%, var(--app-raised));
 		place-content: center start;
 	}
@@ -11720,7 +10629,7 @@ input[type="search"]::-webkit-search-cancel-button:hover {
 
 	:is(.zoom-slider, .typography-slider)::-webkit-slider-runnable-track {
 		height: 4px;
-		border-radius: 999px;
+		border-radius: var(--app-pill);
 		background: color-mix(in srgb, var(--app-text) 18%, transparent);
 	}
 
@@ -11748,31 +10657,16 @@ input[type="search"]::-webkit-search-cancel-button:hover {
 	}
 }
 
-/* Buttons that do the main thing of their dialog. */
-.jira-button.primary {
-	box-shadow: 0 1px 2px rgb(0 0 0 / 14%);
-}
-
-.jira-button.primary:hover {
-	box-shadow: 0 1px 2px rgb(0 0 0 / 14%);
-	background: color-mix(in srgb, var(--app-accent) 86%, var(--app-text));
-}
-
 @media (prefers-reduced-motion: reduce) {
 	.ribbon-file,
 	.ribbon-tab,
 	.ribbon-button,
 	.ribbon-style,
 	.icon-button,
-	.jira-button,
-	.link-card-button,
-	.confluence-primary,
 	.settings-nav-item,
 	.side-pane-tab,
 	.status-chip,
 	.jira-row,
-	.jira-tab,
-	.network-tab,
 	.doc-tab,
 	.stripe-button {
 		transition: none;
@@ -11793,11 +10687,11 @@ input[type="search"]::-webkit-search-cancel-button:hover {
 	gap: 6px;
 	padding: 6px 6px 8px;
 	border: 1px solid var(--app-border);
-	border-radius: 10px;
+	border-radius: var(--app-radius-lg);
 	background: var(--app-surface);
 	color: var(--app-text);
 	font: inherit;
-	font-size: 12px;
+	font-size: var(--app-font-sm);
 	cursor: pointer;
 	transition:
 		border-color 120ms ease,
@@ -11833,7 +10727,7 @@ input[type="search"]::-webkit-search-cancel-button:hover {
 	grid-template-columns: 1fr 1fr;
 	height: 52px;
 	overflow: clip;
-	border-radius: 6px;
+	border-radius: var(--app-radius);
 	box-shadow: inset 0 0 0 1px rgb(0 0 0 / 10%);
 }
 
@@ -11854,13 +10748,13 @@ input[type="search"]::-webkit-search-cancel-button:hover {
 	gap: 4px;
 	margin: 6px 7px 0;
 	padding: 6px 5px;
-	border-radius: 2px 2px 0 0;
+	border-radius: var(--app-radius-sm) var(--app-radius-sm) 0 0;
 	background: var(--p-page);
 }
 
 .palette-preview-line {
 	height: 3px;
-	border-radius: 2px;
+	border-radius: var(--app-radius-sm);
 	background: var(--p-text);
 	opacity: 0.55;
 }
@@ -11877,7 +10771,7 @@ input[type="search"]::-webkit-search-cancel-button:hover {
 
 .palette-own-title {
 	margin: 0 0 6px;
-	font-size: 13px;
+	font-size: var(--app-font-base);
 }
 
 .palette-own {
@@ -11890,13 +10784,13 @@ input[type="search"]::-webkit-search-cancel-button:hover {
 
 .palette-own-head {
 	color: var(--app-muted);
-	font-size: 11px;
+	font-size: var(--app-font-xs);
 	font-weight: 600;
 	text-align: center;
 }
 
 .palette-own-name {
-	font-size: 13px;
+	font-size: var(--app-font-base);
 }
 
 .palette-color {
@@ -11905,7 +10799,7 @@ input[type="search"]::-webkit-search-cancel-button:hover {
 	height: 28px;
 	padding: 2px;
 	border: 1px solid var(--app-border);
-	border-radius: 6px;
+	border-radius: var(--app-radius);
 	background: var(--app-raised);
 	cursor: pointer;
 }
@@ -11916,7 +10810,7 @@ input[type="search"]::-webkit-search-cancel-button:hover {
 
 .palette-color::-webkit-color-swatch {
 	border: 0;
-	border-radius: 4px;
+	border-radius: var(--app-radius-sm);
 }
 
 /* --- Jira issue popup: sticky head, tabs, editable fields ---------------------- */
@@ -11944,7 +10838,7 @@ input[type="search"]::-webkit-search-cancel-button:hover {
 	background: none;
 	color: var(--app-muted);
 	font: inherit;
-	font-size: 12px;
+	font-size: var(--app-font-sm);
 	cursor: pointer;
 }
 
@@ -11992,7 +10886,7 @@ input[type="search"]::-webkit-search-cancel-button:hover {
 	height: 28px;
 	padding: 0 5px;
 	border: 0;
-	border-radius: 6px;
+	border-radius: var(--app-radius);
 	background: transparent;
 	color: var(--app-muted);
 	cursor: pointer;
@@ -12035,7 +10929,7 @@ input[type="search"]::-webkit-search-cancel-button:hover {
 .jira-issue-top .jira-title {
 	display: -webkit-box;
 	overflow: hidden;
-	font-size: 17px;
+	font-size: var(--app-font-xl);
 	-webkit-box-orient: vertical;
 	-webkit-line-clamp: 2;
 }
@@ -12044,47 +10938,8 @@ input[type="search"]::-webkit-search-cancel-button:hover {
 	position: sticky;
 	top: calc(var(--jira-top, 0px) - 14px);
 	z-index: 3;
-	display: flex;
-	gap: 2px;
 	margin: 4px -16px 0;
-	padding: 0 16px;
-	overflow-x: auto;
-	border-bottom: 1px solid var(--app-line-soft);
-	background: var(--app-raised);
-	scrollbar-width: none;
-}
-
-.jira-tab {
-	flex: none;
-	padding: 4px 10px;
-	border: 0;
-	background: none;
-	color: var(--app-muted);
-	font: inherit;
-	font-size: 13px;
-	font-weight: 600;
-	white-space: nowrap;
-	cursor: pointer;
-	margin: 5px 0;
-	border-radius: 6px;
-	transition:
-		background-color 120ms ease,
-		color 120ms ease;
-}
-
-.jira-tab:hover {
-	color: var(--app-text);
-	background: var(--app-hover);
-}
-
-.jira-tab[aria-selected="true"] {
-	color: var(--app-accent-ink);
-	background: var(--app-pressed);
-}
-
-.jira-tab:focus-visible {
-	outline: var(--app-focus-ring);
-	outline-offset: -2px;
+	padding: 0 6px;
 }
 
 .jira-tab-panel {
@@ -12109,7 +10964,7 @@ input[type="search"]::-webkit-search-cancel-button:hover {
 	flex-wrap: wrap;
 	gap: 4px 14px;
 	color: var(--app-muted);
-	font-size: 12.5px;
+	font-size: var(--app-font-base);
 }
 
 .jira-meta:empty {
@@ -12136,10 +10991,10 @@ input[type="search"]::-webkit-search-cancel-button:hover {
 .jira-edit-error {
 	margin: 0;
 	padding: 6px 10px;
-	border-radius: 6px;
+	border-radius: var(--app-radius);
 	background: var(--app-error-bg);
 	color: var(--app-error);
-	font-size: 12.5px;
+	font-size: var(--app-font-base);
 }
 
 .jira-edit-error[hidden] {
@@ -12214,7 +11069,7 @@ input[type="search"]::-webkit-search-cancel-button:hover {
 	height: 20px;
 	padding: 0;
 	border: 0;
-	border-radius: 4px;
+	border-radius: var(--app-radius-sm);
 	background: none;
 	color: var(--app-muted);
 	cursor: pointer;
@@ -12242,7 +11097,7 @@ input[type="search"]::-webkit-search-cancel-button:hover {
 
 .jira-dialog .jira-fields dt {
 	color: var(--app-muted);
-	font-size: 12.5px;
+	font-size: var(--app-font-base);
 	font-weight: 400;
 	letter-spacing: 0;
 	text-transform: none;
@@ -12270,11 +11125,11 @@ input[type="search"]::-webkit-search-cancel-button:hover {
 	min-height: 28px;
 	padding: 2px 9px 2px 11px;
 	border: 1px solid var(--app-border);
-	border-radius: 999px;
+	border-radius: var(--app-pill);
 	background: var(--app-raised);
 	color: var(--app-text);
 	font: inherit;
-	font-size: 13px;
+	font-size: var(--app-font-base);
 	cursor: pointer;
 }
 
@@ -12347,7 +11202,7 @@ input[type="search"]::-webkit-search-cancel-button:hover {
 	max-width: min(340px, 80vw);
 	overflow: hidden;
 	border: 1px solid var(--app-border);
-	border-radius: 10px;
+	border-radius: var(--app-radius-lg);
 	background: var(--app-raised);
 	box-shadow: var(--app-shadow);
 }
@@ -12358,13 +11213,6 @@ input[type="search"]::-webkit-search-cancel-button:hover {
 
 .jira-picker-search {
 	margin: 6px;
-	padding: 5px 8px;
-	border: 1px solid var(--app-border);
-	border-radius: 6px;
-	background: var(--app-surface);
-	color: var(--app-text);
-	font: inherit;
-	font-size: 13px;
 }
 
 .jira-picker-list {
@@ -12380,7 +11228,7 @@ input[type="search"]::-webkit-search-cancel-button:hover {
 	align-items: center;
 	gap: 8px;
 	padding: 7px 12px;
-	font-size: 13px;
+	font-size: var(--app-font-base);
 	cursor: pointer;
 }
 
@@ -12416,7 +11264,7 @@ input[type="search"]::-webkit-search-cancel-button:hover {
 	margin: 0;
 	padding: 8px 12px;
 	color: var(--app-muted);
-	font-size: 12.5px;
+	font-size: var(--app-font-base);
 }
 
 .jira-picker-status[hidden] {
@@ -12439,11 +11287,11 @@ input[type="search"]::-webkit-search-cancel-button:hover {
 	min-height: 28px;
 	padding: 2px 6px 2px 11px;
 	border: 1px solid var(--app-border);
-	border-radius: 999px;
+	border-radius: var(--app-pill);
 	background: var(--app-raised);
 	color: var(--app-text);
 	font: inherit;
-	font-size: 13px;
+	font-size: var(--app-font-base);
 }
 
 .jira-label-chip > span {
@@ -12509,11 +11357,11 @@ input[type="search"]::-webkit-search-cancel-button:hover {
 	min-height: 28px;
 	padding: 2px 11px;
 	border: 1px dashed var(--app-accent);
-	border-radius: 999px;
+	border-radius: var(--app-pill);
 	background: var(--app-raised);
 	color: var(--app-text);
 	font: inherit;
-	font-size: 13px;
+	font-size: var(--app-font-base);
 	outline: none;
 }
 
@@ -12528,41 +11376,16 @@ input[type="search"]::-webkit-search-cancel-button:hover {
 
 .jira-all-fields > summary {
 	color: var(--app-muted);
-	font-size: 12.5px;
+	font-size: var(--app-font-base);
 	font-weight: 600;
 	cursor: pointer;
-}
-
-.jira-all-fields > summary,
-.mode-preview-summary {
-	display: flex;
-	align-items: center;
-	gap: 8px;
-	list-style: none;
-}
-
-.jira-all-fields > summary::before,
-.mode-preview-summary::before {
-	content: "";
-	flex: none;
-	width: 5px;
-	height: 5px;
-	margin-inline: 2px;
-	border-right: 1.5px solid currentcolor;
-	border-bottom: 1.5px solid currentcolor;
-	transform: rotate(-45deg);
-}
-
-.jira-all-fields[open] > summary::before,
-[open] > .mode-preview-summary::before {
-	transform: rotate(45deg);
 }
 
 .jira-all-fields-list {
 	display: grid;
 	gap: 6px;
 	margin: 8px 0 0;
-	font-size: 13px;
+	font-size: var(--app-font-base);
 }
 
 .jira-all-fields-list dt {
@@ -12600,13 +11423,13 @@ input[type="search"]::-webkit-search-cancel-button:hover {
 	padding: 6px 14px 6px 18px;
 	background: var(--app-surface);
 	color: var(--app-muted);
-	font-size: 12px;
+	font-size: var(--app-font-sm);
 	clip-path: polygon(0 0, calc(100% - 9px) 0, 100% 50%, calc(100% - 9px) 100%, 0 100%, 9px 50%);
 }
 
 .jira-journey-step:first-child {
 	padding-left: 12px;
-	border-radius: 6px 0 0 6px;
+	border-radius: var(--app-radius) 0 0 var(--app-radius);
 	clip-path: polygon(0 0, calc(100% - 9px) 0, 100% 50%, calc(100% - 9px) 100%, 0 100%);
 }
 
@@ -12647,7 +11470,7 @@ input[type="search"]::-webkit-search-cancel-button:hover {
 }
 
 .jira-journey-days {
-	font-size: 11px;
+	font-size: var(--app-font-xs);
 	opacity: 0.85;
 }
 
@@ -12659,7 +11482,7 @@ input[type="search"]::-webkit-search-cancel-button:hover {
 
 .jira-dialog section.jira-section > h3 {
 	margin: 0;
-	font-size: 12px;
+	font-size: var(--app-font-sm);
 }
 
 .jira-comments {
@@ -12678,11 +11501,11 @@ input[type="search"]::-webkit-search-cancel-button:hover {
 .jira-filter-chip {
 	padding: 3px 10px;
 	border: 1px solid var(--app-border);
-	border-radius: 999px;
+	border-radius: var(--app-pill);
 	background: var(--app-raised);
 	color: var(--app-text);
 	font: inherit;
-	font-size: 12.5px;
+	font-size: var(--app-font-base);
 	cursor: pointer;
 }
 
@@ -12694,18 +11517,6 @@ input[type="search"]::-webkit-search-cancel-button:hover {
 	border-color: color-mix(in srgb, var(--app-accent) 32%, transparent);
 	background: var(--app-pressed);
 	color: var(--app-accent-ink);
-}
-
-.jira-filter-select {
-	max-width: 100%;
-	min-width: 0;
-	padding: 3px 8px;
-	border: 1px solid var(--app-border);
-	border-radius: 999px;
-	background: var(--app-raised);
-	color: var(--app-text);
-	font: inherit;
-	font-size: 12.5px;
 }
 
 .jira-comment-list {
@@ -12736,32 +11547,14 @@ input[type="search"]::-webkit-search-cancel-button:hover {
 	min-width: 0;
 	min-height: 38px;
 	max-height: 200px;
-	padding: 8px 10px;
-	border: 1px solid var(--app-border);
-	border-radius: 8px;
-	background: var(--app-raised);
-	color: var(--app-text);
-	font: inherit;
-	font-size: 13px;
 	line-height: 1.45;
 	resize: none;
-}
-
-.jira-composer-input:focus {
-	border-color: var(--app-accent);
-	outline: none;
-	box-shadow: 0 0 0 3px var(--app-pressed);
-}
-
-.jira-composer-send:disabled {
-	opacity: 0.5;
-	cursor: default;
 }
 
 .jira-composer-status {
 	margin: 0;
 	color: var(--app-muted);
-	font-size: 12px;
+	font-size: var(--app-font-sm);
 }
 
 .jira-composer-status:empty {
@@ -12785,7 +11578,7 @@ input[type="search"]::-webkit-search-cancel-button:hover {
 	padding: 0;
 	overflow: hidden;
 	border: 1px solid var(--app-border);
-	border-radius: 6px;
+	border-radius: var(--app-radius);
 	background: var(--app-surface);
 	cursor: zoom-in;
 	vertical-align: top;
@@ -12809,9 +11602,9 @@ input[type="search"]::-webkit-search-cancel-button:hover {
 	margin: 4px 0;
 	padding: 6px 10px;
 	border: 1px solid var(--app-line-soft);
-	border-radius: 8px;
+	border-radius: var(--app-radius);
 	color: var(--app-muted);
-	font-size: 12.5px;
+	font-size: var(--app-font-base);
 	background: var(--app-raised);
 }
 
@@ -12834,7 +11627,7 @@ input[type="search"]::-webkit-search-cancel-button:hover {
 	margin: 2px 0;
 	padding: 6px 12px 6px 9px;
 	border: 1px solid var(--app-border);
-	border-radius: 8px;
+	border-radius: var(--app-radius);
 	background: var(--app-surface);
 	color: var(--app-text);
 	text-decoration: none;
@@ -12860,7 +11653,7 @@ input[type="search"]::-webkit-search-cancel-button:hover {
 
 .jira-link-card-title {
 	overflow: hidden;
-	font-size: 13px;
+	font-size: var(--app-font-base);
 	font-weight: 600;
 	text-overflow: ellipsis;
 	white-space: nowrap;
@@ -12869,7 +11662,7 @@ input[type="search"]::-webkit-search-cancel-button:hover {
 .jira-link-card-subtitle {
 	overflow: hidden;
 	color: var(--app-muted);
-	font-size: 11.5px;
+	font-size: var(--app-font-sm);
 	text-overflow: ellipsis;
 	white-space: nowrap;
 }
@@ -12919,7 +11712,7 @@ input[type="search"]::-webkit-search-cancel-button:hover {
 	max-width: 80vw;
 	padding: 10px 12px 12px;
 	border: 1px solid var(--app-border);
-	border-radius: 10px;
+	border-radius: var(--app-radius-lg);
 	background: var(--app-raised);
 	box-shadow: var(--app-shadow);
 }
@@ -12931,7 +11724,7 @@ input[type="search"]::-webkit-search-cancel-button:hover {
 .jira-layout-menu h4 {
 	margin: 4px 0 0;
 	color: var(--app-muted);
-	font-size: 12px;
+	font-size: var(--app-font-sm);
 	font-weight: 600;
 }
 
@@ -12944,11 +11737,11 @@ input[type="search"]::-webkit-search-cancel-button:hover {
 .jira-layout-column {
 	padding: 5px 0;
 	border: 1px solid var(--app-border);
-	border-radius: 6px;
+	border-radius: var(--app-radius);
 	background: var(--app-surface);
 	color: var(--app-text);
 	font: inherit;
-	font-size: 12px;
+	font-size: var(--app-font-sm);
 	cursor: pointer;
 }
 
@@ -12974,8 +11767,8 @@ input[type="search"]::-webkit-search-cancel-button:hover {
 	align-items: center;
 	gap: 2px;
 	padding: 3px 4px 3px 8px;
-	border-radius: 6px;
-	font-size: 13px;
+	border-radius: var(--app-radius);
+	font-size: var(--app-font-base);
 }
 
 .jira-layout-row:hover {
@@ -12998,7 +11791,7 @@ input[type="search"]::-webkit-search-cancel-button:hover {
 	height: 24px;
 	padding: 0;
 	border: 0;
-	border-radius: 5px;
+	border-radius: var(--app-radius-sm);
 	background: none;
 	color: var(--app-muted);
 	cursor: pointer;
@@ -13025,7 +11818,7 @@ input[type="search"]::-webkit-search-cancel-button:hover {
 
 .jira-layout-add {
 	width: 100%;
-	border-radius: 6px;
+	border-radius: var(--app-radius);
 }
 
 .jira-section-head {
@@ -13047,7 +11840,7 @@ input[type="search"]::-webkit-search-cancel-button:hover {
 	gap: 6px;
 	padding: 6px;
 	border: 1px solid var(--app-border);
-	border-radius: 8px;
+	border-radius: var(--app-radius);
 	background: var(--app-page);
 }
 
@@ -13064,7 +11857,7 @@ input[type="search"]::-webkit-search-cancel-button:hover {
 	max-height: 50vh;
 	padding: 4px 8px;
 	overflow-y: auto;
-	font-size: 14px;
+	font-size: var(--app-font-base);
 }
 
 .jira-description-actions {
@@ -13100,7 +11893,7 @@ input[type="search"]::-webkit-search-cancel-button:hover {
 .settings-version {
 	margin-inline-end: auto;
 	color: var(--app-muted);
-	font-size: 11px;
+	font-size: var(--app-font-xs);
 	opacity: 0.7;
 	user-select: none;
 }
@@ -13116,7 +11909,7 @@ input[type="search"]::-webkit-search-cancel-button:hover {
 	background: var(--app-raised);
 	color: var(--app-text);
 	box-shadow: 0 -6px 24px rgb(0 0 0 / 14%);
-	font-size: 12px;
+	font-size: var(--app-font-sm);
 }
 
 .network-panel[hidden] {
@@ -13153,78 +11946,19 @@ input[type="search"]::-webkit-search-cancel-button:hover {
 
 .network-title {
 	margin-inline-end: 4px;
-	font-size: 13px;
+	font-size: var(--app-font-base);
 }
 
 .network-spacer {
 	flex: 1;
 }
 
-.network-tool,
-.network-source {
-	padding: 3px 8px;
-	border: 1px solid var(--app-border);
-	border-radius: 5px;
-	background: var(--app-raised);
-	color: var(--app-text);
-	font: inherit;
-	cursor: pointer;
-}
-
-.network-tool:hover,
-.network-source:hover {
-	background: var(--app-hover);
-}
-
-.network-tool:disabled {
-	opacity: 0.5;
-	cursor: default;
-}
-
 .network-record[aria-pressed="true"] {
 	color: var(--app-error);
 }
 
-.network-close {
-	min-width: 26px;
-	font-size: 15px;
-	line-height: 1;
-}
-
 .network-filter {
 	width: 220px;
-	padding: 3px 8px;
-	border: 1px solid var(--app-border);
-	border-radius: 5px;
-	background: var(--app-page);
-	color: var(--app-text);
-	font: inherit;
-}
-
-.network-sources {
-	display: inline-flex;
-}
-
-.network-source {
-	border-radius: 0;
-	margin-inline-start: -1px;
-}
-
-.network-source:first-child {
-	border-start-start-radius: 5px;
-	border-end-start-radius: 5px;
-}
-
-.network-source:last-child {
-	border-start-end-radius: 5px;
-	border-end-end-radius: 5px;
-}
-
-.network-source[aria-pressed="true"] {
-	position: relative;
-	background: var(--app-pressed);
-	color: var(--app-accent-ink);
-	font-weight: 600;
 }
 
 .network-body {
@@ -13265,7 +11999,7 @@ input[type="search"]::-webkit-search-cancel-button:hover {
 	font-weight: 600;
 	text-align: start;
 	white-space: nowrap;
-	font-size: 12px;
+	font-size: var(--app-font-sm);
 }
 
 .network-table th:nth-child(1) {
@@ -13363,30 +12097,6 @@ input[type="search"]::-webkit-search-cancel-button:hover {
 	border-bottom: 1px solid var(--app-border);
 }
 
-.network-tabs {
-	display: inline-flex;
-	gap: 2px;
-}
-
-.network-tab {
-	padding: 4px 10px;
-	border: 0;
-	background: none;
-	color: var(--app-muted);
-	font: inherit;
-	cursor: pointer;
-	border-radius: 6px;
-	transition:
-		background-color 120ms ease,
-		color 120ms ease;
-}
-
-.network-tab[aria-selected="true"] {
-	color: var(--app-accent-ink);
-	font-weight: 600;
-	background: var(--app-pressed);
-}
-
 .network-detail-body {
 	flex: 1;
 	min-height: 0;
@@ -13400,7 +12110,7 @@ input[type="search"]::-webkit-search-cancel-button:hover {
 
 .network-section h3 {
 	margin: 0 0 4px;
-	font-size: 12px;
+	font-size: var(--app-font-sm);
 }
 
 .network-headers {
@@ -13472,7 +12182,7 @@ input[type="search"]::-webkit-search-cancel-button:hover {
 .typography-hint {
 	margin: 0;
 	color: var(--app-muted);
-	font-size: 12px;
+	font-size: var(--app-font-sm);
 }
 
 /* Controls beside the preview; under each other in a narrow Settings window. */
@@ -13511,14 +12221,14 @@ input[type="search"]::-webkit-search-cancel-button:hover {
 	margin: 0;
 	padding: 10px 14px 10px;
 	border: 1px solid var(--app-line-soft);
-	border-radius: 10px;
+	border-radius: var(--app-radius-lg);
 	background: var(--app-surface);
 }
 
 .typography-group legend {
 	padding: 0 0 4px;
 	color: var(--app-text);
-	font-size: 13px;
+	font-size: var(--app-font-base);
 	font-weight: 600;
 	float: left;
 	width: 100%;
@@ -13549,7 +12259,7 @@ input[type="search"]::-webkit-search-cancel-button:hover {
 }
 
 .typography-label {
-	font-size: 13px;
+	font-size: var(--app-font-base);
 }
 
 .typography-control {
@@ -13567,32 +12277,18 @@ input[type="search"]::-webkit-search-cancel-button:hover {
 
 .typography-number {
 	width: 4.6em;
-	padding: 3px 6px;
-	border: 1px solid var(--app-border);
-	border-radius: 6px;
-	background: var(--app-page);
-	color: var(--app-text);
-	font: inherit;
-	font-size: 13px;
 	font-variant-numeric: tabular-nums;
 }
 
 .typography-unit {
 	width: 2.2em;
 	color: var(--app-muted);
-	font-size: 12px;
+	font-size: var(--app-font-sm);
 }
 
 .typography-select {
 	flex: 1;
 	min-width: 0;
-	padding: 4px 6px;
-	border: 1px solid var(--app-border);
-	border-radius: 6px;
-	background: var(--app-page);
-	color: var(--app-text);
-	font: inherit;
-	font-size: 13px;
 }
 
 .typography-presets {
@@ -13603,26 +12299,7 @@ input[type="search"]::-webkit-search-cancel-button:hover {
 
 .typography-preset {
 	min-width: 3em;
-	padding: 2px 8px;
-	border: 1px solid var(--app-border);
-	border-radius: 6px;
-	background: var(--app-page);
-	color: var(--app-text);
-	font: inherit;
-	font-size: 12px;
 	font-variant-numeric: tabular-nums;
-	cursor: pointer;
-}
-
-.typography-preset:hover {
-	background: var(--app-hover);
-}
-
-.typography-preset[aria-pressed="true"] {
-	border-color: color-mix(in srgb, var(--app-accent) 32%, transparent);
-	background: var(--app-pressed);
-	font-weight: 600;
-	color: var(--app-accent-ink);
 }
 
 .typography-preview-frame {
@@ -13880,7 +12557,7 @@ input[type="search"]::-webkit-search-cancel-button:hover {
 	width: 100%;
 	padding: 14px 16px;
 	border: 1px solid color-mix(in srgb, var(--app-accent) 35%, var(--app-border));
-	border-radius: 12px;
+	border-radius: var(--app-radius-lg);
 	background: color-mix(in srgb, var(--app-accent) 7%, var(--app-raised));
 	color: inherit;
 	font: inherit;
@@ -13902,7 +12579,7 @@ input[type="search"]::-webkit-search-cancel-button:hover {
 	justify-content: center;
 	width: 36px;
 	height: 36px;
-	border-radius: 9px;
+	border-radius: var(--app-radius);
 	background: var(--app-raised);
 }
 
@@ -13913,13 +12590,13 @@ input[type="search"]::-webkit-search-cancel-button:hover {
 
 .start-continue-label {
 	color: var(--app-accent);
-	font-size: 11.5px;
+	font-size: var(--app-font-sm);
 	font-weight: 600;
 	letter-spacing: 0.02em;
 }
 
 .start-continue-name {
-	font-size: 15px;
+	font-size: var(--app-font-lg);
 	font-weight: 600;
 }
 
@@ -13949,7 +12626,7 @@ input[type="search"]::-webkit-search-cancel-button:hover {
 	gap: 6px;
 	padding: 6px 12px 6px 9px;
 	border: 1px solid var(--app-border);
-	border-radius: 999px;
+	border-radius: var(--app-pill);
 	background: var(--app-surface);
 	color: inherit;
 	font: inherit;
@@ -13973,14 +12650,14 @@ input[type="search"]::-webkit-search-cancel-button:hover {
 	width: min(720px, calc(100vw - 32px));
 	padding: 26px 28px 20px;
 	border: 1px solid var(--app-border);
-	border-radius: 14px;
+	border-radius: var(--app-radius-lg);
 	background: var(--app-raised);
 	color: var(--app-text);
 	box-shadow: var(--app-shadow);
 }
 
 .role-picker::backdrop {
-	background: rgb(0 0 0 / 25%);
+	background: var(--app-backdrop);
 }
 
 .role-picker h2 {
@@ -14011,7 +12688,7 @@ input[type="search"]::-webkit-search-cancel-button:hover {
 	align-content: start;
 	padding: 16px;
 	border: 1px solid var(--app-border);
-	border-radius: 12px;
+	border-radius: var(--app-radius-lg);
 	background: var(--app-surface);
 	color: inherit;
 	font: inherit;
@@ -14031,19 +12708,19 @@ input[type="search"]::-webkit-search-cancel-button:hover {
 	justify-content: center;
 	width: 36px;
 	height: 36px;
-	border-radius: 9px;
+	border-radius: var(--app-radius);
 	background: color-mix(in srgb, var(--app-accent) 12%, transparent);
 	color: var(--app-accent-ink);
 }
 
 .role-name {
-	font-size: 15px;
+	font-size: var(--app-font-lg);
 	font-weight: 600;
 }
 
 .role-what {
 	color: var(--app-muted);
-	font-size: 12.5px;
+	font-size: var(--app-font-base);
 	line-height: 1.45;
 }
 
@@ -14057,16 +12734,7 @@ input[type="search"]::-webkit-search-cancel-button:hover {
 .role-hint {
 	flex: 1;
 	color: var(--app-muted);
-	font-size: 12px;
-}
-
-.role-skip {
-	padding: 6px 14px;
-	border: 1px solid var(--app-border);
-	border-radius: 6px;
-	background: var(--app-raised);
-	color: inherit;
-	font: inherit;
+	font-size: var(--app-font-sm);
 }
 
 /* The version history's points before the assistant's changes. */
@@ -14078,10 +12746,10 @@ input[type="search"]::-webkit-search-cancel-button:hover {
 
 .versions-kind {
 	padding: 0 6px;
-	border-radius: 999px;
+	border-radius: var(--app-pill);
 	background: color-mix(in srgb, var(--app-accent) 14%, transparent);
 	color: var(--app-accent-ink);
-	font-size: 11px;
+	font-size: var(--app-font-xs);
 	font-weight: 600;
 	white-space: nowrap;
 }
@@ -14205,7 +12873,7 @@ input[type="search"]::-webkit-search-cancel-button:hover {
 
 :root[data-density="comfortable"] .statusbar {
 	height: 32px;
-	font-size: 13px;
+	font-size: var(--app-font-base);
 }
 
 :root[data-density="compact"] .note-balloon {
@@ -14257,7 +12925,7 @@ input[type="search"]::-webkit-search-cancel-button:hover {
 	top: 7px;
 	bottom: 7px;
 	width: 2px;
-	border-radius: 2px;
+	border-radius: var(--app-radius-sm);
 	background: var(--app-accent);
 }
 
@@ -14291,10 +12959,10 @@ input[type="search"]::-webkit-search-cancel-button:hover {
 	height: 15px;
 	padding: 0 4px;
 	border: 1.5px solid var(--app-surface);
-	border-radius: 8px;
+	border-radius: var(--app-radius);
 	background: var(--app-accent);
 	color: var(--app-accent-text);
-	font-size: 9.5px;
+	font-size: var(--app-font-mini);
 	font-weight: 700;
 	line-height: 12px;
 	text-align: center;
@@ -14340,10 +13008,10 @@ input[type="search"]::-webkit-search-cancel-button:hover {
 	position: fixed;
 	z-index: 80;
 	padding: 4px 9px;
-	border-radius: 6px;
+	border-radius: var(--app-radius);
 	background: var(--app-text);
 	color: var(--app-page);
-	font-size: 12px;
+	font-size: var(--app-font-sm);
 	font-weight: 500;
 	white-space: nowrap;
 	pointer-events: none;
@@ -14377,29 +13045,20 @@ input[type="search"]::-webkit-search-cancel-button:hover {
 	margin: 10px 0 0;
 }
 
-.settings-proxy-manual .settings-grid input {
-	padding: 5px 8px;
-	border: 1px solid var(--app-border);
-	border-radius: 6px;
-	background: var(--app-surface);
-	color: var(--app-text);
-	font: inherit;
-}
-
 .settings-proxy-manual[hidden] {
 	display: none;
 }
 
 .assistant-field .assistant-field-label {
 	font-weight: 600;
-	font-size: 13px;
+	font-size: var(--app-font-base);
 }
 
 .copilot-device {
 	margin-top: 8px;
 	padding: 12px;
 	border: 1px solid var(--app-border);
-	border-radius: 8px;
+	border-radius: var(--app-radius);
 	background: var(--app-surface);
 }
 
@@ -14412,7 +13071,7 @@ input[type="search"]::-webkit-search-cancel-button:hover {
 	display: inline-block;
 	margin: 8px 0 12px;
 	padding: 6px 14px;
-	border-radius: 6px;
+	border-radius: var(--app-radius);
 	background: color-mix(in srgb, var(--app-text) 8%, transparent);
 	font-family: ui-monospace, "Cascadia Mono", Consolas, monospace;
 	font-size: 26px;
@@ -14441,7 +13100,7 @@ input[type="search"]::-webkit-search-cancel-button:hover {
 	flex: 1;
 	margin: 0;
 	color: var(--app-muted);
-	font-size: 13px;
+	font-size: var(--app-font-base);
 	line-height: 1.5;
 }
 
@@ -14455,84 +13114,10 @@ input[type="search"]::-webkit-search-cancel-button:hover {
 }
 
 /* Buttons: one look for the page, quieter than the dialogs' */
-.ext-button {
-	display: inline-flex;
-	align-items: center;
-	justify-content: center;
-	gap: 6px;
-	height: 32px;
-	padding: 0 14px;
-	border: 1px solid var(--app-border);
-	border-radius: 8px;
-	background: var(--app-raised);
-	color: var(--app-text);
-	font: inherit;
-	font-weight: 500;
-	white-space: nowrap;
-	cursor: pointer;
-	transition:
-		background 120ms ease,
-		border-color 120ms ease,
-		box-shadow 120ms ease;
-}
 
-.ext-button:hover:not(:disabled) {
-	background: var(--app-hover);
-}
-
-.ext-button:focus-visible,
-.ext-icon-button:focus-visible,
-.ext-tab:focus-visible {
+.ext-icon-button:focus-visible {
 	outline: var(--app-focus-ring);
 	outline-offset: 2px;
-}
-
-.ext-button:disabled {
-	opacity: 0.55;
-	cursor: default;
-}
-
-.ext-button svg {
-	width: 15px;
-	height: 15px;
-}
-
-.ext-button-primary {
-	border-color: var(--app-accent);
-	background: var(--app-accent);
-	color: var(--app-accent-text);
-	box-shadow: 0 1px 2px rgb(0 0 0 / 12%);
-}
-
-.ext-button-primary:hover:not(:disabled) {
-	background: color-mix(in srgb, var(--app-accent) 88%, var(--app-text));
-	box-shadow: 0 2px 8px color-mix(in srgb, var(--app-accent) 35%, transparent);
-}
-
-.ext-button-ghost {
-	height: 28px;
-	padding: 0 10px;
-	border-color: transparent;
-	background: transparent;
-	color: var(--app-muted);
-}
-
-.ext-button-ghost:hover:not(:disabled),
-.ext-button-ghost[aria-expanded="true"] {
-	background: var(--app-hover);
-	color: var(--app-text);
-}
-
-.ext-button-danger {
-	height: 28px;
-	padding: 0 10px;
-	border-color: transparent;
-	background: transparent;
-	color: var(--app-error);
-}
-
-.ext-button-danger:hover:not(:disabled) {
-	background: var(--app-error-bg);
 }
 
 .ext-icon-button {
@@ -14541,7 +13126,7 @@ input[type="search"]::-webkit-search-cancel-button:hover {
 	width: 36px;
 	height: 36px;
 	border: 0;
-	border-radius: 8px;
+	border-radius: var(--app-radius);
 	background: transparent;
 	color: var(--app-muted);
 	cursor: pointer;
@@ -14574,52 +13159,13 @@ input[type="search"]::-webkit-search-cancel-button:hover {
 	gap: 12px;
 }
 
-.ext-tabs {
-	display: inline-flex;
-	gap: 2px;
-	padding: 3px;
-	border-radius: 10px;
-	background: color-mix(in srgb, var(--app-text) 6%, transparent);
-}
-
-.ext-tab {
-	position: relative;
-	display: inline-flex;
-	align-items: center;
-	gap: 6px;
-	height: 30px;
-	padding: 0 14px;
-	border: 0;
-	border-radius: 8px;
-	background: transparent;
-	color: var(--app-muted);
-	font: inherit;
-	font-weight: 500;
-	cursor: pointer;
-	transition:
-		background 120ms ease,
-		color 120ms ease;
-}
-
-.ext-tab:hover {
-	color: var(--app-text);
-}
-
-.ext-tab[aria-selected="true"] {
-	background: var(--app-raised);
-	color: var(--app-text);
-	box-shadow:
-		0 1px 2px rgb(0 0 0 / 10%),
-		0 1px 1px rgb(0 0 0 / 4%);
-}
-
 .ext-count {
 	min-width: 18px;
 	padding: 0 6px;
-	border-radius: 999px;
+	border-radius: var(--app-pill);
 	background: color-mix(in srgb, var(--app-text) 9%, transparent);
 	color: var(--app-muted);
-	font-size: 11px;
+	font-size: var(--app-font-xs);
 	font-weight: 600;
 	line-height: 18px;
 	text-align: center;
@@ -14639,9 +13185,9 @@ input[type="search"]::-webkit-search-cancel-button:hover {
 .ext-status {
 	margin: 0;
 	padding: 10px 12px;
-	border-radius: 10px;
+	border-radius: var(--app-radius-lg);
 	background: var(--app-info-bg);
-	font-size: 13px;
+	font-size: var(--app-font-base);
 }
 
 .ext-status[data-error] {
@@ -14663,7 +13209,7 @@ input[type="search"]::-webkit-search-cancel-button:hover {
 	width: var(--size);
 	height: var(--size);
 	overflow: hidden;
-	border-radius: 10px;
+	border-radius: var(--app-radius-lg);
 	background: color-mix(in oklab, hsl(var(--hue) 70% 50%) 16%, var(--app-raised));
 	color: color-mix(in oklab, hsl(var(--hue) 65% 40%) 85%, var(--app-text));
 	font-size: calc(var(--size) * 0.45);
@@ -14673,7 +13219,7 @@ input[type="search"]::-webkit-search-cancel-button:hover {
 
 .ext-avatar-large {
 	--size: 48px;
-	border-radius: 12px;
+	border-radius: var(--app-radius-lg);
 }
 
 .ext-avatar img {
@@ -14693,7 +13239,7 @@ input[type="search"]::-webkit-search-cancel-button:hover {
 }
 
 .ext-name {
-	font-size: 14px;
+	font-size: var(--app-font-base);
 	font-weight: 600;
 }
 
@@ -14707,7 +13253,7 @@ input[type="search"]::-webkit-search-cancel-button:hover {
 .ext-meta {
 	overflow: hidden;
 	color: var(--app-muted);
-	font-size: 12px;
+	font-size: var(--app-font-sm);
 	text-overflow: ellipsis;
 	white-space: nowrap;
 }
@@ -14719,10 +13265,10 @@ input[type="search"]::-webkit-search-cancel-button:hover {
 	gap: 5px;
 	height: 20px;
 	padding: 0 8px;
-	border-radius: 999px;
+	border-radius: var(--app-pill);
 	background: color-mix(in srgb, var(--app-text) 8%, transparent);
 	color: var(--app-muted);
-	font-size: 11px;
+	font-size: var(--app-font-xs);
 	font-weight: 600;
 }
 
@@ -14779,9 +13325,9 @@ input[type="search"]::-webkit-search-cancel-button:hover {
 	padding: 0 9px;
 	overflow: hidden;
 	border: 1px solid var(--ext-line, var(--app-border));
-	border-radius: 999px;
+	border-radius: var(--app-pill);
 	color: var(--app-muted);
-	font-size: 12px;
+	font-size: var(--app-font-sm);
 	white-space: nowrap;
 }
 
@@ -14806,11 +13352,11 @@ input[type="search"]::-webkit-search-cancel-button:hover {
 	margin: 0;
 	padding: 10px 12px;
 	overflow: auto;
-	border-radius: 8px;
+	border-radius: var(--app-radius);
 	background: var(--app-error-bg);
 	color: var(--app-error);
 	font-family: var(--app-mono, ui-monospace, monospace);
-	font-size: 12px;
+	font-size: var(--app-font-sm);
 	white-space: pre-wrap;
 }
 
@@ -14855,7 +13401,7 @@ input[type="search"]::-webkit-search-cancel-button:hover {
 .ext-description {
 	margin: 0;
 	color: var(--app-text);
-	font-size: 13px;
+	font-size: var(--app-font-base);
 	line-height: 1.5;
 }
 
@@ -14864,7 +13410,7 @@ input[type="search"]::-webkit-search-cancel-button:hover {
 	grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
 	gap: 14px 18px;
 	padding: 14px;
-	border-radius: 10px;
+	border-radius: var(--app-radius-lg);
 	background: color-mix(in srgb, var(--app-text) 3%, transparent);
 }
 
@@ -14895,13 +13441,13 @@ input[type="search"]::-webkit-search-cancel-button:hover {
 	display: flex;
 	align-items: center;
 	gap: 8px;
-	font-size: 12px;
+	font-size: var(--app-font-sm);
 	font-weight: 600;
 }
 
 .ext-field-hint {
 	color: var(--app-muted);
-	font-size: 12px;
+	font-size: var(--app-font-sm);
 	line-height: 1.4;
 }
 
@@ -14920,22 +13466,6 @@ input[type="search"]::-webkit-search-cancel-button:hover {
 
 .ext-input {
 	width: 100%;
-	height: 34px;
-	padding: 0 10px;
-	border: 1px solid var(--app-border);
-	border-radius: 8px;
-	background: var(--app-page);
-	color: var(--app-text);
-	font: inherit;
-	transition:
-		border-color 120ms ease,
-		box-shadow 120ms ease;
-}
-
-.ext-input:focus {
-	border-color: var(--app-accent);
-	outline: none;
-	box-shadow: 0 0 0 3px color-mix(in srgb, var(--app-accent) 22%, transparent);
 }
 
 .ext-secret {
@@ -14953,10 +13483,10 @@ input[type="search"]::-webkit-search-cancel-button:hover {
 	margin: 0;
 	padding: 10px 12px;
 	overflow: auto;
-	border-radius: 8px;
+	border-radius: var(--app-radius);
 	background: color-mix(in srgb, var(--app-text) 5%, transparent);
 	font-family: var(--app-mono, ui-monospace, monospace);
-	font-size: 12px;
+	font-size: var(--app-font-sm);
 	white-space: pre-wrap;
 }
 
@@ -14970,10 +13500,8 @@ input[type="search"]::-webkit-search-cancel-button:hover {
 	border-top: 1px solid var(--ext-line);
 }
 
-.ext-actions .ext-button-primary {
-	height: 28px;
+.ext-actions .button.primary {
 	margin-right: 6px;
-	padding: 0 12px;
 }
 
 .ext-spacer {
@@ -14992,7 +13520,7 @@ input[type="search"]::-webkit-search-cancel-button:hover {
 }
 
 .ext-empty strong {
-	font-size: 15px;
+	font-size: var(--app-font-lg);
 }
 
 .ext-empty p {
@@ -15007,7 +13535,7 @@ input[type="search"]::-webkit-search-cancel-button:hover {
 	width: 52px;
 	height: 52px;
 	margin-bottom: 6px;
-	border-radius: 14px;
+	border-radius: var(--app-radius-lg);
 	background: color-mix(in srgb, var(--app-accent) 12%, transparent);
 	color: var(--app-accent-ink);
 }
@@ -15048,19 +13576,7 @@ input[type="search"]::-webkit-search-cancel-button:hover {
 
 .ext-search-input {
 	flex: 1;
-	height: 38px;
 	padding: 0 12px 0 38px;
-	border: 1px solid var(--app-border);
-	border-radius: 10px;
-	background: var(--app-page);
-	color: var(--app-text);
-	font: inherit;
-}
-
-.ext-search-input:focus {
-	border-color: var(--app-accent);
-	outline: none;
-	box-shadow: 0 0 0 3px color-mix(in srgb, var(--app-accent) 22%, transparent);
 }
 
 .ext-market-results {
@@ -15083,7 +13599,7 @@ input[type="search"]::-webkit-search-cancel-button:hover {
 .ext-page .ext-dialog-title h3 {
 	margin: 0;
 	color: var(--app-text);
-	font-size: 14px;
+	font-size: var(--app-font-base);
 	font-weight: 600;
 	letter-spacing: normal;
 	text-transform: none;
@@ -15094,7 +13610,7 @@ input[type="search"]::-webkit-search-cancel-button:hover {
 	align-items: center;
 	gap: 4px;
 	color: var(--app-ok);
-	font-size: 12px;
+	font-size: var(--app-font-sm);
 	font-weight: 500;
 }
 
@@ -15142,7 +13658,7 @@ input[type="search"]::-webkit-search-cancel-button:hover {
 	margin: 0;
 	overflow: hidden;
 	color: var(--app-muted);
-	font-size: 13px;
+	font-size: var(--app-font-base);
 	line-height: 1.5;
 	-webkit-box-orient: vertical;
 	-webkit-line-clamp: 3;
@@ -15158,7 +13674,7 @@ input[type="search"]::-webkit-search-cancel-button:hover {
 	padding-top: 2px;
 }
 
-.ext-tile-foot .ext-button {
+.ext-tile-foot .button {
 	min-width: 96px;
 }
 
@@ -15189,7 +13705,7 @@ input[type="search"]::-webkit-search-cancel-button:hover {
 	flex: none;
 	align-items: center;
 	gap: 8px;
-	font-size: 12.5px;
+	font-size: var(--app-font-base);
 	cursor: pointer;
 }
 
@@ -15198,7 +13714,7 @@ input[type="search"]::-webkit-search-cancel-button:hover {
 	width: 34px;
 	height: 20px;
 	margin: 0;
-	border-radius: 999px;
+	border-radius: var(--app-pill);
 	background: var(--app-border);
 	appearance: none;
 	cursor: pointer;
@@ -15240,7 +13756,7 @@ input[type="search"]::-webkit-search-cancel-button:hover {
 	place-items: center;
 	width: 36px;
 	height: 36px;
-	border-radius: 10px;
+	border-radius: var(--app-radius-lg);
 	background: color-mix(in srgb, var(--app-ok) 14%, transparent);
 	color: var(--app-ok);
 }
@@ -15280,16 +13796,6 @@ input[type="search"]::-webkit-search-cancel-button:hover {
 .ext-dialog {
 	width: min(520px, calc(100vw - 48px));
 	max-height: calc(100vh - 64px);
-	padding: 0;
-	overflow: auto;
-	border: 1px solid var(--app-border);
-	background: var(--app-raised);
-	color: var(--app-text);
-	box-shadow: var(--app-shadow);
-}
-
-.ext-dialog::backdrop {
-	background: rgb(0 0 0 / 32%);
 }
 
 .ext-dialog > * {
@@ -15311,7 +13817,7 @@ input[type="search"]::-webkit-search-cancel-button:hover {
 }
 
 .ext-page .ext-dialog-title h3 {
-	font-size: 17px;
+	font-size: var(--app-font-xl);
 	line-height: 1.3;
 }
 
@@ -15325,7 +13831,7 @@ input[type="search"]::-webkit-search-cancel-button:hover {
 	gap: 5px;
 	margin-top: 2px !important;
 	color: var(--app-ok);
-	font-size: 12px;
+	font-size: var(--app-font-sm);
 	font-weight: 500;
 }
 
@@ -15348,7 +13854,7 @@ input[type="search"]::-webkit-search-cancel-button:hover {
 	margin-top: 20px;
 	margin-bottom: 8px;
 	color: var(--app-muted);
-	font-size: 12px;
+	font-size: var(--app-font-sm);
 	font-weight: 600;
 }
 
@@ -15360,7 +13866,7 @@ input[type="search"]::-webkit-search-cancel-button:hover {
 	padding: 6px;
 	list-style: none;
 	border: 1px solid var(--ext-line, var(--app-border));
-	border-radius: 10px;
+	border-radius: var(--app-radius-lg);
 }
 
 .ext-permissions li {
@@ -15368,7 +13874,7 @@ input[type="search"]::-webkit-search-cancel-button:hover {
 	align-items: center;
 	gap: 10px;
 	padding: 8px 10px;
-	border-radius: 7px;
+	border-radius: var(--app-radius);
 }
 
 .ext-permissions li svg {
@@ -15395,7 +13901,7 @@ input[type="search"]::-webkit-search-cancel-button:hover {
 	margin-top: 14px;
 	margin-bottom: 0;
 	color: var(--app-muted);
-	font-size: 12px;
+	font-size: var(--app-font-sm);
 	line-height: 1.5;
 }
 
@@ -15416,11 +13922,6 @@ input[type="search"]::-webkit-search-cancel-button:hover {
 	padding: 14px 24px;
 	border-top: 1px solid var(--ext-line, var(--app-border));
 	background: var(--app-raised);
-}
-
-.ext-dialog-actions .ext-button-ghost {
-	height: 32px;
-	padding: 0 14px;
 }
 
 /* --- What extensions add to the window ---------------------------------------------- */
@@ -15546,7 +14047,7 @@ input[type="search"]::-webkit-search-cancel-button:hover {
 	gap: 8px;
 	padding: 5px 10px;
 	border: 0;
-	border-radius: 5px;
+	border-radius: var(--app-radius-sm);
 	background: none;
 	color: inherit;
 	font: inherit;
@@ -15576,7 +14077,7 @@ input[type="search"]::-webkit-search-cancel-button:hover {
 	margin-top: 8px;
 	padding: 4px 8px;
 	color: var(--app-muted);
-	font-size: 12px;
+	font-size: var(--app-font-sm);
 	font-weight: 600;
 }
 
@@ -15596,7 +14097,7 @@ input[type="search"]::-webkit-search-cancel-button:hover {
 
 .files-profile-badge {
 	padding: 0 5px;
-	border-radius: 4px;
+	border-radius: var(--app-radius-sm);
 	background: var(--app-hover);
 	font-weight: 500;
 	text-transform: none;
@@ -15606,7 +14107,7 @@ input[type="search"]::-webkit-search-cancel-button:hover {
 	margin-left: auto;
 	padding: 0 6px;
 	border: 0;
-	border-radius: 4px;
+	border-radius: var(--app-radius-sm);
 	background: none;
 	color: var(--app-accent);
 	font: inherit;
@@ -15622,25 +14123,8 @@ input[type="search"]::-webkit-search-cancel-button:hover {
 }
 
 .profiles-dialog {
-	display: none;
-	flex-direction: column;
-	gap: 12px;
-	box-sizing: border-box;
 	width: min(860px, calc(100vw - 48px));
 	height: min(720px, calc(100vh - 48px));
-	padding: 16px;
-	border: 1px solid var(--app-border);
-	background: var(--app-raised);
-	color: var(--app-text);
-	box-shadow: var(--app-shadow);
-}
-
-.profiles-dialog[open] {
-	display: flex;
-}
-
-.profiles-dialog::backdrop {
-	background: rgb(0 0 0 / 18%);
 }
 
 .profiles-body {
@@ -15672,7 +14156,7 @@ input[type="search"]::-webkit-search-cancel-button:hover {
 	gap: 8px;
 	padding: 6px 8px;
 	border: 0;
-	border-radius: 6px;
+	border-radius: var(--app-radius);
 	background: none;
 	color: inherit;
 	font: inherit;
@@ -15698,7 +14182,7 @@ input[type="search"]::-webkit-search-cancel-button:hover {
 
 .profiles-item-active {
 	color: var(--app-muted);
-	font-size: 11px;
+	font-size: var(--app-font-xs);
 	font-weight: 400;
 }
 
@@ -15721,18 +14205,6 @@ input[type="search"]::-webkit-search-cancel-button:hover {
 	font-weight: 600;
 }
 
-.profile-field input[type="text"],
-.profile-field textarea {
-	box-sizing: border-box;
-	width: 100%;
-	padding: 6px 8px;
-	border: 1px solid var(--app-border);
-	border-radius: 6px;
-	background: var(--app-page, transparent);
-	color: inherit;
-	font: inherit;
-}
-
 .profile-field textarea {
 	resize: vertical;
 }
@@ -15740,7 +14212,7 @@ input[type="search"]::-webkit-search-cancel-button:hover {
 .profile-hint {
 	margin: 0;
 	color: var(--app-muted);
-	font-size: 12px;
+	font-size: var(--app-font-sm);
 }
 
 .profile-swatches {
@@ -15781,12 +14253,12 @@ input[type="search"]::-webkit-search-cancel-button:hover {
 	flex: 1;
 	overflow: hidden;
 	font-family: var(--app-mono, ui-monospace, monospace);
-	font-size: 12px;
+	font-size: var(--app-font-sm);
 	text-overflow: ellipsis;
 	white-space: nowrap;
 }
 
-.profile-field > .dialog-button {
+.profile-field > .button {
 	align-self: flex-start;
 }
 
@@ -15796,26 +14268,16 @@ input[type="search"]::-webkit-search-cancel-button:hover {
 	gap: 4px;
 }
 
-.profiles-dialog .changes-actions .changes-status {
-	display: block;
-	flex: 1;
-	margin: 0;
-}
-
-.dialog-button.danger {
-	color: #b91c1c;
-}
-
 .settings-row-scope {
 	flex: none;
 	height: 22px;
 	padding: 0 8px;
 	border: 1px solid var(--app-border);
-	border-radius: 11px;
+	border-radius: var(--app-radius-lg);
 	background: none;
 	color: var(--app-muted);
 	font: inherit;
-	font-size: 11px;
+	font-size: var(--app-font-xs);
 	cursor: pointer;
 	white-space: nowrap;
 }
@@ -15838,7 +14300,7 @@ input[type="search"]::-webkit-search-cancel-button:hover {
 	margin: 0 8px 6px;
 	padding: 6px 6px 6px 8px;
 	border: 1px solid var(--app-border);
-	border-radius: 8px;
+	border-radius: var(--app-radius);
 }
 
 .files-home-head {
@@ -15855,7 +14317,7 @@ input[type="search"]::-webkit-search-cancel-button:hover {
 	gap: 6px;
 	padding: 2px 4px;
 	border: 0;
-	border-radius: 4px;
+	border-radius: var(--app-radius-sm);
 	background: none;
 	color: var(--app-text);
 	font: inherit;
@@ -15891,7 +14353,7 @@ input[type="search"]::-webkit-search-cancel-button:hover {
 	margin: 2px 4px 0;
 	overflow: hidden;
 	color: var(--app-muted);
-	font-size: 11px;
+	font-size: var(--app-font-xs);
 	text-overflow: ellipsis;
 	white-space: nowrap;
 }
@@ -15907,7 +14369,7 @@ input[type="search"]::-webkit-search-cancel-button:hover {
 	gap: 8px;
 	margin-bottom: 8px;
 	color: var(--app-muted);
-	font-size: 12px;
+	font-size: var(--app-font-sm);
 }
 
 .settings-block-scope[hidden],
@@ -15941,17 +14403,12 @@ input[type="search"]::-webkit-search-cancel-button:hover {
 	gap: 6px;
 	padding: 10px 12px;
 	border: 1px solid var(--app-border);
-	border-radius: 8px;
+	border-radius: var(--app-radius);
 }
 
 /* Closed, it is its line only. */
 details.team-row:not([open]) {
 	display: block;
-}
-
-.team-editor .mode-section > .assistant-link,
-.settings-block.team-editor > .assistant-link {
-	justify-self: start;
 }
 
 .team-row[data-off] {
@@ -15971,7 +14428,7 @@ details.team-row:not([open]) {
 .team-chain {
 	margin: 0;
 	color: var(--app-muted);
-	font-size: 12px;
+	font-size: var(--app-font-sm);
 }
 
 .team-options {
@@ -15987,7 +14444,7 @@ details.team-row:not([open]) {
 
 .team-json {
 	font-family: ui-monospace, "Cascadia Mono", Consolas, monospace;
-	font-size: 12px;
+	font-size: var(--app-font-sm);
 }
 
 .team-row-head {
@@ -16032,7 +14489,7 @@ details.team-row:not([open]) {
 .team-subtitle {
 	margin: 4px 0 0;
 	color: var(--app-muted);
-	font-size: 12px;
+	font-size: var(--app-font-sm);
 	font-weight: 600;
 }
 
@@ -16102,10 +14559,10 @@ details.team-row:not([open]) {
 
 .environment-state {
 	padding: 1px 8px;
-	border-radius: 999px;
+	border-radius: var(--app-pill);
 	background: var(--app-pressed);
 	color: var(--app-muted);
-	font-size: 11px;
+	font-size: var(--app-font-xs);
 	font-weight: 700;
 	white-space: nowrap;
 }
@@ -16127,7 +14584,7 @@ details.team-row:not([open]) {
 	gap: 6px;
 	padding: 10px 12px;
 	border: 1px solid var(--app-warning, #a15c00);
-	border-radius: 8px;
+	border-radius: var(--app-radius);
 }
 
 .environment-plain .environment-row {
@@ -16156,7 +14613,7 @@ details.team-row:not([open]) {
 	align-items: baseline;
 	cursor: pointer;
 	color: var(--app-muted);
-	font-size: 12px;
+	font-size: var(--app-font-sm);
 }
 
 .memory-where-now {
@@ -16178,8 +14635,8 @@ details.team-row:not([open]) {
 	gap: 4px;
 	padding: 2px 8px 2px 4px;
 	border: 1px solid var(--app-border);
-	border-radius: 999px;
-	font-size: 12px;
+	border-radius: var(--app-pill);
+	font-size: var(--app-font-sm);
 	cursor: pointer;
 }
 
@@ -16205,4 +14662,105 @@ details.team-row:not([open]) {
 .memory-share > p {
 	flex-basis: 100%;
 	margin: 0;
+}
+
+/* --- The dialogs' own sizes; their frame is controls.css's -------------------------- */
+
+.dialog-form {
+	display: flex;
+	flex: 1 1 auto;
+	flex-direction: column;
+	min-height: 0;
+}
+
+.jira-body:has(> .confluence-login) {
+	display: flex;
+	padding: 0;
+}
+
+.dialog:has(.confluence-login:not([hidden])) {
+	width: min(560px, calc(100vw - 32px));
+}
+
+.login-fields {
+	display: grid;
+	gap: 12px;
+}
+
+.confluence-dialog,
+.template-picker {
+	margin-top: 10vh;
+}
+
+.dialog:is(.attachments, .versions, .changes, .merge-dialog, .profiles-dialog)[open] {
+	gap: 0;
+}
+
+.attachments-toolbar {
+	padding: 12px 16px;
+}
+
+.settings-nav-list {
+	display: none;
+	flex: none;
+	width: 100%;
+}
+
+.settings-section h4 {
+	margin: 0 0 6px;
+	color: var(--app-text);
+	font-size: var(--app-font-base);
+	font-weight: 600;
+}
+
+.settings-section h4.settings-advanced {
+	margin: 0;
+	padding: 10px 0;
+	border-top: 1px solid var(--app-line-soft);
+}
+
+.jira-pane-row-head .jira-status {
+	margin-left: auto;
+}
+
+.link-card-status {
+	align-self: flex-start;
+}
+
+.jira-star svg {
+	width: 14px;
+	height: 14px;
+}
+
+.jira-star[aria-pressed="true"] svg {
+	fill: currentcolor;
+}
+
+.jira-transition-arrow svg {
+	width: 14px;
+	height: 14px;
+}
+
+.image-viewer-nav svg {
+	width: 24px;
+	height: 24px;
+}
+
+.image-viewer-previous svg {
+	transform: rotate(180deg);
+}
+
+.settings-main .button {
+	max-width: 100%;
+	height: auto;
+	min-height: var(--app-control);
+	white-space: normal;
+}
+
+.settings-main .button.small {
+	min-height: var(--app-control-sm);
+}
+
+.statusbar {
+	white-space: nowrap;
 }

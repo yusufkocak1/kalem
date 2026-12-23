@@ -12,7 +12,9 @@ import type { MemoryCard, MemoryScope } from "../shared/memory.js";
 import { cardFromContext, holdsSecret, MAX_CARD_TEXT } from "../shared/memory.js";
 import { MODE_LABELS, MODES } from "../shared/modes.js";
 import { resolveRoles, sampleNamesOf } from "../shared/orchestration.js";
+import { addButton } from "./controls.js";
 import { el } from "./dom.js";
+import { icon } from "./icons.js";
 
 export interface MemoryEditorOptions {
 	readonly t: Strings;
@@ -91,7 +93,7 @@ export function createMemoryEditor(options: MemoryEditorOptions): {
 	function cardView(card: MemoryCard): HTMLElement {
 		const settings = options.settings();
 		const title = el("input", {
-			class: "publish-input memory-title",
+			class: "field publish-input memory-title",
 			attrs: { type: "text", maxlength: "120", "aria-label": t.memoryCardTitle },
 		});
 		title.value = card.title;
@@ -100,7 +102,7 @@ export function createMemoryEditor(options: MemoryEditorOptions): {
 			if (value !== "") change(card.id, { title: value });
 		});
 		const text = el("textarea", {
-			class: "publish-input mode-step-text",
+			class: "field publish-input mode-step-text",
 			attrs: { rows: "3", maxlength: String(MAX_CARD_TEXT), "aria-label": t.memoryCardText },
 		});
 		text.value = refused?.id === card.id ? refused.text : card.text;
@@ -118,8 +120,8 @@ export function createMemoryEditor(options: MemoryEditorOptions): {
 		pinned.checked = card.pinned;
 		pinned.addEventListener("change", () => change(card.id, { pinned: pinned.checked }));
 		const remove = el("button", {
-			class: "mode-icon-button team-remove",
-			text: "×",
+			class: "icon-button team-remove",
+			children: [icon("close")],
 			attrs: {
 				type: "button",
 				"aria-label": format(t.memoryRemove, card.title),
@@ -256,12 +258,7 @@ export function createMemoryEditor(options: MemoryEditorOptions): {
 	function draw(): void {
 		const list = cards();
 		const notes = options.settings().assistantContext.trim();
-		const add = el("button", {
-			class: "assistant-link",
-			text: `+ ${t.memoryAdd}`,
-			attrs: { type: "button" },
-		});
-		add.addEventListener("click", () => {
+		const add = addButton(t.memoryAdd, () => {
 			const id = newId(list.map((card) => card.id));
 			save([
 				...list,

@@ -1,7 +1,7 @@
 import type { Strings } from "../shared/i18n.js";
 
 /**
- * Settings' long notes are a line until opened: the setting is what is
+ * Settings' long notes are two lines until opened: the setting is what is
  * looked for, the note is there when it is wanted. A note is opened (and
  * shortened again) by clicking it, or with Enter or Space. A search shows
  * notes whole (the style sheet does that from `data-searching`).
@@ -10,8 +10,8 @@ import type { Strings } from "../shared/i18n.js";
 /** The notes under a heading or a setting. */
 const NOTES = "p.confluence-hint, p.mode-section-hint, p.mode-panel-hint, p.typography-hint";
 
-/** A note longer than this is shortened to a line. */
-export const LONG_NOTE = 110;
+/** A note longer than this is shortened to two lines. */
+export const LONG_NOTE = 220;
 
 /** Whether a note is long enough to shorten: notes that say what is going on (a status) are left whole. */
 export const isLongNote = (note: Element): boolean =>
