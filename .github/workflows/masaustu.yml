@@ -2,6 +2,10 @@ name: Masaüstü yayını
 
 # Kalem Masaüstü'nün Windows ve macOS sürümleri.
 #
+# Windows sürümü macOS'u beklemiyor: release Windows dosyalarıyla açılıyor,
+# dmg'ler hazır olunca aynı release'e ekleniyor. macOS işi durursa (GitHub
+# bazen makine bulamıyor) "Re-run failed jobs" yalnızca onu tamamlar.
+#
 # `desktop-v<sürüm>` etiketi push edilince Windows'ta kurulum paketi ve
 # taşınabilir exe, macOS'ta Apple Silicon (arm64) ve Intel (x64) için birer
 # dmg derleniyor, aynı adlı bir GitHub release'i açılıp dosyalar ona
@@ -136,7 +140,7 @@ jobs:
 
   release:
     name: GitHub release
-    needs: [surum, windows, macos]
+    needs: [surum, windows]
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -145,8 +149,8 @@ jobs:
           fetch-depth: 0
       - uses: actions/download-artifact@v4
         with:
+          name: windows
           path: dosyalar
-          merge-multiple: true
       - env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           SURUM: ${{ needs.surum.outputs.surum }}
@@ -161,6 +165,9 @@ jobs:
           NOT=$(mktemp)
           cat > "$NOT" <<'METIN'
           ### macOS
+
+          macOS dosyaları Windows dosyalarından sonra eklenebilir; listede yoksa biraz
+          sonra yeniden bakın.
 
           Apple Silicon (M1 ve sonrası) için `-arm64.dmg`, Intel Mac için `-x64.dmg`.
           Uygulama henüz Apple tarafından onaylanmadığı (notarize edilmediği) için ilk
@@ -180,7 +187,23 @@ jobs:
             "$D/Kalem-Setup-$SURUM.exe" \
             "$D/Kalem-Setup-$SURUM.exe.blockmap" \
             "$D/Kalem-$SURUM.exe" \
-            "$D/latest.yml" \
-            "$D/Kalem-$SURUM-arm64.dmg" \
-            "$D/Kalem-$SURUM-x64.dmg"
+            "$D/latest.yml"
           gh release edit "$ETIKET" --draft=false
+
+  macos-release:
+    name: macOS dosyalarını release'e ekle
+    needs: [surum, macos, release]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: macos
+          path: dosyalar
+      - env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GH_REPO: ${{ github.repository }}
+          SURUM: ${{ needs.surum.outputs.surum }}
+        run: |
+          gh release upload "desktop-v$SURUM" --clobber \
+            "dosyalar/Kalem-$SURUM-arm64.dmg" \
+            "dosyalar/Kalem-$SURUM-x64.dmg"
