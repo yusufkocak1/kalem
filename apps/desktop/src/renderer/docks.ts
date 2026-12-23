@@ -28,7 +28,7 @@ import { attachTip } from "./tip.js";
 export interface DockPane {
 	readonly id: ToolPane;
 	readonly label: string;
-	readonly icon: IconName;
+	readonly icon: IconName | readonly string[];
 	readonly element: HTMLElement;
 }
 

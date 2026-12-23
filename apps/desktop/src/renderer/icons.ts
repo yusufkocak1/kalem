@@ -253,9 +253,9 @@ export const iconNames: ReadonlySet<string> = new Set([
 
 const SVG_NS = "http://www.w3.org/2000/svg";
 
-/** Decorative: the accessible name comes from the button. */
-export function icon(name: IconName): Element {
-	if (name in LETTERS) {
+/** Decorative: the accessible name comes from the button. Drawn by name, or from path data. */
+export function icon(name: IconName | readonly string[]): Element {
+	if (typeof name === "string" && name in LETTERS) {
 		const letter = document.createElement("span");
 		letter.className = `icon icon-letter icon-${name}`;
 		letter.textContent = LETTERS[name as keyof typeof LETTERS];
@@ -268,7 +268,7 @@ export function icon(name: IconName): Element {
 	svg.setAttribute("viewBox", "0 0 24 24");
 	svg.setAttribute("aria-hidden", "true");
 	svg.setAttribute("focusable", "false");
-	for (const d of PATHS[name as keyof typeof PATHS]) {
+	for (const d of typeof name === "string" ? PATHS[name as keyof typeof PATHS] : name) {
 		const path = document.createElementNS(SVG_NS, "path");
 		path.setAttribute("d", d);
 		svg.append(path);

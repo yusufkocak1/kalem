@@ -1,6 +1,7 @@
 /** The pieces the Extensions page is made of: an extension's picture, its permissions, buttons, the install dialog. */
 import type { ExtensionPreview } from "../shared/bridge.js";
 import type { ExtensionManifest, ExtensionPermissions } from "../shared/extensions.js";
+import { descriptionIn } from "../shared/extensions.js";
 import type { Strings } from "../shared/i18n.js";
 import { format } from "../shared/i18n.js";
 import { el } from "./dom.js";
@@ -244,7 +245,12 @@ export function createConsentDialog(
 				}),
 				...(manifest.description === ""
 					? []
-					: [el("p", { class: "ext-dialog-text", text: manifest.description })]),
+					: [
+							el("p", {
+								class: "ext-dialog-text",
+								text: descriptionIn(manifest, document.documentElement.lang),
+							}),
+						]),
 				el("p", {
 					class: "ext-dialog-label",
 					text: picked.asksForMore ? t.extensionWillAsk : t.extensionSamePermissions,

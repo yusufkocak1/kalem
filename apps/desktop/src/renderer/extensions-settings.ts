@@ -1,6 +1,7 @@
 /** Settings › Extensions: what is installed, the market, and the catalogs it reads. */
 import type { ExtensionInfo, ExtensionPreview, KalemBridge } from "../shared/bridge.js";
 import type { Registry } from "../shared/extension-registry.js";
+import { descriptionIn } from "../shared/extensions.js";
 import type { Strings } from "../shared/i18n.js";
 import { format } from "../shared/i18n.js";
 import { el } from "./dom.js";
@@ -33,12 +34,10 @@ export interface ExtensionsSection {
 
 type View = "installed" | "market" | "catalogs";
 
-/** An extension that cannot work until the user fills something in (its token). */
+/** An extension that cannot work until the user fills something in (its server's address, its token). */
 const needsSetup = (info: ExtensionInfo): boolean =>
 	info.manifest.secrets.some((secret) => info.secrets[secret.key] !== true) ||
-	info.manifest.settings.some(
-		(setting) => setting.type === "string" && info.settings[setting.key] === "",
-	);
+	info.manifest.permissions.httpFromSettings.some((key) => info.settings[key] === "");
 
 export function createExtensionsSection(options: ExtensionsSectionOptions): ExtensionsSection {
 	const { t, bridge } = options;
@@ -382,7 +381,12 @@ export function createExtensionsSection(options: ExtensionsSectionOptions): Exte
 				}),
 				...(manifest.description === ""
 					? []
-					: [el("p", { class: "ext-description", text: manifest.description })]),
+					: [
+							el("p", {
+								class: "ext-description",
+								text: descriptionIn(manifest, document.documentElement.lang),
+							}),
+						]),
 				permissionChips(t, permissionLines(t, info.granted, manifest)),
 				...notices,
 				...(open && hasSettings

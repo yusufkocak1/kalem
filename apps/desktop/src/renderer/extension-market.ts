@@ -7,6 +7,7 @@ import type {
 } from "../shared/bridge.js";
 import type { Registry } from "../shared/extension-registry.js";
 import { KALEM_REGISTRY, parseRegistries } from "../shared/extension-registry.js";
+import { descriptionIn } from "../shared/extensions.js";
 import type { Strings } from "../shared/i18n.js";
 import { format } from "../shared/i18n.js";
 import { el } from "./dom.js";
@@ -114,7 +115,10 @@ export function createExtensionMarket(options: MarketOptions): Market {
 						}),
 					],
 				}),
-				el("p", { class: "ext-tile-text", text: entry.description }),
+				el("p", {
+					class: "ext-tile-text",
+					text: descriptionIn(entry, document.documentElement.lang),
+				}),
 				permissionChips(t, permissionLines(t, entry.permissions, { settings: [], secrets: [] })),
 				el("div", { class: "ext-tile-foot", children: [action] }),
 			],
@@ -125,9 +129,13 @@ export function createExtensionMarket(options: MarketOptions): Market {
 		const wanted = search.value.trim().toLocaleLowerCase("tr");
 		const matches = (entry: MarketEntry): boolean =>
 			wanted === "" ||
-			[entry.name, entry.description, entry.publisher, entry.id].some((value) =>
-				value.toLocaleLowerCase("tr").includes(wanted),
-			);
+			[
+				entry.name,
+				entry.description,
+				descriptionIn(entry, document.documentElement.lang),
+				entry.publisher,
+				entry.id,
+			].some((value) => value.toLocaleLowerCase("tr").includes(wanted));
 		if (catalogs.length === 0) {
 			const add = button(t.extensionRegistryAdd, () => showCatalogs(), "primary");
 			results.replaceChildren(

@@ -5,7 +5,13 @@
  * gives. Pure.
  */
 import type { ExtensionPermissions } from "./extensions.js";
-import { compareVersions, NO_PERMISSIONS, parseVersion, satisfies } from "./extensions.js";
+import {
+	compareVersions,
+	NO_PERMISSIONS,
+	parseDescriptions,
+	parseVersion,
+	satisfies,
+} from "./extensions.js";
 
 export const INDEX_VERSION = 1;
 export const MAX_INDEX_BYTES = 5 * 1024 * 1024;
@@ -25,6 +31,7 @@ export interface RegistryEntry {
 	readonly name: string;
 	readonly version: string;
 	readonly description: string;
+	readonly descriptions: Readonly<Record<string, string>>;
 	readonly publisher: string;
 	readonly engine: string;
 	readonly permissions: ExtensionPermissions;
@@ -126,6 +133,7 @@ export function parseIndex(raw: unknown, indexUrl: string): RegistryIndex {
 			name: text(entry.name, 60) || id,
 			version,
 			description: text(entry.description, 500),
+			descriptions: parseDescriptions(entry.descriptions),
 			publisher: text(entry.publisher, 80) || (id.split(".")[0] as string),
 			engine: text(entry.engine, 60) || "*",
 			permissions: {

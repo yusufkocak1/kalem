@@ -6261,7 +6261,7 @@ pre[data-confluence-kind="layout"]::before {
 }
 
 .tool-dock.dock-bottom {
-	height: 240px;
+	height: 320px;
 	border-top: 1px solid var(--app-border);
 }
 

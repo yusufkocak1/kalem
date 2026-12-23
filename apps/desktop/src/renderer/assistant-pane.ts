@@ -332,7 +332,7 @@ const baseName = (path: string): string => path.split(/[\\/]/).filter(Boolean).p
 
 function button(
 	label: string,
-	options: { icon?: Parameters<typeof icon>[0]; class?: string; title?: string } = {},
+	options: { icon?: IconName; class?: string; title?: string } = {},
 ): HTMLButtonElement {
 	return el("button", {
 		class: options.class ?? "assistant-action",
@@ -341,7 +341,7 @@ function button(
 	});
 }
 
-function iconButton(name: Parameters<typeof icon>[0], label: string): HTMLButtonElement {
+function iconButton(name: IconName, label: string): HTMLButtonElement {
 	return el("button", {
 		class: "icon-button",
 		attrs: { type: "button", title: label, "aria-label": label, "data-icon": name },
@@ -2738,7 +2738,7 @@ export function createAssistantPane(host: AssistantHost): AssistantPane {
 		} else renderReply(message);
 	}
 
-	function toolButton(name: Parameters<typeof icon>[0], label: string): HTMLButtonElement {
+	function toolButton(name: IconName, label: string): HTMLButtonElement {
 		const tool = iconButton(name, label);
 		tool.classList.add("assistant-tool");
 		return tool;

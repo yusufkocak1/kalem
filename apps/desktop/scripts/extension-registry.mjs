@@ -92,6 +92,7 @@ if (command === "keygen") {
 			name: manifest.name,
 			version: manifest.version,
 			description: manifest.description ?? "",
+			...(manifest.descriptions ? { descriptions: manifest.descriptions } : {}),
 			publisher: manifest.publisher ?? "",
 			engine: manifest.engines?.kalem ?? "*",
 			permissions: manifest.permissions ?? {},

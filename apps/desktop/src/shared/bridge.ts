@@ -342,7 +342,7 @@ export const DEFAULT_SETTINGS: Settings = {
 	rightWidth: 280,
 	bottomDock: false,
 	bottomPane: "outline",
-	bottomHeight: 240,
+	bottomHeight: 320,
 	confluenceSpace: "",
 	confluenceFavorites: [],
 	confluenceReviewBeforeSave: true,
