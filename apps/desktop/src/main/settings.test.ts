@@ -20,6 +20,7 @@ describe("parseStoredState", () => {
 				activeProfile: null,
 				looseFolders: [],
 				profilesOffered: false,
+				layoutVersion: 2,
 			});
 		}
 	});
@@ -83,6 +84,13 @@ describe("parseStoredState", () => {
 			bottomPane: "outline",
 			bottomHeight: 320,
 		});
+	});
+
+	it("raises the bottom panel's old default height once", () => {
+		const height = (raw: object): number => parseStoredState(raw).settings.bottomHeight;
+		expect(height({ settings: { bottomHeight: 240 } })).toBe(DEFAULT_SETTINGS.bottomHeight);
+		expect(height({ settings: { bottomHeight: 300 } })).toBe(300);
+		expect(height({ settings: { bottomHeight: 240 }, layoutVersion: 2 })).toBe(240);
 	});
 
 	it("keeps well-formed Confluence favorites once each", () => {

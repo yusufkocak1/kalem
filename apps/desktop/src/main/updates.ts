@@ -37,8 +37,11 @@ export function compareVersions(a: string, b: string): number {
 	return 0;
 }
 
-/** The newest published desktop release in a GitHub releases listing. */
-export function latestRelease(listing: unknown): Release | null {
+/**
+ * The newest published desktop release in a GitHub releases listing. With `needs`, only one that
+ * has a file with that ending: the macOS files can come after the Windows ones.
+ */
+export function latestRelease(listing: unknown, needs?: string): Release | null {
 	if (!Array.isArray(listing)) return null;
 	let best: Release | null = null;
 	for (const raw of listing) {
@@ -52,12 +55,9 @@ export function latestRelease(listing: unknown): Release | null {
 		if (best !== null && compareVersions(version, best.version) <= 0) continue;
 
 		const assets = Array.isArray(release.assets) ? release.assets : [];
-		const installable = assets.some(
-			(asset) =>
-				typeof asset === "object" &&
-				asset !== null &&
-				(asset as { name?: unknown }).name === "latest.yml",
-		);
+		const names = assets.map((asset) => String((asset as { name?: unknown } | null)?.name ?? ""));
+		if (needs !== undefined && !names.some((name) => name.endsWith(needs))) continue;
+		const installable = names.includes("latest.yml");
 		best = {
 			version,
 			tag,

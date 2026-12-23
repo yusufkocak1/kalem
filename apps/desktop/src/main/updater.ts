@@ -100,7 +100,11 @@ export class Updater {
 		const response = await fetch(RELEASES_URL, {
 			headers: { ...headers, Accept: "application/vnd.github+json" },
 		});
-		if (response.ok) return latestRelease(await response.json());
+		if (response.ok)
+			return latestRelease(
+				await response.json(),
+				process.platform === "darwin" ? ".dmg" : undefined,
+			);
 
 		const feed = await fetch(RELEASES_FEED_URL, { headers }).catch(() => null);
 		if (feed === null || !feed.ok) throw new Error(`GitHub: ${response.status}`);

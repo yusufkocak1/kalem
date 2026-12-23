@@ -68,8 +68,13 @@ ui.html         optional: the page of its panes
   changes every setting (`extension_settings_find`, `extension_settings_set`),
   the user asked first; listen to `kalem.onSettingsChanged` in the pane so a
   change shows at once.
+- `description`: up to 500 characters, longer ones are cut; two sentences read
+  best. `"descriptions": { "tr": "…" }` gives it in other languages.
 - `dock`: `left`, `right` or `bottom`, where the pane goes the first time;
   the user moves it as Kalem's own panes.
+- A pane's `icon`: path data of a 24×24 line drawing, such as
+  `["M4 6h16", "M4 12h16"]`, which Kalem strokes in its own colours on the
+  window's edge. Without one the pane has the icon all extensions share.
 - `editors`: pages of `ui.html` that open as tabs in the documents' place
   (a diff, a record's detail), as many as the host code opens.
 - `activation`: when the host code starts. Left out, it starts the first time

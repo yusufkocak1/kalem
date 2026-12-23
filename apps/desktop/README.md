@@ -47,6 +47,8 @@ git tag desktop-v<sürüm> && git push origin desktop-v<sürüm>
 Windows'ta ve macOS'ta çalıştırır, `desktop-v<sürüm>` release'ini açar ve
 altı dosyayı ona ekler: iki exe, `latest.yml`,
 `Kalem-Setup-<sürüm>.exe.blockmap` ve iki dmg (arm64, x64).
+Windows macOS'u beklemez: release onun dosyalarıyla açılır, dmg'ler hazır
+olunca eklenir. macOS işi başarısız olursa **Re-run failed jobs** yeter.
 Etiket `package.json`'daki sürümle uyuşmazsa hiçbir şey yayımlanmaz.
 Etiketi push etmek yerine iş akışı GitHub'dan da başlatılabilir (Actions →
 **Masaüstü yayını** → Run workflow → `main`); etiketi o zaman kendisi açar.

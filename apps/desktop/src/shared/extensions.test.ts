@@ -3,6 +3,7 @@ import {
 	asksForMore,
 	coerceSetting,
 	compareVersions,
+	descriptionIn,
 	hostOfSetting,
 	isAllowedUrl,
 	NO_PERMISSIONS,
@@ -59,6 +60,26 @@ describe("parseManifest", () => {
 			default: 50,
 		});
 		expect(result.manifest.publisher).toBe("acme");
+	});
+
+	it("reads a pane's icon and the description in other languages", () => {
+		const read = (icon: unknown) => {
+			const result = parseManifest({
+				...base,
+				ui: "ui.html",
+				description: "Searches logs.",
+				descriptions: { tr: "Loglarda arar.", english: "no", de: 5 },
+				contributes: { panes: [{ id: "logs", title: "Logs", icon }] },
+			});
+			if (!result.ok) throw new Error(result.error);
+			return result.manifest;
+		};
+		expect(read(["M4 6h16", "m4 12 3-3"]).panes[0]?.icon).toEqual(["M4 6h16", "m4 12 3-3"]);
+		for (const bad of [undefined, [], "M4 6h16", ['M4 6"/><script>'], [1]])
+			expect(read(bad).panes[0]?.icon).toBeNull();
+		expect(read(null).descriptions).toEqual({ tr: "Loglarda arar." });
+		expect(descriptionIn(read(null), "tr")).toBe("Loglarda arar.");
+		expect(descriptionIn(read(null), "en")).toBe("Searches logs.");
 	});
 
 	it("limits a text setting to its choices", () => {

@@ -56,6 +56,8 @@ export interface ExtensionPane {
 	readonly title: string;
 	/** Where it goes the first time. */
 	readonly dock: (typeof PANE_DOCKS)[number];
+	/** Its icon as 24×24 path data; `null` for Kalem's own extension icon. */
+	readonly icon: readonly string[] | null;
 }
 
 /** A page of its `ui` that opens as a tab in the documents' place, as many times as it is asked to. */
@@ -80,6 +82,8 @@ export interface ExtensionManifest {
 	readonly name: string;
 	readonly version: string;
 	readonly description: string;
+	/** The description in other languages, by language code. */
+	readonly descriptions: Readonly<Record<string, string>>;
 	readonly publisher: string;
 	readonly engine: string;
 	readonly host: string | null;
@@ -114,6 +118,33 @@ const list = (raw: unknown): readonly unknown[] => (Array.isArray(raw) ? raw : [
 
 const text = (raw: unknown, max: number): string =>
 	typeof raw === "string" ? raw.trim().slice(0, max) : "";
+
+/** `{ "tr": "…" }`: the description in other languages. */
+export function parseDescriptions(raw: unknown): Record<string, string> {
+	return Object.fromEntries(
+		Object.entries(record(raw))
+			.filter(([language, value]) => /^[a-z]{2}$/.test(language) && text(value, 500) !== "")
+			.slice(0, 20)
+			.map(([language, value]) => [language, text(value, 500)]),
+	);
+}
+
+export const descriptionIn = (
+	item: Pick<ExtensionManifest, "description" | "descriptions">,
+	language: string,
+): string => item.descriptions[language.slice(0, 2)] ?? item.description;
+
+const ICON_PATH = /^[MmLlHhVvCcSsQqTtAaZz0-9 ,.+-]{1,600}$/;
+
+/** A pane's icon: the path data of a 24×24 drawing, which Kalem strokes in its own colour. */
+function parsePaneIcon(raw: unknown): readonly string[] | null {
+	const paths = list(raw);
+	return paths.length > 0 &&
+		paths.length <= 12 &&
+		paths.every((path): path is string => typeof path === "string" && ICON_PATH.test(path))
+		? paths
+		: null;
+}
 
 export function parseVersion(version: string): readonly [number, number, number] | null {
 	const match = VERSION_PATTERN.exec(version.trim());
@@ -316,7 +347,9 @@ export function parseManifest(raw: unknown): ManifestResult {
 		const paneId = text(item.id, 40);
 		const title = text(item.title, 40);
 		const dock = PANE_DOCKS.find((known) => known === item.dock) ?? "right";
-		return NAME_PATTERN.test(paneId) && title !== "" ? { id: paneId, title, dock } : null;
+		return NAME_PATTERN.test(paneId) && title !== ""
+			? { id: paneId, title, dock, icon: parsePaneIcon(item.icon) }
+			: null;
 	});
 	const editors = named(contributes.editors, 10, (item): ExtensionEditor | null => {
 		const editorId = text(item.id, 40);
@@ -347,6 +380,7 @@ export function parseManifest(raw: unknown): ManifestResult {
 			name,
 			version,
 			description: text(source.description, 500),
+			descriptions: parseDescriptions(source.descriptions),
 			publisher: text(source.publisher, 80) || (id.split(".")[0] as string),
 			engine,
 			host,

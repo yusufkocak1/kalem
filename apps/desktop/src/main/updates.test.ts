@@ -44,6 +44,15 @@ describe("latestRelease", () => {
 		});
 	});
 
+	it("waits for the files of the system it runs on", () => {
+		const listing = [
+			release("desktop-v1.4.0"),
+			release("desktop-v1.3.0", { assets: [{ name: "Kalem-1.3.0-arm64.dmg" }] }),
+		];
+		expect(latestRelease(listing)?.version).toBe("1.4.0");
+		expect(latestRelease(listing, ".dmg")?.version).toBe("1.3.0");
+	});
+
 	it("survives unexpected responses", () => {
 		expect(latestRelease({ message: "API rate limit exceeded" })).toBeNull();
 		expect(latestRelease([null, 1, { tag_name: 5 }])).toBeNull();

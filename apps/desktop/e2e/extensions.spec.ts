@@ -330,7 +330,9 @@ test("an extension's pane reaches its host code, and nothing outside", async () 
 			version: "1.0.0",
 			host: "host.js",
 			ui: "ui.html",
-			contributes: { panes: [{ id: "main", title: "Probe", dock: "right" }] },
+			contributes: {
+				panes: [{ id: "main", title: "Probe", dock: "right", icon: ["M4 6h16", "M4 12h9"] }],
+			},
 		}),
 	);
 	await writeFile(
@@ -370,7 +372,10 @@ document.getElementById("leave").addEventListener("click", () => { location.href
 		.click();
 	await expect(settings.locator(".ext-badge")).toHaveText("Running");
 
-	await page.locator('.stripe-right [data-pane="ext:test.pane/main"]').click();
+	const stripeButton = page.locator('.stripe-right [data-pane="ext:test.pane/main"]');
+	await expect(stripeButton.locator("svg path")).toHaveCount(2);
+	await expect(stripeButton.locator("svg path").last()).toHaveAttribute("d", "M4 12h9");
+	await stripeButton.click();
 	const pane = page.frameLocator('iframe.ext-pane-frame[title="Probe"]');
 	await expect(pane.locator("#out[data-done]")).toHaveText(
 		[

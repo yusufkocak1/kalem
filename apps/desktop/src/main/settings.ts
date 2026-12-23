@@ -1,6 +1,6 @@
 import { mkdirSync, readFileSync, renameSync, writeFileSync } from "node:fs";
 import { dirname } from "node:path";
-import type { Settings } from "../shared/bridge.js";
+import { DEFAULT_SETTINGS, type Settings } from "../shared/bridge.js";
 import type { Profile, ProfileInput } from "../shared/profiles.js";
 import {
 	currentOverrides,
@@ -53,6 +53,8 @@ export interface StoredState {
 	/** The open folders while no profile is active, kept while one is. */
 	readonly looseFolders: readonly string[];
 	readonly profilesOffered: boolean;
+	/** The layout defaults the settings were saved with; 2: the bottom panel opens at 320 pixels, not 240. */
+	readonly layoutVersion: 2;
 }
 
 function asRecord(value: unknown): Record<string, unknown> {
@@ -97,6 +99,10 @@ export function parseStoredState(raw: unknown): StoredState {
 		// An earlier version allowed the assistant's changes a category at a time; now a page at a time.
 		settings: {
 			...settings,
+			bottomHeight:
+				root.layoutVersion !== 2 && settings.bottomHeight === 240
+					? DEFAULT_SETTINGS.bottomHeight
+					: settings.bottomHeight,
 			assistantPermissions: migratePermissions(settings.assistantPermissions),
 		},
 		recentFiles: [...new Set(recentFiles)].slice(0, MAX_RECENT_FILES),
@@ -109,6 +115,7 @@ export function parseStoredState(raw: unknown): StoredState {
 		activeProfile: parseActive(root.activeProfile, profiles),
 		looseFolders: parseFolderList(root.looseFolders),
 		profilesOffered: asBoolean(root.profilesOffered, false),
+		layoutVersion: 2,
 	};
 }
 

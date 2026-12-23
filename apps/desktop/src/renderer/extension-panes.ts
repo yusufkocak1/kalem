@@ -7,6 +7,7 @@
  * (its `document.visibilityState`), so that it stops refreshing what no one sees.
  */
 import type { ExtensionEditorTab, ExtensionInfo, KalemBridge } from "../shared/bridge.js";
+import type { ExtensionPane } from "../shared/extensions.js";
 import type { ExtensionPaneId, PanePlace, PanePlaces } from "../shared/panes.js";
 import { extensionPaneId, placeOf } from "../shared/panes.js";
 import type { DockPane } from "./docks.js";
@@ -147,8 +148,9 @@ export function createExtensionPanes(options: ExtensionPanesOptions): ExtensionP
 		return iframe;
 	};
 
-	function frameFor(info: ExtensionInfo, paneId: string, title: string): Frame {
+	function frameFor(info: ExtensionInfo, own: ExtensionPane): Frame {
 		const { manifest } = info;
+		const { id: paneId, title } = own;
 		const id = extensionPaneId(manifest.id, paneId);
 		const key = `${manifest.version}:${info.installedAt}`;
 		const known = frames.get(id);
@@ -166,7 +168,7 @@ export function createExtensionPanes(options: ExtensionPanesOptions): ExtensionP
 			extension: manifest.id,
 			key,
 			iframe,
-			pane: { id, label: title, icon: "extension", element },
+			pane: { id, label: title, icon: own.icon ?? "extension", element },
 		};
 		iframe.addEventListener("load", () => post(frame, themeMessage()));
 		return frame;
@@ -240,7 +242,7 @@ export function createExtensionPanes(options: ExtensionPanesOptions): ExtensionP
 		for (const info of infos) {
 			if (!info.enabled || info.manifest.ui === null) continue;
 			for (const pane of info.manifest.panes) {
-				const frame = frameFor(info, pane.id, pane.title);
+				const frame = frameFor(info, pane);
 				next.set(frame.pane.id as ExtensionPaneId, frame);
 				const id = frame.pane.id as ExtensionPaneId;
 				if (!Object.hasOwn(places, id) && placeOf(places, id) === "hidden")
