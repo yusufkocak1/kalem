@@ -504,7 +504,8 @@ test("what the agents ask is answered in the live view, and what was typed stays
 	const questions = live.locator(".team-live-question");
 	await expect(questions).toHaveCount(2);
 	await expect(live.locator(".team-live-node.asking")).toHaveCount(2);
-	await expect(live.locator(".team-live-card[data-run]")).toHaveCount(2);
+	// They asked before doing anything: only their questions show, no empty cards of their work.
+	await expect(live.locator(".team-live-card[data-run]")).toHaveCount(0);
 
 	await live.getByLabel("Sürüm numarası").fill("3.59");
 	await shot(page, "team-ask");
