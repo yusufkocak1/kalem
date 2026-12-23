@@ -18,6 +18,9 @@ import type {
 	StoredRole,
 } from "../shared/orchestration.js";
 import {
+	cleanNodes,
+	dependenciesOf,
+	flowChain,
 	formatBinding,
 	MODEL_CLASSES,
 	MODES_FOR_ROLES,
@@ -123,28 +126,6 @@ interface Team {
 	readonly roles: readonly StoredRole[];
 	readonly playbooks: readonly Playbook[];
 	readonly lead: string | null;
-}
-
-/** The nodes a node waits for, as the flow reads them: those it names, or the one before it. */
-function dependenciesOf(playbook: Playbook, node: FlowNode): readonly string[] {
-	if (node.after !== undefined) return node.after;
-	const index = playbook.nodes.findIndex((each) => each.id === node.id);
-	const before = playbook.nodes[index - 1];
-	return before === undefined ? [] : [before.id];
-}
-
-/** Nodes after a move or a removal: what each waits for and sends back to is still before it. */
-function cleanNodes(nodes: readonly FlowNode[]): FlowNode[] {
-	return nodes.map((node, index) => {
-		const before = new Set(nodes.slice(0, index).map((each) => each.id));
-		const { after, onChanges, ...rest } = node;
-		const kept = after?.filter((id) => before.has(id));
-		return {
-			...rest,
-			...(index > 0 && kept !== undefined ? { after: kept } : {}),
-			...(onChanges !== undefined && before.has(onChanges) ? { onChanges } : {}),
-		};
-	});
 }
 
 export function createTeamEditor(options: TeamEditorOptions): {
@@ -516,15 +497,9 @@ export function createTeamEditor(options: TeamEditorOptions): {
 
 	function playbookRow(playbook: Playbook, now: Team): HTMLElement {
 		const known = new Set(now.roles.map((role) => role.id));
-		const roleName = (id: string): string => now.roles.find((role) => role.id === id)?.name ?? id;
 		const broken =
 			playbook.nodes.length === 0 || playbook.nodes.some((node) => !known.has(node.role));
-		const chain = playbook.nodes
-			.map((node) => {
-				const back = playbook.nodes.find((each) => each.id === node.onChanges);
-				return `${roleName(node.role)}${back === undefined ? "" : ` ↺ ${roleName(back.role)}`}`;
-			})
-			.join(" → ");
+		const chain = flowChain(playbook, now.roles);
 		const first = now.roles[0];
 		const details = el("details", {
 			class: "team-row",

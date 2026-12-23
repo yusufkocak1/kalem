@@ -133,6 +133,13 @@ export class TemplateStore {
 		return { ...templateMeta(text, basename(path, ".md")), id: path, source: where, path };
 	}
 
+	/** Writes a template kept already anew, in its own file. */
+	async write(id: string, text: string): Promise<TemplateInfo> {
+		if (!this.isFile(id)) throw new Error("This template cannot be changed.");
+		await writeFile(id, text.slice(0, MAX_TEMPLATE));
+		return (await this.read(id)).info;
+	}
+
 	async remove(id: string): Promise<void> {
 		if (isBuiltinTemplate(id) || !this.#isTemplate(id))
 			throw new Error("This template cannot be removed.");

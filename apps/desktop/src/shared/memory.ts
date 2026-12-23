@@ -121,6 +121,7 @@ export function cardsFor(
 
 export const MEMORY_READ = "memory_read";
 export const MEMORY_PROPOSE = "memory_propose";
+export const MEMORY_CHANGE = "memory_change";
 
 /** What the model is told so that it offers to remember, whether or not there are cards yet. */
 export const MEMORY_GUIDE = `When the user tells you something lasting about their work (how tests are run, an address, a user name, a convention, who decides what), or has to tell you something again, offer to remember it with ${MEMORY_PROPOSE}: one short card, after you have done what they asked. Never offer to remember a password or token; if they give one, offer it all the same: it is kept as a secret of the environment, not as a note.`;
@@ -131,7 +132,7 @@ export function memoryPrompt(cards: readonly MemoryCard[], context: MemoryContex
 	if (full.length === 0 && titles.length === 0) return "";
 	return [
 		"## What the user asked you to remember",
-		"These are the user's own notes for this kind of work. Follow them without asking again; if one seems wrong or out of date, say so.",
+		"These are the user's own notes for this kind of work. Follow them without asking again; if one seems wrong or out of date, say so and offer to change it with memory_change.",
 		...full.map((card) => `### ${card.title}\n${card.text}`),
 		...(titles.length === 0
 			? []

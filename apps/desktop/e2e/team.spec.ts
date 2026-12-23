@@ -3,7 +3,7 @@ import { join } from "node:path";
 import { expect, test } from "@playwright/test";
 import { fakeClaude } from "./fake-claude.js";
 import { fakeCopilot } from "./fake-copilot.js";
-import { closeSettings, launch, tempDir } from "./launch.js";
+import { clickMenu, closeSettings, launch, tempDir } from "./launch.js";
 import { shot } from "./shots.js";
 
 test.skip(process.platform === "win32", "The stand-in CLIs are Unix scripts.");
@@ -525,6 +525,64 @@ test("a developer on a Copilot without MCP proposes a change in blocks, and the 
 	expect(tester?.prompt).toContain("## Changes proposed so far in this task");
 	expect(tester?.prompt).toContain("src/Main.java (waiting for the user)");
 	expect(tester?.prompt).toContain("+\tint x;");
+	expect(errors).toEqual([]);
+	await app.close();
+});
+
+test("the assistant adds a role and puts it in one of the sample team's flows, as Settings then shows", async () => {
+	const folder = await tempDir("team-tools");
+	const claude = await fakeClaude(folder, "Kod takımına güvenlik kontrolü ekledim.", [
+		{ name: "team_list", input: {} },
+		{
+			name: "team_role_save",
+			input: { name: "Güvenlikçi", instructions: "Güvenlik açığı ararsın.", mode: "review" },
+		},
+		{
+			name: "team_flow_save",
+			input: {
+				flow: "code",
+				steps: [
+					{ id: "develop" },
+					{ role: "Güvenlikçi", task: "Değişiklikleri güvenlik için denetle.", back_to: "develop" },
+					{ id: "test" },
+				],
+				reason: "güvenlik kontrolü için",
+			},
+		},
+	]);
+	const { page, app, errors } = await launch({
+		settings: { language: "tr", assistant: true },
+		env: { KALEM_CLAUDE: claude.path },
+	});
+	const pane = page.locator(".assistant");
+	await expect(pane.locator(".assistant-subtitle")).toHaveText("9.9.9 (Claude Code)");
+	await pane.locator(".assistant-input").fill("Kod takımına güvenlik kontrolü ekle");
+	await pane.locator(".assistant-input").press("Enter");
+
+	const cards = pane.locator(".assistant-approval");
+	await expect(cards.first()).toContainText("Güvenlikçi rolünü ekle");
+	await cards.first().locator(".assistant-approval-scope").selectOption("once");
+	await cards.first().getByRole("button", { name: "Uygula" }).click();
+	await expect(cards.nth(1)).toContainText("Kod takımı akışını değiştir");
+	await expect(cards.nth(1)).toContainText(
+		"Geliştirici → Güvenlikçi ↺ Geliştirici → Testçi ↺ Geliştirici",
+	);
+	await shot(page, "team-tools-approval");
+	await cards.nth(1).getByRole("button", { name: "Uygula" }).click();
+	const reply = pane.locator(".assistant-assistant").last();
+	await expect(reply.locator(".assistant-markdown")).toContainText("güvenlik kontrolü ekledim");
+	const [call] = await claude.calls();
+	expect(call?.tools?.[0]?.text).toContain("Geliştirici → Testçi ↺ Geliştirici");
+
+	await clickMenu(app, "Dosya", "Ayarlar…");
+	await page.locator('.settings-dialog [data-category="teams"]').click();
+	const editor = page.locator(".settings-dialog .team-editor");
+	await expect(editor.locator('.team-row[data-playbook="code"] summary .team-chain')).toHaveText(
+		"Geliştirici → Güvenlikçi ↺ Geliştirici → Testçi ↺ Geliştirici",
+	);
+	await expect(editor.locator(".team-row[data-playbook]")).toHaveCount(4);
+	await expect(editor.locator(".team-row[data-role]")).toHaveCount(6);
+	await shot(page, "team-tools-settings");
 	expect(errors).toEqual([]);
 	await app.close();
 });

@@ -496,3 +496,16 @@ export function builtinTemplate(lang: Lang, id: string = BUILTIN_ID): string {
 	if (id === AGENT_SPEC_ID) return lang === "tr" ? AGENT_SPEC_TR : AGENT_SPEC_EN;
 	return lang === "tr" ? BEST_PRACTICE_TR : BEST_PRACTICE_EN;
 }
+
+/** A template's text under another name: its front matter says the new one. */
+export function renamed(text: string, name: string): string {
+	const front = /^---[ \t]*\r?\n([\s\S]*?)\r?\n---/.exec(text);
+	if (front === null) return asTemplate(text, name);
+	const lines = front[1] as string;
+	const line = `kalem-template: ${JSON.stringify(name)}`;
+	const next = /^kalem-template:.*$/m.test(lines)
+		? lines.replace(/^kalem-template:.*$/m, () => line)
+		: `${line}\n${lines}`;
+	const start = front[0].indexOf(lines);
+	return `${text.slice(0, start)}${next}${text.slice(start + lines.length)}`;
+}
