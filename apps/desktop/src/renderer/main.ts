@@ -889,6 +889,10 @@ bridge.onExtensionShowPane((extension, pane) => {
 	const id = extensionPaneId(extension, pane);
 	if (!isPaneShown(settings, id, paneAvailable)) updateSettings(revealPane(settings, id));
 });
+bridge.onExtensionOpenSettings((extension) => {
+	showSettingsTab();
+	void settingsDialog.showExtension(extension);
+});
 const deskColumn = el("div", { class: "desk-column", children: [deskArea] });
 // The side panes end where the bottom dock starts: it spans the window's width.
 const bodyRow = el("div", { class: "body-row" });

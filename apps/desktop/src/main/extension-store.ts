@@ -121,6 +121,9 @@ export async function readPackage(
 	return { token: randomUUID(), manifest, files };
 }
 
+/** How a value kept encrypted looks on disk. */
+const SEALED = "$kalem-sealed";
+
 const sizeOf = (key: string, value: unknown): number =>
 	key.length + (JSON.stringify(value)?.length ?? 0) + 4;
 
@@ -262,6 +265,30 @@ export class ExtensionStore {
 			this.#data.set(id, known);
 		}
 		return known;
+	}
+
+	/** Whether this computer can keep an extension's values encrypted. */
+	get canEncrypt(): boolean {
+		return this.#box.encrypt("") !== null;
+	}
+
+	/** One value; one kept encrypted is opened, or `null` when it was sealed on another computer. */
+	async value(id: string, key: string): Promise<unknown> {
+		const value = (await this.data(id))[key] ?? null;
+		if (typeof value !== "object" || value === null || !Object.hasOwn(value, SEALED)) return value;
+		try {
+			const sealed = String((value as Record<string, unknown>)[SEALED]);
+			return JSON.parse(this.#box.decrypt(Buffer.from(sealed, "base64")));
+		} catch {
+			return null;
+		}
+	}
+
+	async setSealed(id: string, key: string, value: unknown): Promise<void> {
+		if (value === undefined || value === null) return this.setData(id, key, null);
+		const sealed = this.#box.encrypt(JSON.stringify(value));
+		if (sealed === null) throw new Error("This computer cannot keep it encrypted.");
+		await this.setData(id, key, { [SEALED]: sealed.toString("base64") });
 	}
 
 	async #readData(id: string): Promise<Record<string, unknown>> {

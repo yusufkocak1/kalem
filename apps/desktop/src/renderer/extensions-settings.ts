@@ -30,6 +30,8 @@ export interface ExtensionsSectionOptions {
 export interface ExtensionsSection {
 	readonly element: HTMLElement;
 	refresh(): Promise<void>;
+	/** Brings an installed extension's card into view with its settings open. */
+	reveal(id: string): Promise<void>;
 }
 
 type View = "installed" | "market" | "catalogs";
@@ -483,6 +485,18 @@ export function createExtensionsSection(options: ExtensionsSectionOptions): Exte
 		tab.addEventListener("click", () => show(which));
 		tabs.append(tab);
 	}
+	async function reveal(id: string): Promise<void> {
+		opened.add(id);
+		opened.delete(`closed:${id}`);
+		show("installed");
+		await refresh();
+		const found = [...list.children].find((each) => (each as HTMLElement).dataset.extension === id);
+		found?.scrollIntoView({ block: "start" });
+		found
+			?.querySelector<HTMLElement>(".ext-settings input, .ext-settings select")
+			?.focus({ preventScroll: true });
+	}
+
 	show("installed");
 	market.onAdded(() => show("market"));
 	bridge.onExtensionsChanged(() => {
@@ -516,5 +530,6 @@ export function createExtensionsSection(options: ExtensionsSectionOptions): Exte
 			],
 		}),
 		refresh,
+		reveal,
 	};
 }

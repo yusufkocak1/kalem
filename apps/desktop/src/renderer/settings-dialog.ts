@@ -95,6 +95,8 @@ export interface SettingsDialogOptions {
 export interface SettingsDialog {
 	/** Opens it on a page; the last one shown, or the first, when none is given. */
 	show(page?: SettingPage): Promise<void>;
+	/** Opens an installed extension's settings, on the extensions page. */
+	showExtension(id: string): Promise<void>;
 	/** Re-reads the connections and the values while it is open. */
 	refresh(): Promise<void>;
 	/** Closes it, as its own Done does. */
@@ -1649,6 +1651,10 @@ export function createSettingsDialog(options: SettingsDialogOptions): SettingsDi
 	}
 
 	return {
+		async showExtension(id) {
+			await this.show("extensions");
+			await extensionsSection.reveal(id);
+		},
 		async show(page) {
 			if (page !== undefined) {
 				current = page;

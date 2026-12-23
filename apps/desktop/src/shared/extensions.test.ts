@@ -69,7 +69,7 @@ describe("parseManifest", () => {
 				ui: "ui.html",
 				description: "Searches logs.",
 				descriptions: { tr: "Loglarda arar.", english: "no", de: 5 },
-				contributes: { panes: [{ id: "logs", title: "Logs", icon }] },
+				contributes: { panes: [{ id: "logs", title: "Logs", titles: { tr: "Loglar" }, icon }] },
 			});
 			if (!result.ok) throw new Error(result.error);
 			return result.manifest;
@@ -77,6 +77,7 @@ describe("parseManifest", () => {
 		expect(read(["M4 6h16", "m4 12 3-3"]).panes[0]?.icon).toEqual(["M4 6h16", "m4 12 3-3"]);
 		for (const bad of [undefined, [], "M4 6h16", ['M4 6"/><script>'], [1]])
 			expect(read(bad).panes[0]?.icon).toBeNull();
+		expect(read(null).panes[0]?.titles).toEqual({ tr: "Loglar" });
 		expect(read(null).descriptions).toEqual({ tr: "Loglarda arar." });
 		expect(descriptionIn(read(null), "tr")).toBe("Loglarda arar.");
 		expect(descriptionIn(read(null), "en")).toBe("Searches logs.");

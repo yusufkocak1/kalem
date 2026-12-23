@@ -279,6 +279,7 @@ const bridge: KalemBridge = {
 	extensionUiCall: (id, name, input) =>
 		ipcRenderer.invoke(CHANNEL.extensionUiCall, id, name, input),
 	onExtensionUiMessage: (handler) => listen(CHANNEL.extensionUiMessage, handler),
+	onExtensionOpenSettings: (handler) => listen(CHANNEL.extensionOpenSettings, handler),
 	onExtensionShowPane: (handler) => listen(CHANNEL.extensionShowPane, handler),
 	onExtensionOpenEditor: (handler) => listen(CHANNEL.extensionOpenEditor, handler),
 	onExtensionCloseEditor: (handler) => listen(CHANNEL.extensionCloseEditor, handler),

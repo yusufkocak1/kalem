@@ -219,6 +219,10 @@ function start(): void {
 			const target = BrowserWindow.getFocusedWindow() ?? windows.all()[0]?.window;
 			target?.webContents.send(CHANNEL.extensionShowPane, id, pane);
 		},
+		openSettings: (id) => {
+			const target = BrowserWindow.getFocusedWindow() ?? windows.all()[0]?.window;
+			target?.webContents.send(CHANNEL.extensionOpenSettings, id);
+		},
 		openEditor: (_id, tab) => {
 			const target = BrowserWindow.getFocusedWindow() ?? windows.all()[0]?.window;
 			target?.webContents.send(CHANNEL.extensionOpenEditor, tab);

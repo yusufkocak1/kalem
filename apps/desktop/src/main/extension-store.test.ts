@@ -105,6 +105,33 @@ describe("ExtensionStore", () => {
 		expect(await new ExtensionStore(root, box).data("acme.hello")).toEqual({});
 	});
 
+	it("keeps a value encrypted, and gives nothing for one sealed elsewhere", async () => {
+		root = await mkdtemp(join(tmpdir(), "kalem-ext-"));
+		const store = new ExtensionStore(root, box);
+		const pkg = await readPackage(
+			await zip({ "manifest.json": JSON.stringify(manifest), "host.js": "export {}" }),
+			"3.0.0",
+		);
+		await store.install(pkg, "file");
+		await store.setSealed("acme.hello", "passwords", { prod: "s3cret" });
+		await store.setData("acme.hello", "plain", { a: 1 });
+		expect(await readFile(join(root, "data", "acme.hello.json"), "utf8")).not.toContain("s3cret");
+		const again = new ExtensionStore(root, box);
+		expect(await again.value("acme.hello", "passwords")).toEqual({ prod: "s3cret" });
+		expect(await again.value("acme.hello", "plain")).toEqual({ a: 1 });
+		const elsewhere = new ExtensionStore(root, {
+			encrypt: () => null,
+			decrypt: () => {
+				throw new Error("sealed elsewhere");
+			},
+		});
+		expect(await elsewhere.value("acme.hello", "passwords")).toBeNull();
+		expect(elsewhere.canEncrypt).toBe(false);
+		await expect(elsewhere.setSealed("acme.hello", "passwords", { prod: "x" })).rejects.toThrow();
+		await again.setSealed("acme.hello", "passwords", null);
+		expect(await again.data("acme.hello")).toEqual({ plain: { a: 1 } });
+	});
+
 	it("keeps every key when an extension writes many at once", async () => {
 		root = await mkdtemp(join(tmpdir(), "kalem-ext-"));
 		const store = new ExtensionStore(root, box);

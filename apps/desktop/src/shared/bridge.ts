@@ -1470,6 +1470,8 @@ export interface KalemBridge {
 	/** Messages an extension's host code sends its panes. */
 	onExtensionUiMessage(handler: (id: string, message: unknown) => void): () => void;
 	onExtensionShowPane(handler: (id: string, pane: string) => void): () => void;
+	/** An extension asks for its settings to be shown. */
+	onExtensionOpenSettings(handler: (id: string) => void): () => void;
 	onExtensionOpenEditor(handler: (tab: ExtensionEditorTab) => void): () => void;
 	onExtensionCloseEditor(handler: (id: string, key: string) => void): () => void;
 	/** An extension's settings or secrets were changed in Settings. */
@@ -1688,6 +1690,7 @@ export const CHANNEL = {
 	extensionUiCall: "kalem:extension-ui-call",
 	extensionUiMessage: "kalem:extension-ui-message",
 	extensionShowPane: "kalem:extension-show-pane",
+	extensionOpenSettings: "kalem:extension-open-settings",
 	extensionOpenEditor: "kalem:extension-open-editor",
 	extensionCloseEditor: "kalem:extension-close-editor",
 	extensionSettingsChanged: "kalem:extension-settings-changed",

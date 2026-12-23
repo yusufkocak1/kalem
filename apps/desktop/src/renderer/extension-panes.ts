@@ -8,6 +8,7 @@
  */
 import type { ExtensionEditorTab, ExtensionInfo, KalemBridge } from "../shared/bridge.js";
 import type { ExtensionPane } from "../shared/extensions.js";
+import { paneTitle } from "../shared/extensions.js";
 import type { ExtensionPaneId, PanePlace, PanePlaces } from "../shared/panes.js";
 import { extensionPaneId, placeOf } from "../shared/panes.js";
 import type { DockPane } from "./docks.js";
@@ -150,7 +151,8 @@ export function createExtensionPanes(options: ExtensionPanesOptions): ExtensionP
 
 	function frameFor(info: ExtensionInfo, own: ExtensionPane): Frame {
 		const { manifest } = info;
-		const { id: paneId, title } = own;
+		const { id: paneId } = own;
+		const title = paneTitle(own, options.language);
 		const id = extensionPaneId(manifest.id, paneId);
 		const key = `${manifest.version}:${info.installedAt}`;
 		const known = frames.get(id);

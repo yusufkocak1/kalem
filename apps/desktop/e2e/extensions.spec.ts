@@ -332,16 +332,17 @@ test("an extension's pane reaches its host code, and nothing outside", async () 
 			ui: "ui.html",
 			contributes: {
 				panes: [{ id: "main", title: "Probe", dock: "right", icon: ["M4 6h16", "M4 12h9"] }],
+				settings: [{ key: "url", type: "string", title: "Address", default: "" }],
 			},
 		}),
 	);
 	await writeFile(
 		join(source, "host.js"),
-		'export async function activate(kalem) { await kalem.ui.handle("echo", (input) => ({ echoed: input })); }\n',
+		'export async function activate(kalem) { await kalem.ui.handle("echo", (input) => ({ echoed: input })); await kalem.ui.handle("settings", () => kalem.ui.openSettings()); }\n',
 	);
 	await writeFile(
 		join(source, "ui.html"),
-		'<!doctype html><meta charset="utf-8"><script src="/__kalem/ui.js"></script><script type="module" src="ui.js"></script><p id="out">…</p><button id="leave">Leave</button>',
+		'<!doctype html><meta charset="utf-8"><script src="/__kalem/ui.js"></script><script type="module" src="ui.js"></script><p id="out">…</p><button id="settings">Settings</button><button id="leave">Leave</button>',
 	);
 	await writeFile(
 		join(source, "ui.js"),
@@ -355,6 +356,7 @@ const image = new Image();
 image.src = ${JSON.stringify(`${api.url}/image`)};
 out.textContent = results.join("\\n");
 out.dataset.done = "";
+document.getElementById("settings").addEventListener("click", () => window.kalem.call("settings"));
 document.getElementById("leave").addEventListener("click", () => { location.href = ${JSON.stringify(`${api.url}/navigate`)}; });
 `,
 	);
@@ -385,6 +387,10 @@ document.getElementById("leave").addEventListener("click", () => { location.href
 			"fetch: blocked",
 		].join("\n"),
 	);
+	const address = settings.locator(".ext-settings").getByLabel("Address");
+	await expect(address).toHaveCount(0);
+	await pane.locator("#settings").click();
+	await expect(address).toBeFocused();
 	// It tries to leave for the server: the navigation is stopped and nothing reaches it.
 	await pane.locator("#leave").click();
 	await page.waitForTimeout(800);

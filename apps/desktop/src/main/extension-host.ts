@@ -80,6 +80,8 @@ export interface ExtensionHostOptions {
 	postToUi(id: string, message: unknown): void;
 	/** Brings one of the extension's panes into view. */
 	showPane(id: string, pane: string): void;
+	/** Shows the extension's own settings. */
+	openSettings(id: string): void;
 	/** Opens one of the extension's editors as a tab, or brings the tab with that key forward. */
 	openEditor(id: string, tab: ExtensionEditorTab): void;
 	/** Closes the extension's editor tab with that key. */
@@ -579,13 +581,17 @@ export class ExtensionHost {
 				running.commands.add(first);
 				return null;
 			case "storage.get":
-				return typeof first === "string" ? ((await store.data(id))[first] ?? null) : null;
+				return typeof first === "string" ? store.value(id, first) : null;
+			case "storage.canEncrypt":
+				return store.canEncrypt;
 			case "storage.keys":
 				return Object.keys(await store.data(id));
 			case "storage.set":
 				if (typeof first !== "string" || first === "" || first.length > 200)
 					throw new Error("Give a key.");
-				await store.setData(id, first, second);
+				if ((args[2] as { encrypted?: unknown } | null | undefined)?.encrypted === true)
+					await store.setSealed(id, first, second);
+				else await store.setData(id, first, second);
 				return null;
 			case "process.spawn": {
 				if (!running.granted.process)
@@ -654,6 +660,9 @@ export class ExtensionHost {
 					throw new Error(`"${String(first)}" is not a pane of the manifest.`);
 				}
 				this.#options.showPane(id, first);
+				return null;
+			case "ui.openSettings":
+				this.#options.openSettings(id);
 				return null;
 			case "ui.openEditor": {
 				const editor = running.manifest.editors.find((each) => each.id === first);

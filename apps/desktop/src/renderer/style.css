@@ -6327,9 +6327,18 @@ pre[data-confluence-kind="layout"]::before {
 	border-bottom: 1px solid var(--app-border);
 }
 
+/* More buttons than the bar has room for scroll; they must not push the window aside. */
 .stripe-bottom {
+	flex: 0 1 auto;
 	align-items: center;
+	min-width: 0;
 	margin-right: 8px;
+	overflow-x: auto;
+	scrollbar-width: none;
+}
+
+.stripe-bottom .stripe-button {
+	flex: none;
 }
 
 .stripe-button {
