@@ -115,6 +115,8 @@ export interface ApprovalRequest {
 	 * what): a button for each way it went, and a box for their own words.
 	 */
 	readonly choices?: readonly string[];
+	/** The team's agent that asks: its role, and the playbook step it works on. */
+	readonly asker?: { readonly role: string; readonly node: string };
 }
 
 export interface ApprovalAnswer {

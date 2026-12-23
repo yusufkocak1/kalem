@@ -69,6 +69,8 @@ import { isCli, PROVIDER_INFO, providerLabel, SUGGESTED_MODELS } from "../shared
 import type { SlashEntry } from "../shared/slash.js";
 import { findSlash, matchSlash, slashQuery } from "../shared/slash.js";
 import { hasBoundSteps, runsByWorkers } from "../shared/step-stages.js";
+import type { ActivityLog } from "../shared/team-activity.js";
+import { addActivity, newActivityLog } from "../shared/team-activity.js";
 import type { TemplateInfo } from "../shared/templates.js";
 import type { ApprovalAnswer, ApprovalMode, ApprovalRequest } from "../shared/tool-protocol.js";
 import { APPROVAL_MODES, withoutToolCalls } from "../shared/tool-protocol.js";
@@ -258,6 +260,8 @@ interface Message {
 	/** What the team's agents said to each other, and each run's whole exchange, by its row. */
 	teamMessages?: TeamMessage[];
 	teamTranscripts?: { prompt: string; reply: string }[];
+	/** What each run does as it does it, by its row (`LEAD_ROW` for the lead). */
+	teamActivity?: Map<number, ActivityLog>;
 	/** What the user added while it ran, where in its text the answer took it in. */
 	steered?: SteeredText[];
 }
@@ -2827,6 +2831,19 @@ export function createAssistantPane(host: AssistantHost): AssistantPane {
 	const OPEN_BLOCK =
 		/^ {0,3}(?:`{3,}|~{3,})[ \t]*(kalem-diagram|kalem-actions|kalem-confluence|kalem-jira|kalem-tool)[ \t]*$/m;
 
+	/** The field the user types in within an element, to put the caret back after a redraw. */
+	function caretIn(parent: HTMLElement): (() => void) | null {
+		const field = document.activeElement;
+		if (!(field instanceof HTMLElement) || !parent.contains(field)) return null;
+		const [start, end] =
+			field instanceof HTMLInputElement ? [field.selectionStart, field.selectionEnd] : [null, null];
+		return () => {
+			if (!field.isConnected) return;
+			field.focus({ preventScroll: true });
+			if (field instanceof HTMLInputElement && start !== null) field.setSelectionRange(start, end);
+		};
+	}
+
 	function renderReply(message: Message): void {
 		refreshEditSummary();
 		const view = shown.get(message);
@@ -2961,7 +2978,9 @@ export function createAssistantPane(host: AssistantHost): AssistantPane {
 		if (message.done && (message.text.trim() !== "" || message.error !== null)) {
 			nodes.push(replyFooter(message, parts));
 		}
+		const caret = caretIn(view.body);
 		view.body.replaceChildren(...nodes);
+		caret?.();
 		if (follow) log.scrollTop = log.scrollHeight;
 		// What the reply added is not the user scrolling: their next scroll is judged against it.
 		sizes = measure();
@@ -3031,12 +3050,27 @@ export function createAssistantPane(host: AssistantHost): AssistantPane {
 				return format(t.assistantStepDocumentSearch, detail);
 			case "document_edit":
 				return t.assistantStepDocumentEdit;
+			case "ask_form":
+			case "app_form":
+				return detail === "" ? t.assistantStepAskForm : `${t.assistantStepAskForm}: ${detail}`;
+			case "ask_teammate":
+				return t.assistantStepAskTeammate;
+			case "submit_result":
+				return t.assistantStepSubmit;
+			case "Bash":
+				return format(t.assistantStepTerminal, detail);
+			case "WebFetch":
+			case "WebSearch":
+				return format(t.assistantStepWeb, detail);
 			case "list_files":
 			case "Glob":
 			case "LS":
 				return detail === "" ? t.assistantStepListAll : format(t.assistantStepList, detail);
 			default: {
-				const name = tool.replace(/^mcp__kalem__/, "");
+				const name = tool
+					.replace(/^mcp__kalem__/, "")
+					.replace(/^mcp__(.+?)__/, "$1 · ")
+					.replaceAll("_", " ");
 				return detail === "" ? name : `${name}: ${detail}`;
 			}
 		}
@@ -3294,6 +3328,19 @@ export function createAssistantPane(host: AssistantHost): AssistantPane {
 
 	/** A question to the user: to allow a change, a form, or what they are waited for to do. */
 	function questionCard(request: ApprovalRequest, message: Message): HTMLElement {
+		const waits = !message.done && (approvalStates.get(request.id) ?? "waiting") === "waiting";
+		// Drawn once while it waits: the reply is drawn again as it goes, what the user typed stays.
+		const kept = waits ? waitingCards.get(request) : undefined;
+		if (kept !== undefined) return kept;
+		const card = buildQuestion(request, message);
+		if (waits) waitingCards.set(request, card);
+		else waitingCards.delete(request);
+		return card;
+	}
+
+	const waitingCards = new WeakMap<ApprovalRequest, HTMLElement>();
+
+	function buildQuestion(request: ApprovalRequest, message: Message): HTMLElement {
 		const state = approvalStates.get(request.id) ?? "waiting";
 		// A card that waited for the user when the reply ended was not answered.
 		const unanswered = request.choices !== undefined && message.done && state === "waiting";
@@ -3307,6 +3354,7 @@ export function createAssistantPane(host: AssistantHost): AssistantPane {
 					return;
 				}
 				approvalStates.set(request.id, answer.approved ? "allowed" : "denied");
+				noteAnswer(request, message, answer);
 				void bridge.assistantApprove(request.id, answer);
 				renderReply(message);
 			},
@@ -3848,16 +3896,34 @@ export function createAssistantPane(host: AssistantHost): AssistantPane {
 		graph: message.teamGraph,
 		messages: message.teamMessages ?? [],
 		transcripts: message.teamTranscripts ?? [],
+		activity: message.teamActivity ?? new Map(),
+		questions:
+			done || message.done
+				? []
+				: (message.approvals ?? []).filter(
+						(request) => (approvalStates.get(request.id) ?? "waiting") === "waiting",
+					),
 		done: done || message.done,
 		summary: message.text,
 	});
+	function refreshLive(message: Message): void {
+		for (const entry of liveViews.values())
+			if (entry.message === message)
+				queueMicrotask(() => entry.view.update(liveState(message, entry.done)));
+	}
 	function watchTeam(review: string, message: Message): void {
 		liveViews.get(review)?.view.close();
 		const entry = {
 			message,
 			done: message.done,
-			view: openTeamLive(t, host.lang, liveState(message, message.done), () => {
-				if (liveViews.get(review) === entry) liveViews.delete(review);
+			view: openTeamLive(t, {
+				lang: host.lang,
+				first: liveState(message, message.done),
+				step: stepLabel,
+				question: (request) => buildQuestion(request, message),
+				onClose: () => {
+					if (liveViews.get(review) === entry) liveViews.delete(review);
+				},
 			}),
 		};
 		liveViews.set(review, entry);
@@ -3869,6 +3935,7 @@ export function createAssistantPane(host: AssistantHost): AssistantPane {
 			const ofRun =
 				(event.kind === "checks" ||
 					event.kind === "team-message" ||
+					event.kind === "team-activity" ||
 					event.kind === "team-transcript") &&
 				entry.message.review === event.review;
 			if (entry.message !== reply && !ofRun) continue;
@@ -3880,6 +3947,15 @@ export function createAssistantPane(host: AssistantHost): AssistantPane {
 	bridge.onAssistantEvent((id, event: ClaudeEvent) => {
 		const chat = chats.get(id);
 		if (chat === undefined) return;
+		if (event.kind === "team-activity") {
+			const ran = reviewReply(chat, event.review);
+			if (ran === null) return;
+			ran.teamActivity ??= new Map();
+			const log = ran.teamActivity.get(event.index) ?? newActivityLog();
+			ran.teamActivity.set(event.index, log);
+			addActivity(log, event.at, event.activity);
+			return;
+		}
 		if (event.kind === "team-message" || event.kind === "team-transcript") {
 			const ran = reviewReply(chat, event.review);
 			if (ran === null) return;
@@ -4356,11 +4432,58 @@ export function createAssistantPane(host: AssistantHost): AssistantPane {
 	function answerWait(request: ApprovalRequest, answer: ApprovalAnswer): void {
 		approvalStates.set(request.id, "allowed");
 		approvalChosen.set(request.id, answer.text ?? request.choices?.[answer.choice ?? 0] ?? "");
-		void bridge.assistantApprove(request.id, answer);
 		const chat = chats.get(request.chatId);
+		if (chat?.reply != null) noteAnswer(request, chat.reply, answer);
+		void bridge.assistantApprove(request.id, answer);
 		if (chat?.reply != null && chat === active) renderReply(chat.reply);
 		drawSendButton();
-		input.focus();
+		if (liveViews.size === 0) input.focus();
+	}
+
+	/** A team's question to the user, or their answer, among what its agents say to each other. */
+	function noteTeamTalk(
+		request: ApprovalRequest,
+		message: Message,
+		kind: "question" | "answer",
+		text: string,
+	): void {
+		if (message.teamRan !== true) return;
+		const who = request.asker?.role ?? message.teamGraph?.lead ?? "Kalem";
+		message.teamMessages = [
+			...(message.teamMessages ?? []),
+			{
+				id: `${request.id}-${kind}`,
+				at: Date.now(),
+				kind,
+				from: kind === "question" ? who : t.teamLiveYou,
+				to: kind === "question" ? t.teamLiveYou : who,
+				text,
+			},
+		];
+		refreshLive(message);
+	}
+
+	/** What the user answered, in words; a password is not said. */
+	function noteAnswer(request: ApprovalRequest, message: Message, answer: ApprovalAnswer): void {
+		const values = (request.fields ?? []).flatMap((field) => {
+			const value = answer.values?.[field.name];
+			if (value === undefined || value === "" || field.type === "secret") return [];
+			const shown =
+				typeof value === "boolean"
+					? value
+						? "✓"
+						: "✗"
+					: (field.options?.find((option) => option.value === value)?.label ?? String(value));
+			return [`${field.label}: ${shown}`];
+		});
+		const text = !answer.approved
+			? request.fields === undefined
+				? t.approvalDenied
+				: t.formCancelled
+			: (answer.text ??
+				request.choices?.[answer.choice ?? 0] ??
+				(request.fields === undefined ? t.approvalAllowed : t.formSubmitted));
+		noteTeamTalk(request, message, "answer", [text, ...values].join("\n"));
 	}
 
 	bridge.onAssistantApproval((request) => {
@@ -4372,6 +4495,16 @@ export function createAssistantPane(host: AssistantHost): AssistantPane {
 		}
 		reply.approvals = [...(reply.approvals ?? []), request];
 		reply.approvalAt = { ...reply.approvalAt, [request.id]: reply.text.length };
+		noteTeamTalk(
+			request,
+			reply,
+			"question",
+			[
+				request.title,
+				...request.lines,
+				...(request.fields ?? []).map((field) => `• ${field.label}`),
+			].join("\n"),
+		);
 		const waits = request.choices !== undefined;
 		// Waiting for the user to do something: the window says so even when it is not in front.
 		if (waits) bridge.assistantAttention(format(t.waitNotice, request.title));
