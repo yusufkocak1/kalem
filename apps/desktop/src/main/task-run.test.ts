@@ -16,7 +16,7 @@ import type { AgentJob, AgentModel, AgentOutcome } from "./agent-runner.js";
 vi.mock("electron", () => ({ ipcMain: { handle: () => {} } }));
 
 /** What each agent answers, by its role in the system prompt. */
-const { script, replies, managerReplies, questions, answers } = vi.hoisted(() => ({
+const { script, replies, managerReplies, questions, answers, uses } = vi.hoisted(() => ({
 	script: [] as { role: string; model: string; result: AgentResult | null }[],
 	replies: new Map<string, (AgentResult | null)[]>(),
 	managerReplies: [] as string[],
@@ -24,6 +24,8 @@ const { script, replies, managerReplies, questions, answers } = vi.hoisted(() =>
 	questions: new Map<string, { role: string; question: string }>(),
 	/** What each ask_teammate call returned. */
 	answers: [] as string[],
+	/** A tool a role uses before it hands in, by the role. */
+	uses: new Map<string, string>(),
 }));
 
 vi.mock("./agent-runner.js", () => {
@@ -49,6 +51,13 @@ vi.mock("./agent-runner.js", () => {
 				questions.delete(role);
 				answers.push((await job.run("ask_teammate", asking)).text);
 			}
+			const tool = uses.get(role);
+			if (tool !== undefined) {
+				uses.delete(role);
+				job.onEvent({ kind: "text", text: "Let me " });
+				job.onEvent({ kind: "text", text: "ask." });
+				await job.run(tool, {});
+			}
 			const queued = replies.get(role) ?? [];
 			const result =
 				queued.length > 0
@@ -66,7 +75,7 @@ vi.mock("./agent-runner.js", () => {
 	};
 });
 
-const { TaskRun } = await import("./task-run.js");
+const { TaskRun, teamAgent } = await import("./task-run.js");
 
 function changes(summary: string): AgentResult {
 	return {
@@ -99,7 +108,12 @@ const model = (provider: AgentModel["provider"], name: string): AgentModel => ({
 	key: "k",
 });
 
-function setup(options: { settings?: unknown; playbook: string; answers?: ApprovalAnswer[] }): {
+function setup(options: {
+	settings?: unknown;
+	playbook: string;
+	answers?: ApprovalAnswer[];
+	used?: (name: string) => void;
+}): {
 	run: InstanceType<typeof TaskRun>;
 	events: ClaudeEvent[];
 	asked: string[];
@@ -125,7 +139,10 @@ function setup(options: { settings?: unknown; playbook: string; answers?: Approv
 		lang: "en",
 		roleTools: () => [],
 		roleSystem: () => "Kalem.",
-		run: async () => ({ text: "", isError: false }),
+		run: async (name) => {
+			options.used?.(name);
+			return { text: "", isError: false };
+		},
 		approve: async (request) => {
 			asked.push(request.title);
 			return answers.shift() ?? { approved: true, scope: "once" };
@@ -249,6 +266,29 @@ describe("TaskRun", () => {
 		]);
 		const transcripts = events.filter((event) => event.kind === "team-transcript");
 		expect(transcripts.at(-1)).toMatchObject({ index: 1 });
+	});
+
+	it("tells what each agent does as it does it, and which one a tool is used for", async () => {
+		uses.set("Developer", "ask_form");
+		const askers: unknown[] = [];
+		const { run, events } = setup({
+			playbook: "code",
+			used: (name) => {
+				const agent = teamAgent.getStore();
+				askers.push([name, agent?.role]);
+				agent?.edited({ id: "e", path: "a.ts", summary: "s", oldText: "a", newText: "a\nb" });
+			},
+		});
+		await run.run();
+		expect(askers).toEqual([["ask_form", "Developer"]]);
+		const activity = events.flatMap((event) => (event.kind === "team-activity" ? [event] : []));
+		const edit = activity.find((event) => event.activity.kind === "edit");
+		expect(edit?.activity).toMatchObject({ path: "a.ts", added: 1, removed: 0 });
+		const own = activity.filter((event) => event.index === edit?.index);
+		expect(own.map((event) => event.activity.kind)).toEqual(["text", "edit", "step"]);
+		expect(own[0]?.activity).toEqual({ kind: "text", text: "Let me ask." });
+		// The lead's words come too, on a row of its own.
+		expect(activity.some((event) => event.index === -1)).toBe(true);
 	});
 
 	it("names the teammates when the one asked for is not on the team", async () => {

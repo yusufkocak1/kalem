@@ -15,6 +15,7 @@ import type { Strings } from "./i18n.js";
 import { claudeInitModel } from "./models.js";
 import type { Steered } from "./steering.js";
 import { TABLE_COLORS } from "./table-style.js";
+import type { TeamActivity } from "./team-activity.js";
 
 /** The code fence language of a Kalem diagram in a reply. */
 export const DIAGRAM_FENCE = "kalem-diagram";
@@ -509,6 +510,14 @@ export type ClaudeEvent =
 			readonly index: number;
 			readonly prompt: string;
 			readonly reply: string;
+	  }
+	/** What a team's agent does as it does it, for its row on the board (`LEAD_ROW` for the lead). */
+	| {
+			readonly kind: "team-activity";
+			readonly review: string;
+			readonly index: number;
+			readonly at: number;
+			readonly activity: TeamActivity;
 	  }
 	/** What the user added while it answered, now taken in by it (by the ids the window gave them). */
 	| { readonly kind: "steered"; readonly messages: readonly Steered[] }

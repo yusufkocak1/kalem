@@ -415,6 +415,133 @@ test("agents talk: one asks a teammate, and the conversation and each one's whol
 	await app.close();
 });
 
+test("what the agents ask is answered in the live view, and what was typed stays while the others work", async () => {
+	const folder = await tempDir("team-ask");
+	const doc = join(folder, "yayin.md");
+	await writeFile(doc, "# Yayın\n\nYeni sürüm çıkar.\n");
+	const field = (name: string, label: string): Record<string, unknown> => ({
+		name,
+		label,
+		type: "text",
+		required: true,
+	});
+	const claude = await fakeClaude(
+		folder,
+		[
+			["Sum the work up", "Sürüm hazır: ortam ve notlar tamam."],
+			["Ortamı kur:", `Kurdum.${result("done", "Test ortamını kurdum.")}`],
+			["Notları yaz:", `Yazdım.${result("done", "Sürüm notlarını yazdım.")}`],
+			["", "?"],
+		],
+		[
+			{
+				name: "ask_form",
+				input: { title: "Ortam bilgisi", fields: [field("host", "Sunucu adı")] },
+				when: "Ortamı kur:",
+			},
+			{
+				name: "ask_form",
+				input: { title: "Sürüm bilgisi", fields: [field("version", "Sürüm numarası")] },
+				when: "Notları yaz:",
+			},
+		],
+	);
+	const role = (id: string, name: string, mode: string): Record<string, string> => ({
+		id,
+		name,
+		mode,
+		binding: "",
+		instructions: `${name} olarak çalışırsın.`,
+	});
+	const { page, app, errors } = await launch({
+		args: [doc],
+		settings: {
+			language: "tr",
+			assistant: true,
+			assistantOrchestration: {
+				classes: {},
+				lead: "sef",
+				roles: [
+					role("sef", "Takım şefi", "ask"),
+					role("altyapi", "Altyapıcı", "write"),
+					role("yazar", "Yazar", "write"),
+				],
+				playbooks: [
+					{
+						id: "yayin",
+						name: "Yayın",
+						description: "Ortam ve notlar yan yana.",
+						nodes: [
+							{ id: "ortam", role: "altyapi", task: "Ortamı kur: test sunucusu.", after: [] },
+							{ id: "notlar", role: "yazar", task: "Notları yaz: yeni sürüm.", after: [] },
+						],
+						doneWhen: [],
+						maxLoops: 1,
+						maxTokens: 0,
+						approvePlan: false,
+						strategy: "fixed",
+					},
+				],
+			},
+		},
+		env: { KALEM_CLAUDE: claude.path },
+	});
+	if (process.env.KALEM_SHOTS) {
+		await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0]?.setSize(1500, 900));
+	}
+	const pane = page.locator(".assistant");
+	await expect(pane.locator(".assistant-subtitle")).toHaveText("9.9.9 (Claude Code)");
+	await pane.locator(".assistant-mode").click();
+	await pane.locator('.assistant-mode-item[data-mode="team:yayin"]').click();
+	await pane.locator(".assistant-input").fill("Sürümü çıkar");
+	await pane.locator(".assistant-input").press("Enter");
+
+	// Half an answer in the chat, before the live view is opened.
+	await pane.getByLabel("Sürüm numarası").fill("3.5");
+	await expect(pane.getByLabel("Sunucu adı")).toBeVisible();
+	await pane.getByRole("button", { name: "Canlı izle" }).click();
+	const live = page.locator(".team-live");
+	const questions = live.locator(".team-live-question");
+	await expect(questions).toHaveCount(2);
+	await expect(live.locator(".team-live-node.asking")).toHaveCount(2);
+	await expect(live.locator(".team-live-card[data-run]")).toHaveCount(2);
+
+	await live.getByLabel("Sürüm numarası").fill("3.59");
+	await shot(page, "team-ask");
+	const first = questions.filter({ hasText: "Ortam bilgisi" });
+	await first.getByLabel("Sunucu adı").fill("test-1");
+	await first.getByLabel("Sunucu adı").press("Enter");
+	await expect(live.locator('.team-live-node[data-node="ortam"]')).toHaveClass(/done/);
+	await expect(questions).toHaveCount(1);
+	await expect(live.getByLabel("Sürüm numarası")).toHaveValue("3.59");
+	await shot(page, "team-ask-one-left");
+
+	// Escape leaves the field first, then the view; the chat kept its own half-written answer.
+	await live.getByLabel("Sürüm numarası").focus();
+	await page.keyboard.press("Escape");
+	await expect(live).toBeVisible();
+	await page.keyboard.press("Escape");
+	await expect(live).toHaveCount(0);
+	await expect(pane.getByLabel("Sunucu adı")).toHaveCount(0);
+	await expect(pane.getByLabel("Sürüm numarası")).toHaveValue("3.5");
+
+	await pane.getByRole("button", { name: "Canlı izle" }).click();
+	await live.getByLabel("Sürüm numarası").fill("3.59");
+	await live.getByLabel("Sürüm numarası").press("Enter");
+	await expect(live).toHaveClass(/finished/, { timeout: 30_000 });
+	await expect(live.locator(".team-live-dock")).toBeHidden();
+	await expect(live.locator(".team-live-feed")).toContainText("Sürüm numarası: 3.59");
+	await expect(live.locator(".team-live-feed")).toContainText("Formla sana soruyor");
+	await live.locator('.team-live-node[data-node="ortam"]').click();
+	await expect(live.locator(".team-live-drawer .team-live-stream")).toContainText("Kurdum.");
+	await shot(page, "team-ask-done");
+	const said = JSON.stringify((await claude.calls()).map((call) => call.tools));
+	expect(said).toContain("test-1");
+	expect(said).toContain("3.59");
+	expect(errors).toEqual([]);
+	await app.close();
+});
+
 test("a developer on a Copilot without MCP proposes a change in blocks, and the tester is shown it before it is applied", async () => {
 	const folder = await tempDir("team-code");
 	await mkdir(join(folder, "src"), { recursive: true });

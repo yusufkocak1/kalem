@@ -121,7 +121,7 @@ import { ReviewRun, ReviewRuns } from "./review-run.js";
 import type { SecretStore } from "./secret-store.js";
 import { environmentNow } from "./secret-store.js";
 import { StepRun } from "./step-run.js";
-import { TaskRun } from "./task-run.js";
+import { TaskRun, teamAgent } from "./task-run.js";
 import "./assistant-app-tools.js";
 import "./assistant-extension-tools.js";
 import "./assistant-form-tools.js";
@@ -799,6 +799,7 @@ export function registerAssistantIpc(ctx: AssistantIpcContext): AssistantService
 		const proposedEdits: ProposedEdit[] = [];
 		const noteEdit = (edit: ProposedEdit): void => {
 			const at = proposedEdits.findIndex((each) => each.id === edit.id);
+			teamAgent.getStore()?.edited(edit);
 			if (at === -1) proposedEdits.push(edit);
 			else proposedEdits[at] = edit;
 		};
@@ -981,7 +982,13 @@ export function registerAssistantIpc(ctx: AssistantIpcContext): AssistantService
 				return target.name;
 			},
 		};
-		const approve = approver(gate, sender, chatId, () => tools.readExternal);
+		const askUser = approver(gate, sender, chatId, () => tools.readExternal);
+		const approve: typeof askUser = (asked) => {
+			const agent = teamAgent.getStore();
+			return askUser(
+				agent === undefined ? asked : { ...asked, asker: { role: agent.role, node: agent.node } },
+			);
+		};
 		const offered = toolsFor(tools);
 		const definitions = offered.map((tool) => tool.definition);
 		const call = (name: string, input: unknown): Promise<ToolResult> => runTool(name, input, tools);

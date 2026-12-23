@@ -339,6 +339,11 @@ export function approvalCard(
 			children.push(element);
 			// The first field to fill in takes the caret.
 			queueMicrotask(() => {
+				// The live view covers the chat, and has the same question of its own.
+				if (!children[0]?.closest(".team-live") && document.querySelector(".team-live") !== null)
+					return;
+				// Another question is being answered.
+				if (document.activeElement?.closest(".assistant-form, .assistant-wait-form")) return;
 				const first =
 					inputs.find((input) => input.field.type !== "boolean" && input.read() === "") ??
 					inputs[0];

@@ -6,6 +6,7 @@
  * and decides when a node is blocked, the loops run out or the budget is
  * spent. The board is the review's checks card: a row for each node run.
  */
+import { AsyncLocalStorage } from "node:async_hooks";
 import { randomUUID } from "node:crypto";
 import type {
 	CheckProgress,
@@ -15,7 +16,7 @@ import type {
 	TeamMessage,
 	TeamMessageKind,
 } from "../shared/claude.js";
-import { lineDiff } from "../shared/claude.js";
+import { lineDiff, toolSteps } from "../shared/claude.js";
 import type { Finding } from "../shared/findings.js";
 import type { Strings } from "../shared/i18n.js";
 import { format } from "../shared/i18n.js";
@@ -48,10 +49,22 @@ import {
 	teammatesNote,
 } from "../shared/orchestration.js";
 import type { ProviderId } from "../shared/providers.js";
+import type { TeamActivity } from "../shared/team-activity.js";
+import { activityOf, editActivity, LEAD_ROW } from "../shared/team-activity.js";
 import type { ApprovalAnswer, ApprovalRequest, ToolDefinition } from "../shared/tool-protocol.js";
 import type { AgentModel, AgentOutcome, AgentWay, RunnerDeps, Usage } from "./agent-runner.js";
 import { addUsage, NO_USAGE, runAgent } from "./agent-runner.js";
 import type { ToolResult } from "./assistant-tools.js";
+
+/** The agent whose tool runs now: a question it leads to says who asks, a change whose it is. */
+export const teamAgent = new AsyncLocalStorage<{
+	readonly role: string;
+	readonly node: string;
+	edited(edit: ProposedEdit): void;
+}>();
+
+/** How often what an agent writes is sent on, in ms: a stream of words, not of letters. */
+const TEXT_EVERY = 120;
 
 export interface TaskRunOptions {
 	readonly goal: string;
@@ -131,6 +144,42 @@ export class TaskRun {
 
 	#say(text: string): void {
 		this.#options.forward({ kind: "text", text });
+	}
+
+	/** What the agents wrote since it was last sent, by their row. */
+	readonly #written = new Map<number, { text: string; timer: ReturnType<typeof setTimeout> }>();
+
+	#activity(index: number, activity: TeamActivity): void {
+		if (activity.kind === "text") {
+			const waiting = this.#written.get(index);
+			if (waiting !== undefined) waiting.text += activity.text;
+			else
+				this.#written.set(index, {
+					text: activity.text,
+					timer: setTimeout(() => this.#sendWritten(index), TEXT_EVERY),
+				});
+			return;
+		}
+		this.#sendWritten(index);
+		this.#sendActivity(index, activity);
+	}
+
+	#sendWritten(index: number): void {
+		const waiting = this.#written.get(index);
+		if (waiting === undefined) return;
+		clearTimeout(waiting.timer);
+		this.#written.delete(index);
+		this.#sendActivity(index, { kind: "text", text: waiting.text });
+	}
+
+	#sendActivity(index: number, activity: TeamActivity): void {
+		this.#options.forward({
+			kind: "team-activity",
+			review: this.id,
+			index,
+			at: this.#now(),
+			activity,
+		});
 	}
 
 	/** Who sent the work back to a node, for the message that says so. */
@@ -283,11 +332,14 @@ export class TaskRun {
 				wantsResult: false,
 				stopped: () => this.#options.stopped(),
 				onEvent: (event) => {
-					if (stream && event.kind === "text") this.#say(event.text);
+					if (event.kind !== "text") return;
+					if (stream) this.#say(event.text);
+					this.#activity(LEAD_ROW, event);
 				},
 			},
 			this.#options.deps,
 		);
+		this.#sendWritten(LEAD_ROW);
 		this.#count(manager.id, outcome.usage);
 		return outcome.error === null ? outcome.text : null;
 	}
@@ -346,6 +398,7 @@ export class TaskRun {
 		title: string,
 		lines: readonly string[],
 		choices: readonly string[],
+		asker?: { readonly role: string; readonly node: string },
 	): Promise<number | null> {
 		const answer = await this.#options.approve({
 			tool: "team_decision",
@@ -355,6 +408,7 @@ export class TaskRun {
 			lines,
 			choices,
 			everyTime: true,
+			...(asker === undefined ? {} : { asker }),
 		});
 		if (!answer.approved || answer.choice === undefined) return null;
 		return answer.choice;
@@ -450,12 +504,14 @@ export class TaskRun {
 		const run = flow.runs.get(step.node);
 		if (run === undefined) return false;
 		const role = this.#role(run.node.role);
+		const asker = { role: role.name, node: step.node };
 		const why = run.result?.question ?? run.result?.summary ?? t.teamNodeFailed;
 		if (step.reason === "loops") {
 			const choice = await this.#askUser(
 				format(t.teamLoopsTitle, role.name),
 				[why, ...(run.result?.findings ?? []).map((finding) => `• ${finding.problem}`)],
 				[t.teamOneMore, t.teamAccept, t.teamStop],
+				asker,
 			);
 			if (choice === 0 && run.node.onChanges !== undefined) {
 				flow.allowMore();
@@ -477,6 +533,7 @@ export class TaskRun {
 			format(t.teamBlockedTitle, role.name),
 			[why],
 			[t.teamRetry, t.teamSkip, t.teamStop],
+			asker,
 		);
 		if (choice === 0) {
 			run.status = "waiting";
@@ -635,6 +692,16 @@ export class TaskRun {
 			const edits = this.#options.edits?.() ?? [];
 			return edits.length === 0 ? asked : `${asked}\n\n${editsNote(edits)}`;
 		};
+		const agent = {
+			role: role.name,
+			node: id,
+			edited: (edit: ProposedEdit) => this.#activity(index, editActivity(edit)),
+		};
+		const stepped = (event: Extract<ClaudeEvent, { kind: "step" }>): void => {
+			check.last = { tool: event.tool, detail: event.detail };
+			this.#activity(index, event);
+			this.#publish();
+		};
 		let outcome: AgentOutcome | null = null;
 		for (const model of await this.#models(role)) {
 			if (this.#options.stopped()) break;
@@ -653,21 +720,29 @@ export class TaskRun {
 					servers: roleServers,
 					question: withEdits(question),
 					tools,
-					run: (name, input) =>
-						name === ASK_TEAMMATE
+					run: (name, input) => {
+						// Copilot's output does not say which tools it calls: their calls do.
+						if (model.provider === "copilot")
+							for (const step of toolSteps({ content: [{ type: "tool_use", name, input }] }))
+								if (step.kind === "step") stepped(step);
+						return name === ASK_TEAMMATE
 							? this.#ask(role, id, input, asked)
-							: this.#options.run(name, input),
+							: teamAgent.run(agent, () => this.#options.run(name, input));
+					},
 					wantsResult: true,
 					stopped: () => this.#options.stopped(),
 					onEvent: (event) => {
 						if (event.kind === "step") {
-							check.last = { tool: event.tool, detail: event.detail };
+							stepped(event);
 							forward(event);
-							this.#publish();
 						} else if (event.kind === "usage") {
 							check.usage = addUsage(check.usage ?? NO_USAGE, event);
 							forward(event);
-						} else if (event.kind === "edit" || event.kind === "changed") forward(event);
+						} else {
+							if (event.kind === "edit" || event.kind === "changed") forward(event);
+							const activity = activityOf(event);
+							if (activity !== null) this.#activity(index, activity);
+						}
 					},
 				},
 				this.#options.deps,
@@ -677,6 +752,7 @@ export class TaskRun {
 			if (outcome.error === null || outcome.text !== "" || outcome.result !== null) break;
 			check.error = outcome.error;
 		}
+		this.#sendWritten(index);
 		check.ended = this.#now();
 		this.#options.forward({
 			kind: "team-transcript",

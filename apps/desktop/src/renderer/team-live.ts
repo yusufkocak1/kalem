@@ -3,12 +3,21 @@
  * result, each role a node that lights up while it works, work flowing
  * along the edges as packets, sent back along an arc when a role asks for
  * changes; beside it what each agent does as it happens, the time and the
- * tokens. It draws from the team board's events (`checks` with `graph`).
+ * tokens. Under the flow each agent at work has a card with its words and
+ * tools as they come, and a question to the user is asked there too. It
+ * draws from the team board's events (`checks` with `graph`).
  */
 import type { CheckProgress, TeamGraph, TeamMessage } from "../shared/claude.js";
 import type { Strings } from "../shared/i18n.js";
 import { format } from "../shared/i18n.js";
+import type { ActivityEntry, ActivityLog } from "../shared/team-activity.js";
+import { LEAD_ROW, lastWords } from "../shared/team-activity.js";
+import type { ApprovalRequest } from "../shared/tool-protocol.js";
 import { el } from "./dom.js";
+import type { IconName } from "./icons.js";
+import { icon } from "./icons.js";
+import type { ActivityStream, StepLabel } from "./team-live-stream.js";
+import { changeSize, createActivityStream, entryIcon, entryLabel } from "./team-live-stream.js";
 
 export interface TeamLiveState {
 	readonly checks: readonly CheckProgress[];
@@ -20,6 +29,10 @@ export interface TeamLiveState {
 		| { readonly prompt: string; readonly reply: string }
 		| undefined
 	)[];
+	/** What each row's agent does, as it does it (`LEAD_ROW` for the lead). */
+	readonly activity: ReadonlyMap<number, ActivityLog>;
+	/** The questions that wait for the user. */
+	readonly questions: readonly ApprovalRequest[];
 	readonly done: boolean;
 	/** The lead's summary, once it writes it. */
 	readonly summary: string;
@@ -30,9 +43,19 @@ export interface TeamLive {
 	close(): void;
 }
 
+export interface TeamLiveOptions {
+	readonly lang: string;
+	readonly first: TeamLiveState;
+	/** What a tool does, in words. */
+	readonly step: StepLabel;
+	/** A question's card, answered as in the chat. */
+	question(request: ApprovalRequest): HTMLElement;
+	onClose(): void;
+}
+
 const SVG = "http://www.w3.org/2000/svg";
 const NODE_W = 220;
-const NODE_H = 132;
+const NODE_H = 158;
 const GAP_X = 96;
 const GAP_Y = 44;
 const PAD = 70;
@@ -143,17 +166,13 @@ const clock = (ms: number): string => {
 	return `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, "0")}`;
 };
 
-export function openTeamLive(
-	t: Strings,
-	lang: string,
-	first: TeamLiveState,
-	onClose: () => void,
-): TeamLive {
-	let state = first;
+export function openTeamLive(t: Strings, options: TeamLiveOptions): TeamLive {
+	const { lang, step: stepLabel, onClose } = options;
+	let state = options.first;
 	let graph: TeamGraph | undefined;
 	let placed: ReturnType<typeof layout> | null = null;
 	/** What each check was when last drawn, to tell what changed: a feed line, a packet. */
-	const seen: { status: string; last: string }[] = [];
+	const seen: { status: string }[] = [];
 	const shownTokens = { value: 0 };
 	let finished = false;
 
@@ -174,12 +193,15 @@ export function openTeamLive(
 	const timer = el("span", { class: "team-live-number" });
 	const tokens = el("span", { class: "team-live-number" });
 	const progress = el("span", { class: "team-live-number" });
+	const tools = el("span", { class: "team-live-number" });
+	const commands = el("span", { class: "team-live-number" });
+	const files = el("span", { class: "team-live-number" });
 	const stat = (label: string, value: HTMLElement): HTMLElement =>
 		el("div", {
 			class: "team-live-stat",
 			children: [value, el("span", { class: "team-live-label", text: label })],
 		});
-	const feed = el("ol", { class: "team-live-feed", attrs: { "aria-live": "polite" } });
+	const feed = el("ol", { class: "team-live-feed" });
 	const result = el("div", { class: "team-live-result", attrs: { hidden: "" } });
 	const talk = el("ol", { class: "team-live-talk", attrs: { "aria-live": "polite", hidden: "" } });
 	const feedTab = el("button", {
@@ -206,11 +228,15 @@ export function openTeamLive(
 		attrs: { role: "tablist" },
 		children: [feedTab, talkTab],
 	});
+	const dock = el("div", {
+		class: "team-live-dock",
+		attrs: { role: "region", "aria-label": t.teamLiveNow, hidden: "" },
+	});
 	/** A role's whole exchange, opened from its node. */
 	const drawer = el("section", { class: "team-live-drawer", attrs: { hidden: "" } });
 	const close = el("button", {
 		class: "team-live-close",
-		text: "×",
+		children: [icon("close")],
 		attrs: { type: "button", "aria-label": t.teamLiveClose, title: t.teamLiveClose },
 	});
 	const side = el("aside", {
@@ -225,6 +251,9 @@ export function openTeamLive(
 					stat(t.teamLiveElapsed, timer),
 					stat(t.teamLiveTokens, tokens),
 					stat(t.teamLiveSteps, progress),
+					stat(t.teamLiveTools, tools),
+					stat(t.teamLiveCommands, commands),
+					stat(t.teamLiveFiles, files),
 				],
 			}),
 			tabs,
@@ -238,7 +267,7 @@ export function openTeamLive(
 		attrs: { role: "dialog", "aria-modal": "true", "aria-label": t.teamLiveTitle },
 		children: [
 			el("div", { class: "team-live-sky", attrs: { "aria-hidden": "true" } }),
-			stage,
+			el("div", { class: "team-live-main", children: [stage, dock] }),
 			side,
 			drawer,
 			close,
@@ -369,11 +398,12 @@ export function openTeamLive(
 						],
 					}),
 					el("p", { class: "team-live-task", text: node.task }),
+					el("div", { class: "team-live-activity" }),
 					el("div", {
 						class: "team-live-node-foot",
 						children: [
 							el("span", { class: "team-live-status", text: t.teamLiveWaiting }),
-							el("span", { class: "team-live-activity" }),
+							el("span", { class: "team-live-counts" }),
 						],
 					}),
 					el("span", { class: "team-live-meter", children: [el("span")] }),
@@ -385,7 +415,11 @@ export function openTeamLive(
 			view.tabIndex = 0;
 			view.setAttribute("role", "button");
 			view.setAttribute("aria-label", format(t.teamLiveOpenRole, node.role));
-			view.addEventListener("click", () => openDrawer(node.id));
+			view.addEventListener("click", () => {
+				const asked = questionOf(node.id);
+				if (asked === undefined) openDrawer(node.id);
+				else questionViews.get(asked.id)?.scrollIntoView({ block: "nearest", inline: "center" });
+			});
 			view.addEventListener("keydown", (event) => {
 				if (event.key === "Enter" || event.key === " ") {
 					event.preventDefault();
@@ -516,9 +550,37 @@ export function openTeamLive(
 		}, 4600);
 	}
 
+	/** What the drawer shows now, and the streams in it, kept while it is open. */
+	let drawn = "";
+	const drawerStreams = new Map<number, ActivityStream>();
+
+	/** The open drawer follows what goes on; it is built again only when a run starts or ends. */
+	function followDrawer(): void {
+		const id = drawer.dataset.node;
+		if (drawer.hidden || id === undefined) return;
+		if (drawn !== drawerMark(id)) {
+			const scroll = drawer.scrollTop;
+			openDrawer(id);
+			drawer.scrollTop = scroll;
+		}
+		for (const [index, stream] of drawerStreams)
+			stream.update(state.activity.get(index), state.checks[index]?.status === "running");
+	}
+
+	const drawerMark = (id: string): string =>
+		[
+			id,
+			state.messages.length,
+			...state.checks.map((check, index) =>
+				check.node === id ? `${check.status}${state.transcripts[index]?.reply.length ?? 0}` : "",
+			),
+		].join("|");
+
 	function openDrawer(id: string): void {
 		const node = graph?.nodes.find((each) => each.id === id);
 		if (node === undefined) return;
+		drawn = drawerMark(id);
+		if (drawer.dataset.node !== id) drawerStreams.clear();
 		const runs = state.checks
 			.map((check, index) => ({ check, index }))
 			.filter(({ check }) => check.node === id);
@@ -535,7 +597,7 @@ export function openTeamLive(
 		);
 		const closeDrawer = el("button", {
 			class: "team-live-close",
-			text: "×",
+			children: [icon("close")],
 			attrs: { type: "button", "aria-label": t.teamLiveClose, title: t.teamLiveClose },
 		});
 		closeDrawer.addEventListener("click", () => {
@@ -550,12 +612,31 @@ export function openTeamLive(
 				? [el("p", { class: "team-live-goal", text: t.teamLiveNothingYet })]
 				: runs.flatMap(({ check, index }) => {
 						const transcript = state.transcripts[index];
+						let stream = drawerStreams.get(index);
+						if (stream === undefined) {
+							stream = createActivityStream(t, stepLabel, since);
+							drawerStreams.set(index, stream);
+						}
+						stream.update(state.activity.get(index), check.status === "running");
 						return [
 							el("h3", {
 								class: "team-live-feed-title",
 								text: `${format(t.teamLiveRound, check.round ?? 1)}${check.agent === undefined ? "" : ` · ${check.agent}`}`,
 							}),
 							block(t.teamLiveAsked, transcript?.prompt ?? ""),
+							el("div", {
+								class: "team-live-drawer-block",
+								children: [
+									el("div", {
+										class: "team-live-drawer-line",
+										children: [
+											el("h4", { text: t.teamLiveTimeline }),
+											...countChips(state.activity.get(index)),
+										],
+									}),
+									stream.element,
+								],
+							}),
 							block(t.teamLiveAnswered, transcript?.reply ?? check.summary ?? ""),
 						];
 					})),
@@ -571,27 +652,277 @@ export function openTeamLive(
 		drawer.scrollTop = 0;
 	}
 
-	function say(kind: string, who: string, text: string, hueOf?: string): void {
-		const item = el("li", {
-			class: `team-live-event ${kind}`,
-			children: [
-				el("span", { class: "team-live-event-dot" }),
+	interface FeedLine {
+		readonly at: number;
+		readonly kind: string;
+		readonly who: string;
+		readonly text: string;
+		readonly icon: IconName;
+		readonly more?: readonly HTMLElement[];
+	}
+
+	/** Lines told already, by what they are of. */
+	const told = new Set<unknown>();
+
+	/** Adds what happened since the last time to the feed, in the order it happened. */
+	function tell(lines: readonly FeedLine[]): void {
+		for (const line of [...lines].sort((a, b) => a.at - b.at)) {
+			const item = el("li", {
+				class: `team-live-event ${line.kind}`,
+				children: [
+					el("span", { class: "team-live-event-dot", children: [icon(line.icon)] }),
+					el("span", {
+						class: "team-live-event-text",
+						children: [
+							el("strong", { text: line.who }),
+							el("span", {
+								text: ` ${line.text.length > 240 ? `${line.text.slice(0, 240)}…` : line.text} `,
+							}),
+							...(line.more ?? []),
+						],
+					}),
+					el("time", { text: since(line.at) }),
+				],
+			});
+			item.style.setProperty("--role-hue", String(hue(line.who)));
+			feed.prepend(item);
+		}
+		while (feed.children.length > 250) feed.lastElementChild?.remove();
+	}
+
+	/** What happened that the feed has not told: runs, tools, changes, questions, and what was said. */
+	function news(): FeedLine[] {
+		const lines: FeedLine[] = [];
+		const once = (key: unknown, line: () => FeedLine | null): void => {
+			if (told.has(key)) return;
+			const made = line();
+			if (made === null) return;
+			told.add(key);
+			lines.push(made);
+		};
+		const ofLog = (who: string, log: ActivityLog | undefined, running: boolean): void => {
+			const entries = log?.entries ?? [];
+			entries.forEach((entry, at) => {
+				if (entry.output?.failed === true)
+					once(entry.output, () => ({
+						at: Date.now(),
+						kind: "failed",
+						who,
+						text: format(
+							t.teamLiveCommandFailed,
+							entry.activity.kind === "step"
+								? (entry.activity.command ?? entry.activity.detail)
+								: "",
+						),
+						icon: "terminal",
+					}));
+				// What it writes is told once it is written.
+				if (entry.kind === "text" && running && at === entries.length - 1) return;
+				once(entry, () => {
+					const text =
+						entry.kind === "text" ? lastWords(entry.text) : entryLabel(t, stepLabel, entry);
+					if (text === "") return null;
+					return {
+						at: entry.at,
+						kind: entry.kind,
+						who,
+						text: entry.kind === "text" ? `“${text}”` : text,
+						icon: entryIcon(entry),
+						more: changeSize(entry),
+					};
+				});
+			});
+		};
+		state.checks.forEach((check, index) => {
+			const who = roleOf(check);
+			once(`start${index}`, () => ({
+				at: check.started,
+				kind: "start",
+				who,
+				text:
+					check.agent === undefined
+						? t.teamLiveStarted
+						: format(t.teamLiveStartedWith, check.agent),
+				icon: "arrowRight",
+			}));
+			ofLog(who, state.activity.get(index), check.status === "running");
+			if (check.status !== "done" && check.status !== "failed") return;
+			once(`end${index}`, () => ({
+				at: check.ended ?? Date.now(),
+				kind: check.status === "failed" ? "failed" : (check.verdict ?? "done"),
+				who,
+				text:
+					check.status === "failed"
+						? format(t.teamLiveFailedText, check.error ?? "")
+						: check.verdict === "needs_changes"
+							? format(t.teamLiveChangesText, check.summary ?? "")
+							: check.verdict === "blocked"
+								? format(t.teamLiveBlockedText, check.summary ?? "")
+								: (check.summary ?? t.teamLiveDoneText),
+				icon:
+					check.status === "failed" || check.verdict === "blocked"
+						? "noteAttention"
+						: check.verdict === "needs_changes"
+							? "undo"
+							: "check",
+			}));
+		});
+		for (const message of state.messages) {
+			if (message.kind !== "question" && message.kind !== "answer") continue;
+			once(message.id, () => ({
+				at: message.at,
+				kind: message.kind,
+				who: message.from,
+				text: `→ ${message.to}: ${message.text.replace(/\s*\n[\s•]*/g, " · ").slice(0, 200)}`,
+				icon: message.kind === "question" ? "noteQuestion" : "note",
+			}));
+		}
+		return lines;
+	}
+
+	/** What a run did, counted: lookups, commands and changed files, those there are. */
+	function countChips(log: ActivityLog | undefined): HTMLElement[] {
+		if (log === undefined) return [];
+		const chips: [IconName, number, string][] = [
+			["find", log.counts.read, t.teamLiveReads],
+			["terminal", log.counts.command, t.teamLiveCommands],
+			["pencil", log.files.size, t.teamLiveFiles],
+			["wand", log.counts.tools, t.teamLiveTools],
+		];
+		return chips
+			.filter(([, count]) => count > 0)
+			.map(([name, count, label]) =>
 				el("span", {
-					class: "team-live-event-text",
-					children: [el("strong", { text: who }), el("span", { text: ` ${text}` })],
+					class: "team-live-chip",
+					attrs: { title: label, "aria-label": `${label}: ${count}` },
+					children: [icon(name), String(count)],
 				}),
-				el("time", { text: clock(Date.now() - startedAt()) }),
+			);
+	}
+
+	const questionOf = (id: string): ApprovalRequest | undefined =>
+		state.questions.find((request) => request.asker?.node === id);
+
+	const questionViews = new Map<string, HTMLElement>();
+	const runViews = new Map<
+		number,
+		{ element: HTMLElement; model: HTMLElement; chips: HTMLElement; stream: ActivityStream }
+	>();
+
+	function headOf(who: string, note: HTMLElement, more: readonly HTMLElement[]): HTMLElement {
+		return el("header", {
+			class: "team-live-card-head",
+			children: [
+				el("span", { class: "team-live-avatar small", text: initials(who) }),
+				el("strong", { text: who }),
+				note,
+				...more,
 			],
 		});
-		if (hueOf !== undefined) item.style.setProperty("--role-hue", String(hue(hueOf)));
-		feed.prepend(item);
-		while (feed.children.length > 60) feed.lastElementChild?.remove();
 	}
+
+	/** Under the flow: the questions that wait for the user first, then a card for each agent at work. */
+	function drawDock(): void {
+		const lead = graph?.lead ?? t.teamLiveLead;
+		for (const [id, view] of questionViews) {
+			if (state.questions.some((request) => request.id === id)) continue;
+			view.remove();
+			questionViews.delete(id);
+		}
+		for (const request of state.questions) {
+			if (questionViews.has(request.id)) continue;
+			const who = request.asker?.role ?? lead;
+			const view = el("section", {
+				class: "team-live-card team-live-question",
+				attrs: { role: "alert", "aria-label": format(t.teamLiveAskedFor, who) },
+				children: [
+					headOf(who, el("span", { text: t.teamLiveAsking }), []),
+					options.question(request),
+				],
+			});
+			view.style.setProperty("--role-hue", String(hue(who)));
+			questionViews.set(request.id, view);
+			// After the questions there are: the one being answered stays where it is.
+			dock.insertBefore(
+				view,
+				dock.querySelector(":scope > .team-live-card:not(.team-live-question)"),
+			);
+		}
+		const leadLast = state.activity.get(LEAD_ROW)?.entries.at(-1);
+		const working = new Map(
+			state.checks.flatMap((check, index) =>
+				// One that asked before it did anything has only its question to show.
+				check.status === "running" &&
+				!(questionOf(check.node ?? "") !== undefined && !state.activity.has(index))
+					? [[index, check] as const]
+					: [],
+			),
+		);
+		// The lead works between the others: nobody else does, and it was the last to say something.
+		const leading =
+			!state.done &&
+			leadLast !== undefined &&
+			state.checks.every((check) => check.status !== "running");
+		for (const [index, view] of runViews) {
+			if (index === LEAD_ROW ? leading : working.has(index)) continue;
+			view.element.remove();
+			runViews.delete(index);
+		}
+		const rows = leading ? [LEAD_ROW] : [...working.keys()];
+		for (const index of rows) {
+			const check = working.get(index);
+			let view = runViews.get(index);
+			if (view === undefined) {
+				const who = check === undefined ? lead : roleOf(check);
+				const model = el("span", { class: "team-live-model" });
+				const chips = el("span", { class: "team-live-counts" });
+				const stream = createActivityStream(t, stepLabel, since);
+				const time = el("time", {
+					attrs: check === undefined ? {} : { "data-since": String(check.started) },
+				});
+				const element = el("section", {
+					class: "team-live-card",
+					attrs: { "aria-label": who, "data-run": String(index) },
+					children: [headOf(who, model, [chips, time]), stream.element],
+				});
+				element.style.setProperty("--role-hue", String(hue(who)));
+				view = { element, model, chips, stream };
+				runViews.set(index, view);
+				dock.append(element);
+			}
+			view.model.textContent = check?.agent ?? t.teamLiveLeadThinks;
+			view.chips.replaceChildren(...countChips(state.activity.get(index)));
+			view.stream.update(state.activity.get(index), true);
+		}
+		dock.hidden = dock.childElementCount === 0;
+		dock.classList.toggle("asking", state.questions.length > 0);
+	}
+
+	/** A tool just used rises from its agent's node, and is gone. */
+	function spark(id: string, entry: ActivityEntry): void {
+		const place = placed?.nodes.get(id);
+		if (quiet || place === undefined || matchMedia("(prefers-reduced-motion: reduce)").matches)
+			return;
+		const view = el("span", {
+			class: "team-live-spark",
+			attrs: { "aria-hidden": "true" },
+			children: [icon(entryIcon(entry)), el("span", { text: entryLabel(t, stepLabel, entry) })],
+		});
+		view.style.left = `${place.x + NODE_W / 2}px`;
+		view.style.top = `${place.y}px`;
+		canvas.append(view);
+		setTimeout(() => view.remove(), 1900);
+	}
+
+	/** How far into each run its tools were shown rising. */
+	const sparked = new Map<number, ActivityEntry>();
 
 	const startedAt = (): number => {
 		const times = state.checks.map((check) => check.started).filter((at) => at > 0);
 		return times.length === 0 ? Date.now() : Math.min(...times);
 	};
+
+	const since = (at: number): string => clock(at - startedAt());
 
 	const roleOf = (check: CheckProgress): string =>
 		graph?.nodes.find((node) => node.id === check.node)?.role ?? check.title;
@@ -601,21 +932,10 @@ export function openTeamLive(
 		for (const message of state.messages.slice(shownMessages)) {
 			talk.prepend(bubble(message));
 			chatter(message);
-			if (message.kind === "question" || message.kind === "answer")
-				say(
-					message.kind,
-					message.from,
-					`→ ${message.to}: ${message.text.slice(0, 140)}`,
-					message.from,
-				);
 		}
 		shownMessages = state.messages.length;
 		talkCount.textContent = String(state.messages.length);
-		if (!drawer.hidden && drawer.dataset.node !== undefined) {
-			const scroll = drawer.scrollTop;
-			openDrawer(drawer.dataset.node);
-			drawer.scrollTop = scroll;
-		}
+		followDrawer();
 		if (graph !== undefined) {
 			title.textContent = graph.playbook;
 			goal.textContent = graph.goal;
@@ -623,46 +943,34 @@ export function openTeamLive(
 		const { checks } = state;
 		checks.forEach((check, index) => {
 			const before = seen[index];
-			const who = roleOf(check);
-			const last = check.last === undefined ? "" : `${check.last.tool} ${check.last.detail}`.trim();
 			if (before === undefined) {
 				const previous = checks
 					.slice(0, index)
 					.reverse()
 					.find((each) => each.status === "done" || each.status === "failed");
-				const sentBack = previous?.verdict === "needs_changes";
-				packet(previous?.node ?? "start", check.node ?? "", sentBack);
-				say(
-					"start",
-					who,
-					check.agent === undefined
-						? t.teamLiveStarted
-						: format(t.teamLiveStartedWith, check.agent),
-					who,
-				);
-			} else if (before.last !== last && last !== "" && check.status === "running") {
-				say("step", who, last, who);
+				packet(previous?.node ?? "start", check.node ?? "", previous?.verdict === "needs_changes");
+			}
+			const latest = state.activity
+				.get(index)
+				?.entries.filter((entry) => entry.kind !== "text")
+				.at(-1);
+			if (latest !== undefined && sparked.get(index) !== latest) {
+				sparked.set(index, latest);
+				if (check.node !== undefined) spark(check.node, latest);
 			}
 			if (
 				before?.status !== check.status &&
 				(check.status === "done" || check.status === "failed")
 			) {
-				const text =
-					check.status === "failed"
-						? format(t.teamLiveFailedText, check.error ?? "")
-						: check.verdict === "needs_changes"
-							? format(t.teamLiveChangesText, check.summary ?? "")
-							: check.verdict === "blocked"
-								? format(t.teamLiveBlockedText, check.summary ?? "")
-								: (check.summary ?? t.teamLiveDoneText);
-				say(check.status === "failed" ? "failed" : (check.verdict ?? "done"), who, text, who);
 				const view = check.node === undefined ? undefined : nodeViews.get(check.node);
 				view?.classList.remove("burst");
 				void view?.offsetWidth;
 				view?.classList.add("burst");
 			}
-			seen[index] = { status: check.status, last };
+			seen[index] = { status: check.status };
 		});
+		tell(news());
+		drawDock();
 		for (const [id, view] of nodeViews) {
 			const runs = checks.filter((check) => check.node === id);
 			const latest = runs.at(-1);
@@ -674,9 +982,11 @@ export function openTeamLive(
 						: latest.status === "failed"
 							? "failed"
 							: (latest.verdict ?? "done");
-			view.className = `team-live-node ${status}${view.classList.contains("burst") ? " burst" : ""}`;
-			const statusText =
-				status === "waiting"
+			const asking = questionOf(id) !== undefined;
+			view.className = `team-live-node ${status}${asking ? " asking" : ""}${view.classList.contains("burst") ? " burst" : ""}`;
+			const statusText = asking
+				? t.teamLiveAsking
+				: status === "waiting"
 					? t.teamLiveWaiting
 					: status === "running"
 						? t.teamLiveRunning
@@ -693,14 +1003,32 @@ export function openTeamLive(
 			if (round !== null) round.textContent = runs.length > 1 ? `↺ ${runs.length}` : "";
 			const statusView = view.querySelector(".team-live-status");
 			if (statusView !== null) statusView.textContent = statusText;
+			const log = latest === undefined ? undefined : state.activity.get(checks.indexOf(latest));
+			const doing = log?.entries.at(-1);
 			const activity = view.querySelector(".team-live-activity");
-			if (activity !== null)
-				activity.textContent =
-					latest?.status === "running"
-						? latest.last === undefined
-							? t.checksStarting
-							: `${latest.last.tool} · ${latest.last.detail}`
-						: (latest?.summary ?? "");
+			if (activity !== null) {
+				const text =
+					latest?.status !== "running"
+						? (latest?.summary ?? "")
+						: asking
+							? (questionOf(id)?.title ?? "")
+							: doing === undefined
+								? t.teamLiveThinking
+								: doing.kind === "text"
+									? lastWords(doing.text, 90)
+									: entryLabel(t, stepLabel, doing);
+				const mark = `${status}|${text}`;
+				if (view.dataset.doing !== mark) {
+					view.dataset.doing = mark;
+					activity.replaceChildren(
+						...(latest?.status === "running" && doing !== undefined
+							? [icon(entryIcon(doing))]
+							: []),
+						el("span", { text }),
+					);
+				}
+			}
+			view.querySelector(".team-live-counts")?.replaceChildren(...countChips(log));
 			const used = runs.reduce(
 				(sum, run) => sum + (run.usage === undefined ? 0 : run.usage.input + run.usage.output),
 				0,
@@ -738,7 +1066,15 @@ export function openTeamLive(
 			finished = true;
 			const last = checks.at(-1);
 			if (last?.node !== undefined) packet(last.node, "end", false);
-			say("finish", t.teamLiveEnd, t.teamLiveFinished);
+			tell([
+				{
+					at: Date.now(),
+					kind: "finish",
+					who: t.teamLiveEnd,
+					text: t.teamLiveFinished,
+					icon: "check",
+				},
+			]);
 			root.classList.add("finished");
 		}
 		if (state.summary.trim() !== "" && allDone) {
@@ -769,19 +1105,29 @@ export function openTeamLive(
 			(check) => check.status === "done" || check.status === "failed",
 		).length;
 		progress.textContent = `${finishedCount}/${checks.length}`;
+		const logs = [...state.activity.values()];
+		tools.textContent = String(logs.reduce((sum, log) => sum + log.counts.tools, 0));
+		commands.textContent = String(logs.reduce((sum, log) => sum + log.counts.command, 0));
+		files.textContent = String(new Set(logs.flatMap((log) => [...log.files])).size);
+		root.classList.toggle("asking", state.questions.length > 0);
 	}
 
 	const tick = setInterval(() => {
 		const ended = state.checks.map((check) => check.ended ?? 0);
 		const end = finished ? Math.max(...ended, startedAt()) : Date.now();
 		timer.textContent = clock(state.checks.length === 0 ? 0 : end - startedAt());
+		for (const time of dock.querySelectorAll<HTMLElement>("time[data-since]"))
+			time.textContent = clock(Date.now() - Number(time.dataset.since));
 	}, 250);
 
-	const resize = (): void => fit();
-	window.addEventListener("resize", resize);
+	const resized = new ResizeObserver(() => fit());
+	resized.observe(stage);
 	const onKey = (event: KeyboardEvent): void => {
 		if (event.key !== "Escape") return;
-		if (!drawer.hidden) drawer.hidden = true;
+		const field = document.activeElement;
+		// Escape in an answer half-written leaves the field, not the view.
+		if (field instanceof HTMLElement && dock.contains(field)) field.blur();
+		else if (!drawer.hidden) drawer.hidden = true;
 		else view.close();
 	};
 	document.addEventListener("keydown", onKey);
@@ -794,7 +1140,7 @@ export function openTeamLive(
 		},
 		close() {
 			clearInterval(tick);
-			window.removeEventListener("resize", resize);
+			resized.disconnect();
 			document.removeEventListener("keydown", onKey);
 			root.classList.remove("open");
 			setTimeout(() => root.remove(), 250);
@@ -803,6 +1149,6 @@ export function openTeamLive(
 	};
 	draw();
 	quiet = false;
-	close.focus();
+	if (state.questions.length === 0) close.focus();
 	return view;
 }
