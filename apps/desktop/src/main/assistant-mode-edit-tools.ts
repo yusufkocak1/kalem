@@ -30,6 +30,7 @@ import {
 	storeMode,
 } from "../shared/mode-config.js";
 import { MODE_LABELS } from "../shared/modes.js";
+import { givenBinding, MODEL_HELP } from "../shared/orchestration.js";
 import { pagePermission } from "../shared/settings-pages.js";
 import { applySettings } from "./assistant-app-tools.js";
 import type { KalemTool, ToolContext } from "./assistant-tools.js";
@@ -80,10 +81,11 @@ const stepLine = (
 		title: string | null;
 		instruction: string;
 		parallel?: boolean;
+		model?: string;
 	},
 	index: number,
 ): string =>
-	`    ${index + 1}. [${step.on ? "on" : "off"}${step.parallel === true ? ", parallel" : ""}] ${step.id}${step.title === null || step.title === "" ? "" : ` "${step.title}"`}: ${step.instruction}`;
+	`    ${index + 1}. [${step.on ? "on" : "off"}${step.parallel === true ? ", parallel" : ""}${step.model === undefined || step.model === "" ? "" : `, model ${step.model}`}] ${step.id}${step.title === null || step.title === "" ? "" : ` "${step.title}"`}: ${step.instruction}`;
 
 function builtinBlock(ctx: ToolContext, mode: Mode): string {
 	const resolved = resolveMode(mode, ctx.settings().assistantModes);
@@ -112,7 +114,7 @@ function customBlock(mode: CustomMode): string {
 /** Steps the model gave: a line each, or `{ title, instruction, on }`. */
 function givenSteps(
 	raw: unknown,
-): { title: string; instruction: string; on: boolean; parallel?: boolean }[] {
+): { title: string; instruction: string; on: boolean; parallel?: boolean; model?: string }[] {
 	if (!Array.isArray(raw)) return [];
 	return raw.flatMap((item) => {
 		if (typeof item === "string") {
@@ -128,6 +130,7 @@ function givenSteps(
 				instruction,
 				on: step.on !== false,
 				...(typeof step.parallel === "boolean" ? { parallel: step.parallel } : {}),
+				...(typeof step.model === "string" ? { model: step.model.trim() } : {}),
 			},
 		];
 	});
@@ -135,6 +138,15 @@ function givenSteps(
 
 const sameList = (a: readonly string[], b: readonly string[]): boolean =>
 	a.length === b.length && a.every((item, index) => item === b[index]);
+
+/** The models given to steps that are none. */
+const wrongModels = (raw: unknown): string[] =>
+	(Array.isArray(raw) ? raw : []).flatMap((item) => {
+		const model = record(item).model;
+		return typeof model === "string" && givenBinding(model) === null
+			? [`"${model}" is not a model (${MODEL_HELP})`]
+			: [];
+	});
 
 /** Asks about the change and makes it; what the model is told. */
 async function change(
@@ -166,7 +178,7 @@ async function change(
 const STEP_FIELDS = {
 	type: "array",
 	description:
-		"The mode's steps in order: a line each, or { title, instruction, on, parallel } (parallel: runs at the same time as the parallel steps next to it).",
+		"The mode's steps in order: a line each, or { title, instruction, on, parallel, model } (parallel: runs at the same time as the parallel steps next to it; model: '' for the conversation's, class:strong|fast|code|local, or service/model).",
 	items: {},
 };
 
@@ -284,16 +296,25 @@ const MODE_EDIT_TOOLS: readonly KalemTool[] = [
 				problems.push(`detail is one of ${DETAILS.join(", ")}`);
 			if (language !== "" && !(REPLY_LANGUAGES as readonly string[]).includes(language))
 				problems.push(`language is one of ${REPLY_LANGUAGES.join(", ")}`);
+			problems.push(...wrongModels(input.steps));
 			if (problems.length > 0) return `Not changed: ${problems.join("; ")}.`;
 			const steps = has(input, "steps")
-				? givenSteps(input.steps).map((step, index) => ({
-						id: `step-${index + 1}`,
-						on: step.on,
-						title: step.title,
-						instruction: step.instruction,
-						custom: true,
-						...(step.parallel === true ? { parallel: true } : {}),
-					}))
+				? givenSteps(input.steps).map((step, index) => {
+						// A step written again keeps the model chosen for it, unless another is given.
+						const before = base.steps.find(
+							(each) => each.title === step.title || each.instruction === step.instruction,
+						);
+						const model = step.model ?? before?.model ?? "";
+						return {
+							id: `step-${index + 1}`,
+							on: step.on,
+							title: step.title,
+							instruction: step.instruction,
+							custom: true,
+							...(step.parallel === true ? { parallel: true } : {}),
+							...(model === "" ? {} : { model }),
+						};
+					})
 				: base.steps;
 			const next = {
 				...base,
@@ -405,7 +426,7 @@ const MODE_EDIT_TOOLS: readonly KalemTool[] = [
 					steps: {
 						type: "array",
 						description:
-							"Changes to steps by id: { id, on?, instruction?, title?, parallel? } (parallel: runs at the same time as the parallel steps next to it).",
+							"Changes to steps by id: { id, on?, instruction?, title?, parallel?, model? } (parallel: runs at the same time as the parallel steps next to it; model: as in add_steps).",
 						items: { type: "object" },
 					},
 					add_steps: STEP_FIELDS,
@@ -452,6 +473,7 @@ const MODE_EDIT_TOOLS: readonly KalemTool[] = [
 					...(typeof given.parallel === "boolean" && canRunParallel(mode, step)
 						? { parallel: given.parallel }
 						: {}),
+					...(typeof given.model === "string" ? { model: givenBinding(given.model) ?? "" } : {}),
 				};
 			}
 			for (const id of strings(input.remove_steps)) {
@@ -471,9 +493,10 @@ const MODE_EDIT_TOOLS: readonly KalemTool[] = [
 					instruction: added.instruction,
 					defaultInstruction: "",
 					parallel: mode === "review",
-					model: "",
+					model: givenBinding(added.model ?? "") ?? "",
 				});
 			}
+			problems.push(...wrongModels(input.steps), ...wrongModels(input.add_steps));
 			const detail = text(input, "detail");
 			const language = text(input, "language");
 			const floor = text(input, "minSeverity");
@@ -541,6 +564,10 @@ function describe(ctx: ToolContext, before: ResolvedMode, after: ResolvedMode): 
 		else if (was.on !== step.on) lines.push(`${name}: ${onOff(was.on)} → ${onOff(step.on)}`);
 		else if (was.parallel !== step.parallel)
 			lines.push(`${name}: parallel ${String(was.parallel)} → ${String(step.parallel)}`);
+		else if (was.model !== step.model)
+			lines.push(
+				`${name}: ${was.model || ctx.t.teamModelInherit} → ${step.model || ctx.t.teamModelInherit}`,
+			);
 		else if (was.instruction !== step.instruction || was.title !== step.title)
 			lines.push(`${name}: ${step.instruction}`);
 	}

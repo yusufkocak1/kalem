@@ -134,6 +134,8 @@ import "./assistant-jira-tools.js";
 import "./assistant-jira-insight-tools.js";
 import "./assistant-mode-tools.js";
 import "./assistant-mode-edit-tools.js";
+import "./assistant-team-tools.js";
+import "./assistant-template-tools.js";
 import "./assistant-confluence-tools.js";
 import "./assistant-confluence-more-tools.js";
 import "./assistant-confluence-attachment-tools.js";

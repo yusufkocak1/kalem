@@ -51,6 +51,17 @@ export function formatBinding(binding: ModelBinding): string {
 	return binding.model === "" ? binding.provider : `${binding.provider}/${binding.model}`;
 }
 
+/** What a model given by name may be, for the assistant's tools. */
+export const MODEL_HELP =
+	"'' for the conversation's model, class:strong, class:fast, class:code or class:local, or a service and model such as anthropic/claude-haiku-5-5";
+
+/** A binding someone gave, as the settings keep it; `null` when it names no model. */
+export function givenBinding(raw: string): string | null {
+	const given = raw.trim();
+	const kept = formatBinding(parseBinding(given));
+	return kept === "" && given !== "" && given !== "inherit" ? null : kept;
+}
+
 /** What the classes are, as the user mapped them; a class left unmapped is the conversation's model. */
 export type ClassMap = Readonly<Partial<Record<ModelClass, string>>>;
 
@@ -553,6 +564,41 @@ export function newTeamId(name: string, taken: readonly string[]): string {
 	let id = /^[a-z0-9]/.test(base) ? base : `x-${base}`;
 	for (let n = 2; taken.includes(id); n++) id = `${base}-${n}`;
 	return id;
+}
+
+/** The nodes a node waits for, as the flow reads them: those it names, or the one before it. */
+export function dependenciesOf(playbook: Playbook, node: FlowNode): readonly string[] {
+	if (node.after !== undefined) return node.after;
+	const index = playbook.nodes.findIndex((each) => each.id === node.id);
+	const before = playbook.nodes[index - 1];
+	return before === undefined ? [] : [before.id];
+}
+
+/** Nodes after a move or a removal: what each waits for and sends back to is still before it. */
+export function cleanNodes(nodes: readonly FlowNode[]): FlowNode[] {
+	return nodes.map((node, index) => {
+		const before = new Set(nodes.slice(0, index).map((each) => each.id));
+		const { after, onChanges, ...rest } = node;
+		const left = after?.filter((id) => before.has(id));
+		// All it waited for is gone: it waits for the node before it, rather than for nothing.
+		const kept = after !== undefined && after.length > 0 && left?.length === 0 ? undefined : left;
+		return {
+			...rest,
+			...(index > 0 && kept !== undefined ? { after: kept } : {}),
+			...(onChanges !== undefined && before.has(onChanges) ? { onChanges } : {}),
+		};
+	});
+}
+
+/** A playbook in a line: "Analyst → Reviewer ↺ Analyst". */
+export function flowChain(playbook: Playbook, roles: readonly StoredRole[]): string {
+	const roleName = (id: string): string => roles.find((role) => role.id === id)?.name ?? id;
+	return playbook.nodes
+		.map((node) => {
+			const back = playbook.nodes.find((each) => each.id === node.onChanges);
+			return `${roleName(node.role)}${back === undefined ? "" : ` ↺ ${roleName(back.role)}`}`;
+		})
+		.join(" → ");
 }
 
 // --- Results -------------------------------------------------------------------------

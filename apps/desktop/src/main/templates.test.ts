@@ -2,9 +2,8 @@ import { mkdir, mkdtemp, readFile, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, it, vi } from "vitest";
-import { AGENT_SPEC_ID, BUILTIN_ID } from "../shared/templates.js";
+import { AGENT_SPEC_ID, BUILTIN_ID, renamed } from "../shared/templates.js";
 import { TemplateStore, WORKSPACE_TEMPLATES } from "./templates.js";
-import { renamed } from "./templates-ipc.js";
 
 vi.mock("electron", () => ({ ipcMain: { handle: () => {} }, dialog: {} }));
 

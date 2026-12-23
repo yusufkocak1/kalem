@@ -12,7 +12,7 @@ import { CHANNEL } from "../shared/bridge.js";
 import { DEFAULT_FORMAT } from "../shared/encoding.js";
 import type { Strings } from "../shared/i18n.js";
 import type { TemplateInfo } from "../shared/templates.js";
-import { asTemplate, BUILTIN_ID, documentFromTemplate } from "../shared/templates.js";
+import { asTemplate, BUILTIN_ID, documentFromTemplate, renamed } from "../shared/templates.js";
 import type { TemplateStore } from "./templates.js";
 import type { AppWindow, WindowManager } from "./windows.js";
 
@@ -27,19 +27,6 @@ const record = (raw: unknown): Record<string, unknown> =>
 	typeof raw === "object" && raw !== null && !Array.isArray(raw)
 		? (raw as Record<string, unknown>)
 		: {};
-
-/** A template's text under another name: its front matter says the new one. */
-export function renamed(text: string, name: string): string {
-	const front = /^---[ \t]*\r?\n([\s\S]*?)\r?\n---/.exec(text);
-	if (front === null) return asTemplate(text, name);
-	const lines = front[1] as string;
-	const line = `kalem-template: ${JSON.stringify(name)}`;
-	const next = /^kalem-template:.*$/m.test(lines)
-		? lines.replace(/^kalem-template:.*$/m, () => line)
-		: `${line}\n${lines}`;
-	const start = front[0].indexOf(lines);
-	return `${text.slice(0, start)}${next}${text.slice(start + lines.length)}`;
-}
 
 export function registerTemplateIpc(ctx: TemplateIpcContext): void {
 	const { templates, windows } = ctx;

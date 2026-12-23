@@ -1,6 +1,7 @@
 /**
  * The user's memory cards, for the model: it reads the one it needs in
- * full, and proposes a new one when the user tells it something lasting.
+ * full, proposes a new one when the user tells it something lasting, and
+ * changes or removes one that is out of date.
  * A proposal is kept only once the user says so, on a card in the chat. A
  * proposal that holds a secret is not kept as a card: the user is offered
  * to keep it as a secret of the environment instead, typed on a form the
@@ -13,9 +14,11 @@ import {
 	holdsSecret,
 	MAX_CARD_TEXT,
 	MAX_CARDS,
+	MEMORY_CHANGE,
 	MEMORY_PROPOSE,
 	MEMORY_READ,
 } from "../shared/memory.js";
+import { foldSearch } from "../shared/settings-schema.js";
 import type { KalemTool } from "./assistant-tools.js";
 import { registerTools } from "./assistant-tools.js";
 
@@ -163,4 +166,95 @@ export const PROPOSE_MEMORY: KalemTool = {
 	},
 };
 
-registerTools([READ_MEMORY, PROPOSE_MEMORY]);
+export const CHANGE_MEMORY: KalemTool = {
+	definition: {
+		name: MEMORY_CHANGE,
+		description:
+			"Changes one of the user's memory cards that is wrong or out of date, or removes it (delete true), when the user asks or tells you so. Only the fields given change. The user sees the change on a card and allows it or not. Never put a password or token in it.",
+		parameters: {
+			type: "object",
+			properties: {
+				card: { type: "string", description: "The card's id or title." },
+				title: { type: "string" },
+				text: { type: "string", description: "The whole new text." },
+				modes: { type: "array", items: { type: "string" } },
+				servers: { type: "array", items: { type: "string" } },
+				roles: { type: "array", items: { type: "string" } },
+				pinned: { type: "boolean" },
+				delete: { type: "boolean" },
+				reason: { type: "string", description: "Why, in a few words, in the user's language." },
+			},
+			required: ["card"],
+		},
+	},
+	risk: "ui",
+	available: (ctx) => ctx.settings().assistantMemory.length > 0,
+	async run(input, ctx) {
+		const t = ctx.t;
+		const cards = ctx.settings().assistantMemory;
+		const wanted = text(input.card, 200);
+		const card =
+			cards.find((each) => each.id === wanted) ??
+			cards.find((each) => foldSearch(each.title.trim()) === foldSearch(wanted.trim()));
+		if (card === undefined)
+			return `There is no note "${wanted}". The notes: ${cards.map((each) => `${each.id} (${each.title})`).join(", ")}.`;
+		const list = (key: "modes" | "servers" | "roles"): readonly string[] =>
+			Array.isArray(input[key]) ? names(input[key]) : card.scope[key];
+		const next = {
+			...card,
+			title: text(input.title, 120) || card.title,
+			text: text(input.text, MAX_CARD_TEXT) || card.text,
+			scope: { modes: list("modes"), servers: list("servers"), roles: list("roles") },
+			pinned: typeof input.pinned === "boolean" ? input.pinned : card.pinned,
+		};
+		const remove = input.delete === true;
+		if (!remove) {
+			if (holdsSecret(`${next.title}\n${next.text}`))
+				return "Not changed: it would hold a secret. Write {{secret:NAME}} in its place.";
+			if (JSON.stringify(next) === JSON.stringify(card))
+				return "Nothing to change: the note is already so.";
+		}
+		const where = (scope: typeof card.scope): string =>
+			format(
+				t.memoryProposeWhere,
+				[...scope.modes, ...scope.servers, ...scope.roles].join(", ") || t.memoryEverywhere,
+			);
+		const lines = remove
+			? [card.text]
+			: [
+					...(next.title === card.title ? [] : [`${card.title} → ${next.title}`]),
+					...(next.text === card.text ? [] : [`− ${card.text}`, `+ ${next.text}`]),
+					...(where(next.scope) === where(card.scope)
+						? []
+						: [`${where(card.scope)} → ${where(next.scope)}`]),
+					...(next.pinned === card.pinned
+						? []
+						: [`${t.memoryPinned}: ${next.pinned ? t.modeStateOn : t.modeStateOff}`]),
+				];
+		const reason = text(input.reason, 300);
+		const answer = await ctx.approve({
+			tool: MEMORY_CHANGE,
+			risk: "ui",
+			permission: "memory:write",
+			title: format(remove ? t.approvalMemoryDelete : t.approvalMemoryChange, card.title),
+			lines,
+			everyTime: true,
+			...(reason === "" ? {} : { reason }),
+		});
+		if (!answer.approved)
+			return "The user did not allow it: the note is as it was. Do not try again unless they ask.";
+		const now = ctx.settings().assistantMemory;
+		ctx.changeSettings({
+			assistantMemory: remove
+				? now.filter((each) => each.id !== card.id)
+				: now.map((each) =>
+						each.id === card.id
+							? { ...next, updated: new Date().toISOString().slice(0, 10) }
+							: each,
+					),
+		});
+		return remove ? `The note "${card.title}" is gone.` : `The note "${next.title}" is changed.`;
+	},
+};
+
+registerTools([READ_MEMORY, PROPOSE_MEMORY, CHANGE_MEMORY]);

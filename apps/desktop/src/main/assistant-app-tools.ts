@@ -75,6 +75,7 @@ const OWN_TOOL: Partial<Record<keyof Settings, string>> = {
 	assistantMcpServers: "mode_mcp_change",
 	assistantModes: "mode_configure",
 	assistantCustomModes: "mode_save / mode_delete",
+	assistantOrchestration: "team_flow_save / team_role_save / team_configure / team_delete",
 };
 
 /**
@@ -103,7 +104,9 @@ export function settingLine(ctx: ToolContext, def: SettingDef): string {
 	const value =
 		def.key === "assistantMcpServers"
 			? ctx.settings().assistantMcpServers.map((server) => server.name)
-			: ctx.settings()[def.key];
+			: def.key === "assistantOrchestration"
+				? "see team_list"
+				: ctx.settings()[def.key];
 	const label = def.label === null ? def.key : ctx.t[def.label];
 	const shown = (raw: unknown): string => JSON.stringify(raw) ?? "null";
 	const takes =

@@ -113,3 +113,37 @@ describe("memory tools", () => {
 		expect((await runTool("memory_read", { id: "naming" }, ctx)).text).toBe("Names\n\nkebab-case");
 	});
 });
+
+describe("changing a memory card", () => {
+	const start = {
+		assistantMemory: parseMemoryCards([
+			{ id: "a", title: "UI tests", text: "Port 8080.", scope: { servers: ["playwright"] } },
+			{ id: "b", title: "Names", text: "Services end with -svc." },
+		]),
+	};
+
+	it("changes only what is given, shown before and after", async () => {
+		const { ctx, asked, settings } = context({ approved: true, scope: "once" }, start);
+		await runTool("memory_change", { card: "ui tests", text: "Port 9090." }, ctx);
+		expect(asked[0]).toMatchObject({
+			title: "Change the note UI tests",
+			lines: ["− Port 8080.", "+ Port 9090."],
+			everyTime: true,
+		});
+		expect(settings().assistantMemory).toMatchObject([
+			{ id: "a", title: "UI tests", text: "Port 9090.", scope: { servers: ["playwright"] } },
+			{ id: "b" },
+		]);
+	});
+
+	it("removes one, and leaves it when the user refuses or it would hold a secret", async () => {
+		const yes = context({ approved: true, scope: "once" }, start);
+		await runTool("memory_change", { card: "b", delete: true }, yes.ctx);
+		expect(yes.settings().assistantMemory.map((card) => card.id)).toEqual(["a"]);
+		const no = context({ approved: false, scope: "once" }, start);
+		await runTool("memory_change", { card: "b", delete: true }, no.ctx);
+		await runTool("memory_change", { card: "a", text: "password: Hunter2-secret!" }, no.ctx);
+		expect(no.asked).toHaveLength(1);
+		expect(no.settings().assistantMemory).toEqual(start.assistantMemory);
+	});
+});

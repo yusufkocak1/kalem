@@ -360,3 +360,52 @@ describe("the assistant shaping its modes", () => {
 		expect(settings().assistantCustomModes).toEqual([]);
 	});
 });
+
+describe("the models of a mode's steps", () => {
+	it("are set, and kept when the steps are written again", async () => {
+		const { ctx, settings } = chat(allow);
+		await runTool(
+			"mode_save",
+			{
+				name: "Notes",
+				steps: [
+					{ title: "Read", instruction: "Read the notes.", model: "class:fast" },
+					{ title: "Sum up", instruction: "Sum them up." },
+				],
+			},
+			ctx,
+		);
+		await runTool(
+			"mode_save",
+			{
+				mode: "Notes",
+				steps: [
+					{ title: "Read", instruction: "Read all the notes." },
+					{ title: "Sum up", instruction: "Sum them up.", model: "class:strong" },
+				],
+			},
+			ctx,
+		);
+		expect(settings().assistantCustomModes[0]?.steps.map((step) => step.model)).toEqual([
+			"class:fast",
+			"class:strong",
+		]);
+		const step = resolveMode("review", settings().assistantModes).steps[0]?.id ?? "";
+		const review = chat(allow);
+		await runTool(
+			"mode_configure",
+			{ mode: "review", steps: [{ id: step, model: "class:fast" }] },
+			review.ctx,
+		);
+		expect(review.asked[0]?.lines.join()).toContain("The conversation's model → class:fast");
+		expect(resolveMode("review", review.settings().assistantModes).steps[0]?.model).toBe(
+			"class:fast",
+		);
+		const wrong = await runTool(
+			"mode_configure",
+			{ mode: "review", steps: [{ id: step, model: "quick" }] },
+			review.ctx,
+		);
+		expect(wrong.text).toContain('Not changed: "quick" is not a model');
+	});
+});

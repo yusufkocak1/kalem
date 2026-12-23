@@ -924,7 +924,14 @@ verir.
 >   `mode_list`, `mode_save` (kendi modunuzu ekleme/değiştirme), `mode_delete`
 >   ve `mode_configure` (Kalem'in modlarını açma/kapama, adımlar, dil,
 >   ayrıntı) araçları vardır; "toplantı notları için bir mod ekle" demek
->   yeterlidir.
+>   yeterlidir. Adımların modelini de seçebilir.
+> - **Takım, şablonlar ve hafıza:** asistan takımın akışlarını, rollerini,
+>   liderini ve model sınıflarını görür ve değiştirir (`team_list`,
+>   `team_flow_save`, `team_role_save`, `team_configure`, `team_delete`):
+>   "kod takımına güvenlik kontrolü ekle". Belge şablonlarını kaydeder,
+>   değiştirir ve siler (`template_save`, `template_delete`); eskimiş bir
+>   hafıza kartını düzeltir ya da kaldırır (`memory_change`). Her biri önce
+>   kartta gösterilip sorulur; şablonlar ve hafıza her seferinde.
 > - **Az token:** her soruda yalnızca kısa bir tanıtım gider; diyagram
 >   biçimi, menü rehberi, belge değişikliği biçimi, analiz ve prompt
 >   rehberleri `kalem_help` ile gerektiğinde istenir. Uzun belgeler (24 000
