@@ -56,7 +56,7 @@ export function createPopupList(options: {
 }): Popup {
 	const { t } = options;
 	const search = el("input", {
-		class: "jira-picker-search",
+		class: "field small jira-picker-search",
 		attrs: { type: "search", placeholder: t.jiraPickerSearch, "aria-label": t.jiraPickerSearch },
 	});
 	const list = el("ul", { class: "jira-picker-list", attrs: { role: "listbox" } });

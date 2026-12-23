@@ -28,6 +28,7 @@ import type { JiraAttachment, JiraParentLink } from "../shared/jira-fields.js";
 import { isEmptyFieldText } from "../shared/jira-fields.js";
 import type { IssueLayout } from "../shared/jira-layout.js";
 import { withField } from "../shared/jira-layout.js";
+import { closeButton } from "./controls.js";
 import { el } from "./dom.js";
 import type { IconName } from "./icons.js";
 import { icon } from "./icons.js";
@@ -45,6 +46,7 @@ import { createLayoutMenu } from "./jira-layout-menu.js";
 import { typeBadge } from "./jira-pane.js";
 import { decorateImages, decorateLinkCards, holdImages } from "./jira-rich-content.js";
 import { createWorklogForm } from "./jira-worklog.js";
+import { createLoginForm } from "./login-form.js";
 
 export interface JiraDialogOptions {
 	readonly t: Strings;
@@ -137,7 +139,7 @@ export function createJiraDialog(options: JiraDialogOptions): JiraDialog {
 		label: string,
 		name: IconName | null,
 		run: () => void | Promise<void>,
-		className = "jira-button",
+		className = "button",
 	): HTMLButtonElement => {
 		const element = el("button", {
 			class: className,
@@ -150,30 +152,26 @@ export function createJiraDialog(options: JiraDialogOptions): JiraDialog {
 
 	// --- Frame ----------------------------------------------------------------
 	const back = el("button", {
-		class: "jira-icon-button",
+		class: "icon-button",
 		attrs: { type: "button", "aria-label": t.jiraBack, title: t.jiraBack },
-		text: "←",
+		children: [icon("arrowLeft")],
 	});
-	const heading = el("span", { class: "jira-heading", text: "Jira" });
+	const heading = el("h2", { class: "dialog-title jira-heading", text: "Jira" });
 	const siteLabel = el("span", { class: "jira-site" });
 	const searchButton = el("button", {
-		class: "jira-icon-button",
+		class: "icon-button",
 		attrs: { type: "button", "aria-label": t.jiraSearchTitle, title: t.jiraSearchTitle },
 		children: [icon("find")],
 	});
-	const close = el("button", {
-		class: "jira-icon-button",
-		attrs: { type: "button", "aria-label": t.jiraClose, title: t.jiraClose },
-		children: [icon("close")],
-	});
+	const close = closeButton(t.jiraClose);
 	const body = el("div", { class: "jira-body" });
 	const dialog = el("dialog", {
-		class: "jira-dialog",
+		class: "dialog jira-dialog",
 		attrs: { "aria-label": "Jira", lang: options.lang },
 		children: [
 			el("div", {
-				class: "jira-header",
-				children: [back, heading, siteLabel, searchButton, close],
+				class: "dialog-head jira-header",
+				children: [icon("target"), back, heading, siteLabel, searchButton, close],
 			}),
 			body,
 		],
@@ -260,83 +258,49 @@ export function createJiraDialog(options: JiraDialogOptions): JiraDialog {
 
 	// --- Login ------------------------------------------------------------------
 	async function renderLogin(error = ""): Promise<void> {
-		const field = (label: string, input: HTMLInputElement): HTMLLabelElement =>
-			el("label", { class: "confluence-field", children: [el("span", { text: label }), input] });
-		const site = el("input", {
-			attrs: { type: "url", placeholder: "https://jira.example.com", autocomplete: "url" },
-		});
-		const username = el("input", { attrs: { type: "text", autocomplete: "username" } });
-		const token = el("input", { attrs: { type: "password", autocomplete: "current-password" } });
-		const loginError = el("p", {
-			class: "confluence-error",
-			attrs: { role: "alert" },
-			text: error,
-		});
-		const connect = el("button", {
-			class: "confluence-primary",
-			text: t.jiraConnect,
-			attrs: { type: "submit" },
-		});
-		const actions: HTMLElement[] = [];
+		heading.textContent = t.jiraConnectTitle;
 		const url = fallback;
-		if (url !== null) {
-			actions.push(
-				button(t.linkOpenBrowser, "open", () => {
-					dialog.close();
-					options.openLink(url);
-				}),
-			);
-		}
-		actions.push(connect);
-		const form = el("form", {
-			class: "confluence-login",
-			children: [
-				el("h2", { text: t.jiraConnectTitle }),
-				...(current() === undefined
+		const login = createLoginForm({
+			t,
+			siteLabel: t.jiraSite,
+			sitePlaceholder: "https://jira.example.com",
+			hint: t.jiraLoginHint,
+			...(current() === undefined ? {} : { intro: t.jiraOpenHint }),
+			error,
+			submit: t.jiraConnect,
+			submitting: t.jiraConnecting,
+			failed: t.jiraConnectFailed,
+			others:
+				url === null
 					? []
-					: [el("p", { class: "jira-message", text: t.jiraOpenHint })]),
-				field(t.jiraSite, site),
-				field(t.confluenceUsername, username),
-				field(t.confluenceToken, token),
-				el("p", { class: "confluence-hint", text: t.jiraLoginHint }),
-				loginError,
-				el("div", { class: "confluence-actions jira-actions", children: actions }),
-			],
+					: [
+							button(t.linkOpenBrowser, "open", () => {
+								dialog.close();
+								options.openLink(url);
+							}),
+						],
+			errorText,
+			async connect(credentials) {
+				account = await bridge.jiraConnect(credentials);
+				options.onAccountChange?.();
+				if (current() === undefined) history.push({ kind: "search", query: "" });
+				await render();
+			},
 		});
-		body.replaceChildren(form);
+		body.replaceChildren(login.element);
 		// The address the page's issue opens at, or the Jira Confluence knows, is filled in.
+		let site: string | null = null;
 		if (url !== null) {
 			try {
-				site.value = normalizeJiraSite(url);
+				site = normalizeJiraSite(url);
 			} catch {}
 		}
-		if (site.value === "") {
+		login.fill(site === null ? {} : { site });
+		if (site === null) {
 			const suggested = await bridge.jiraSuggestedSite().catch(() => null);
-			if (suggested !== null && site.value === "") site.value = suggested;
+			if (suggested !== null) login.suggest(suggested);
 		}
-		(site.value === "" ? site : token).focus();
-		form.addEventListener("submit", (event) => {
-			event.preventDefault();
-			connect.disabled = true;
-			connect.textContent = t.jiraConnecting;
-			loginError.textContent = "";
-			bridge
-				.jiraConnect({ site: site.value, username: username.value, token: token.value })
-				.then((connected) => {
-					token.value = "";
-					account = connected;
-					options.onAccountChange?.();
-					if (current() === undefined) history.push({ kind: "search", query: "" });
-					return render();
-				})
-				.catch((failure: unknown) => {
-					loginError.textContent = format(t.jiraConnectFailed, errorText(failure));
-				})
-				.finally(() => {
-					connect.disabled = false;
-					connect.textContent = t.jiraConnect;
-				});
-		});
+		login.focus();
 	}
 
 	// --- Issue ------------------------------------------------------------------
@@ -426,7 +390,7 @@ export function createJiraDialog(options: JiraDialogOptions): JiraDialog {
 		if (!panels.some((entry) => entry.id === activeTab)) activeTab = "comments";
 
 		const tabBar = el("div", {
-			class: "jira-tabs",
+			class: "tabs jira-tabs",
 			attrs: { role: "tablist", "aria-label": issue.key },
 		});
 		const buttons = new Map<IssueTab, HTMLButtonElement>();
@@ -447,7 +411,7 @@ export function createJiraDialog(options: JiraDialogOptions): JiraDialog {
 			entry.panel.setAttribute("aria-labelledby", tabId);
 			entry.panel.setAttribute("data-tab", entry.id);
 			const tab = el("button", {
-				class: "jira-tab",
+				class: "tab jira-tab",
 				attrs: {
 					type: "button",
 					role: "tab",
@@ -921,7 +885,7 @@ export function createJiraDialog(options: JiraDialogOptions): JiraDialog {
 			return button;
 		};
 		const who = el("select", {
-			class: "jira-filter-select",
+			class: "field small jira-filter-select",
 			attrs: { "aria-label": t.jiraFilterWho },
 		});
 		const fillWho = (): void => {
@@ -947,7 +911,7 @@ export function createJiraDialog(options: JiraDialogOptions): JiraDialog {
 			if (who.selectedIndex < 0) who.value = "";
 		};
 		const order = el("select", {
-			class: "jira-filter-select jira-comment-order",
+			class: "field small jira-filter-select jira-comment-order",
 			attrs: { "aria-label": t.jiraCommentOrder, title: t.jiraCommentOrder },
 			children: [
 				el("option", { text: t.jiraCommentsOldest, attrs: { value: "oldest" } }),
@@ -1194,7 +1158,7 @@ export function createJiraDialog(options: JiraDialogOptions): JiraDialog {
 	function renderSearch(view: Extract<View, { kind: "search" }>): void {
 		heading.textContent = t.jiraSearchTitle;
 		const input = el("input", {
-			class: "quick-open-input",
+			class: "field quick-open-input",
 			attrs: {
 				type: "search",
 				placeholder: t.jiraSearchPlaceholder,
@@ -1303,7 +1267,6 @@ export function createJiraDialog(options: JiraDialogOptions): JiraDialog {
 		const view = current();
 		updateHeader();
 		if (account === null) {
-			heading.textContent = "Jira";
 			await renderLogin();
 			return;
 		}

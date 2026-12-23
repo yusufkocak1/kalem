@@ -50,7 +50,7 @@ export function createExtensionMarket(options: MarketOptions): Market {
 
 	// --- The market ----------------------------------------------------------------------
 	const search = el("input", {
-		class: "ext-search-input",
+		class: "field ext-search-input",
 		attrs: {
 			type: "search",
 			placeholder: t.extensionMarketSearch,
@@ -213,16 +213,16 @@ export function createExtensionMarket(options: MarketOptions): Market {
 				...(hint === "" ? [] : [el("span", { class: "ext-field-hint", text: hint })]),
 			],
 		});
-	const nameInput = el("input", { class: "ext-input", attrs: { placeholder: "Acme" } });
+	const nameInput = el("input", { class: "field ext-input", attrs: { placeholder: "Acme" } });
 	const urlInput = el("input", {
-		class: "ext-input",
+		class: "field ext-input",
 		attrs: {
 			placeholder: "https://acme.github.io/kalem-extensions/index.json",
 			spellcheck: "false",
 		},
 	});
 	const keyInput = el("input", {
-		class: "ext-input ext-mono",
+		class: "field ext-input ext-mono",
 		attrs: { placeholder: "MCowBQYDK2VwAyEA…", spellcheck: "false" },
 	});
 	const add = button(

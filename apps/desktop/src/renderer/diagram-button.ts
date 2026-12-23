@@ -1,5 +1,6 @@
 import { isDiagramPicture } from "../shared/diagram.js";
 import { el } from "./dom.js";
+import { icon } from "./icons.js";
 
 /** A diagram image in the document: its file name ends in `.diagram.png`. */
 export function isDiagramImage(target: EventTarget | null): target is HTMLImageElement {
@@ -14,8 +15,8 @@ export function createDiagramButton(options: {
 	edit(image: HTMLImageElement): void;
 }): { hide(): void } {
 	const button = el("button", {
-		class: "diagram-edit-button",
-		text: `✎ ${options.label}`,
+		class: "button small diagram-edit-button",
+		children: [icon("pencil"), options.label],
 		attrs: { type: "button", hidden: "" },
 	});
 	document.body.append(button);

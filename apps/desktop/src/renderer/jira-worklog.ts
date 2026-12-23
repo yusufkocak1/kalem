@@ -45,7 +45,7 @@ export function createWorklogForm(options: WorklogFormOptions): HTMLElement {
 
 	const summary = el("span", { class: "jira-worklog-summary" });
 	const worked = el("input", {
-		class: "jira-worklog-input jira-worklog-worked",
+		class: "field jira-worklog-input jira-worklog-worked",
 		attrs: {
 			type: "text",
 			inputmode: "decimal",
@@ -67,7 +67,7 @@ export function createWorklogForm(options: WorklogFormOptions): HTMLElement {
 	const today = new Date();
 	const yesterday = new Date(today.getFullYear(), today.getMonth(), today.getDate() - 1);
 	const date = el("input", {
-		class: "jira-worklog-input jira-worklog-date",
+		class: "field jira-worklog-input jira-worklog-date",
 		attrs: { type: "date", value: isoDay(today), max: isoDay(today), required: "" },
 	});
 	const dayChip = (label: string, day: Date): HTMLButtonElement => {
@@ -87,17 +87,17 @@ export function createWorklogForm(options: WorklogFormOptions): HTMLElement {
 		children: [dayChip(t.jiraWorkToday, today), dayChip(t.jiraWorkYesterday, yesterday)],
 	});
 	const remaining = el("input", {
-		class: "jira-worklog-input jira-worklog-remaining",
+		class: "field jira-worklog-input jira-worklog-remaining",
 		attrs: { type: "text", autocomplete: "off" },
 	});
 	const comment = el("textarea", {
-		class: "jira-worklog-input jira-worklog-comment",
+		class: "field jira-worklog-input jira-worklog-comment",
 		attrs: { rows: "2", placeholder: defaultComment },
 	});
 	const attributesBox = el("div", { class: "jira-worklog-attributes" });
 	const diagnosticsText = el("pre", { class: "jira-worklog-diagnostics-text" });
 	const copyDiagnostics = el("button", {
-		class: "jira-button",
+		class: "button",
 		text: t.jiraWorkCopyDetails,
 		attrs: { type: "button" },
 	});
@@ -120,7 +120,7 @@ export function createWorklogForm(options: WorklogFormOptions): HTMLElement {
 	diagnostics.hidden = true;
 	const remember = el("input", { attrs: { type: "checkbox", checked: "" } });
 	const submit = el("button", {
-		class: "jira-button primary jira-worklog-submit",
+		class: "button primary jira-worklog-submit",
 		text: t.jiraLogWork,
 		attrs: { type: "submit" },
 	});
@@ -226,7 +226,7 @@ export function createWorklogForm(options: WorklogFormOptions): HTMLElement {
 				placeholder: options.length === 0 ? t.jiraWorkNoChoices : t.jiraWorkChoose,
 				empty: t.jiraWorkNoMatch,
 				lang: document.documentElement.lang || navigator.language,
-				inputClass: "jira-worklog-input",
+				inputClass: "field jira-worklog-input",
 			});
 			combo.input.dataset.attribute = attribute.key;
 			control = combo.element;
@@ -240,7 +240,7 @@ export function createWorklogForm(options: WorklogFormOptions): HTMLElement {
 			read = () => String(box.checked);
 		} else {
 			const input = el("input", {
-				class: "jira-worklog-input",
+				class: "field jira-worklog-input",
 				attrs: { type: attribute.kind === "number" ? "number" : "text" },
 			});
 			input.value = chosen;

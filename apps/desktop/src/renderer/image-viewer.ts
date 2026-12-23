@@ -60,12 +60,12 @@ export function createImageViewer(options: ImageViewerOptions): ImageViewer {
 	const previous = el("button", {
 		class: "image-viewer-nav image-viewer-previous",
 		attrs: { type: "button", title: t.imageViewerPrevious, "aria-label": t.imageViewerPrevious },
-		text: "‹",
+		children: [icon("chevron")],
 	});
 	const next = el("button", {
 		class: "image-viewer-nav image-viewer-next",
 		attrs: { type: "button", title: t.imageViewerNext, "aria-label": t.imageViewerNext },
-		text: "›",
+		children: [icon("chevron")],
 	});
 	const dialog = el("dialog", {
 		class: "image-viewer",

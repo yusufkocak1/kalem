@@ -117,7 +117,7 @@ export function createLayoutMenu(options: LayoutMenuOptions): HTMLElement {
 		);
 		const hidden = all.filter((field) => !layout.fields.includes(field.key));
 		const adder = el("select", {
-			class: "jira-filter-select jira-layout-add",
+			class: "field small jira-filter-select jira-layout-add",
 			attrs: { "aria-label": t.jiraLayoutAdd },
 			children: [
 				el("option", { text: t.jiraLayoutAdd, attrs: { value: "" } }),

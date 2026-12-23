@@ -62,12 +62,12 @@ export function createDescriptionEditor(options: DescriptionEditorOptions): HTML
 
 	const status = el("p", { class: "jira-composer-status", attrs: { role: "status" } });
 	const save = el("button", {
-		class: "jira-button primary",
+		class: "button primary",
 		attrs: { type: "button" },
 		text: t.jiraEditSave,
 	});
 	const cancel = el("button", {
-		class: "jira-button",
+		class: "button",
 		attrs: { type: "button" },
 		text: t.jiraEditCancel,
 	});

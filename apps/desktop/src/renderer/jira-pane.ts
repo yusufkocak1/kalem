@@ -132,7 +132,7 @@ export function createJiraPane(options: JiraPaneOptions): {
 			attrs: { title: t.jiraUnassigned, "aria-label": t.jiraUnassigned },
 		});
 	const search = el("input", {
-		class: "confluence-pane-search jira-pane-search",
+		class: "field confluence-pane-search jira-pane-search",
 		attrs: {
 			type: "search",
 			// The narrow pane's own, shorter hint; the full one is the tooltip.
@@ -258,7 +258,7 @@ export function createJiraPane(options: JiraPaneOptions): {
 	}
 
 	function drawStar(star: HTMLElement, on: boolean): void {
-		star.textContent = on ? "★" : "☆";
+		star.replaceChildren(icon("star"));
 		star.setAttribute("aria-pressed", String(on));
 		const label = on ? t.jiraUnfavorite : t.jiraFavorite;
 		star.setAttribute("aria-label", label);
@@ -282,7 +282,7 @@ export function createJiraPane(options: JiraPaneOptions): {
 			openSprints: t.jiraCondOpenSprints,
 			reported: t.jiraPaneReported,
 			watching: t.jiraPaneWatching,
-			favorites: `★ ${t.jiraFavorites}`,
+			favorites: t.jiraFavorites,
 		})[condition];
 	const valueName = (facet: Facet, value: string): string =>
 		value !== NONE ? value : facet === "assignee" ? t.jiraUnassigned : t.jiraFacetNone;
@@ -567,7 +567,7 @@ export function createJiraPane(options: JiraPaneOptions): {
 			return item;
 		});
 		const find = el("input", {
-			class: "jira-facet-find",
+			class: "field small jira-facet-find",
 			attrs: { type: "search", placeholder: t.jiraFacetFind, "aria-label": t.jiraFacetFind },
 		});
 		find.addEventListener("input", () => {
@@ -783,7 +783,7 @@ export function createJiraPane(options: JiraPaneOptions): {
 			action(`${t.jiraLogWork}…`, () => options.logWork(issue.key)),
 			el("hr", { class: "dock-menu-separator" }),
 			action(
-				isFavorite(issue.key) ? `☆ ${t.jiraUnfavorite}` : `★ ${t.jiraFavorite}`,
+				isFavorite(issue.key) ? t.jiraUnfavorite : t.jiraFavorite,
 				() => toggleFavorite(issue),
 				"jira-menu-star",
 			),

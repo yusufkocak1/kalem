@@ -387,7 +387,7 @@ export function createDocks(options: DocksOptions): Docks {
 		const layout = el("button", {
 			class: "icon-button dock-layout",
 			attrs: { type: "button", "aria-label": t.panelLayout, title: t.panelLayout },
-			text: "⋯",
+			children: [icon("more")],
 		});
 		layout.addEventListener("click", (event) => {
 			const shown = shownPane(options.settings(), dock, options.available);

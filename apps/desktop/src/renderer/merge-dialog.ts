@@ -14,6 +14,7 @@ import { atomsAsText } from "../shared/confluence-storage.js";
 import type { Strings } from "../shared/i18n.js";
 import { format } from "../shared/i18n.js";
 import { wordDiff } from "../shared/text-diff.js";
+import { closeButton, dialogHead } from "./controls.js";
 import { el } from "./dom.js";
 import { icon } from "./icons.js";
 
@@ -36,49 +37,42 @@ export function createMergeDialog(t: Strings): {
 } {
 	const title = el("h2", { class: "changes-title", attrs: { id: "merge-title" } });
 	const summary = el("p", { class: "changes-summary" });
-	const close = el("button", {
-		class: "icon-button",
-		attrs: { type: "button", "aria-label": t.close, title: t.close },
-		children: [icon("close")],
-	});
+	const close = closeButton(t.close);
 	const body = el("div", { class: "changes-body merge-body", attrs: { tabindex: "0" } });
 	const allYours = el("button", {
-		class: "dialog-button",
+		class: "button",
 		text: t.mergeAllYours,
 		attrs: { type: "button" },
 	});
 	const allTheirs = el("button", {
-		class: "dialog-button",
+		class: "button",
 		text: t.mergeAllTheirs,
 		attrs: { type: "button" },
 	});
 	const status = el("p", { class: "changes-status merge-status", attrs: { role: "status" } });
 	const cancel = el("button", {
-		class: "dialog-button",
+		class: "button",
 		text: t.cancel,
 		attrs: { type: "button" },
 	});
 	const applyButton = el("button", {
-		class: "dialog-button",
+		class: "button",
 		text: t.mergeApply,
 		attrs: { type: "button" },
 	});
 	const save = el("button", {
-		class: "dialog-button primary",
+		class: "button primary",
 		children: [icon("confluence"), t.mergeSave],
 		attrs: { type: "button" },
 	});
 	const dialog = el("dialog", {
-		class: "merge-dialog",
+		class: "dialog merge-dialog",
 		attrs: { "aria-labelledby": "merge-title" },
 		children: [
-			el("div", {
-				class: "changes-head",
-				children: [el("div", { class: "changes-heading", children: [title, summary] }), close],
-			}),
+			dialogHead({ title, note: summary, close }),
 			body,
 			el("div", {
-				class: "changes-actions",
+				class: "dialog-foot",
 				children: [allYours, allTheirs, status, cancel, applyButton, save],
 			}),
 		],

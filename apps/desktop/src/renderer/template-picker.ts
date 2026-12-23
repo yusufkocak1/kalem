@@ -7,6 +7,7 @@ import type { Strings } from "../shared/i18n.js";
 import { format } from "../shared/i18n.js";
 import type { TemplateInfo } from "../shared/templates.js";
 import { BUILTIN_ID } from "../shared/templates.js";
+import { closeButton, dialogHead } from "./controls.js";
 import { el } from "./dom.js";
 
 export function sourceLabel(t: Strings, template: TemplateInfo): string {
@@ -29,23 +30,16 @@ export function createTemplatePicker(options: {
 		attrs: { role: "listbox", "aria-label": t.templatePickerTitle },
 	});
 	const error = el("p", { class: "assistant-error", attrs: { hidden: "", role: "alert" } });
-	const cancel = el("button", {
-		class: "jira-button",
-		text: t.assistantCancel,
-		attrs: { type: "button" },
-	});
+	const close = closeButton(t.close, () => dialog.close());
 	const dialog = el("dialog", {
-		class: "template-picker",
+		class: "dialog template-picker",
 		attrs: { "aria-label": t.templatePickerTitle },
 		children: [
-			el("h2", { text: t.templatePickerTitle }),
-			list,
-			error,
-			el("div", { class: "confluence-actions", children: [cancel] }),
+			dialogHead({ title: t.templatePickerTitle, close }),
+			el("div", { class: "dialog-body", children: [list, error] }),
 		],
 	});
 	document.body.append(dialog);
-	cancel.addEventListener("click", () => dialog.close());
 
 	return {
 		async show() {

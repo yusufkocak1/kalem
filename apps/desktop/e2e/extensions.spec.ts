@@ -6,7 +6,7 @@ import { join } from "node:path";
 import type { ElectronApplication } from "@playwright/test";
 import { expect, test } from "@playwright/test";
 import { fakeClaude } from "./fake-claude.js";
-import { clickMenu, launch, stubOpenDialog, tempDir } from "./launch.js";
+import { clickMenu, launch, openSettingsPage, stubOpenDialog, tempDir } from "./launch.js";
 
 const PACK = join(import.meta.dirname, "..", "scripts", "pack-extension.mjs");
 const SAMPLE = join(import.meta.dirname, "..", "extension-samples", "hello-api");
@@ -442,7 +442,7 @@ test("an extension's tools have a group of their own in Settings, which turns of
 	await expect(extensions.locator(".ext-badge")).toHaveText("Running");
 
 	const dialog = page.locator(".settings-dialog");
-	await dialog.locator('[data-category="assistantTools"]').click();
+	await openSettingsPage(dialog, "assistantTools");
 	const group = dialog.locator('.tool-settings-group[data-group="extension:test.tickets"]');
 	await expect(group.locator(".tool-group-title")).toHaveText("Ticket Tools");
 	await expect(group.locator(".tool-group-count")).toHaveText("2 of 2 on");

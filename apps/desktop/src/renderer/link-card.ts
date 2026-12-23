@@ -126,7 +126,7 @@ export function createLinkCard(options: LinkCardOptions): { hide(): void } {
 		primary = false,
 	): HTMLButtonElement {
 		const button = el("button", {
-			class: `link-card-button${primary ? " primary" : ""}`,
+			class: `button small${primary ? " primary" : ""}`,
 			attrs: { type: "button" },
 			children: [icon(name), label],
 		});

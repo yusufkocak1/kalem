@@ -79,7 +79,7 @@ export function createTypographyPanel(options: TypographyPanelOptions): Typograp
 			attrs: { type: "range", ...attrs, "aria-label": label, "data-typography": key },
 		});
 		const box = el("input", {
-			class: "typography-number",
+			class: "field small typography-number",
 			attrs: { id, type: "number", ...attrs, "data-typography-box": key },
 		});
 		const set = (raw: number): void => {
@@ -126,7 +126,7 @@ export function createTypographyPanel(options: TypographyPanelOptions): Typograp
 	});
 	for (const value of LINE_SPACING_PRESETS) {
 		const button = el("button", {
-			class: "typography-preset",
+			class: "button small typography-preset",
 			// 1 reads as Word's "1.0"; Kalem's own spacing is marked as the default.
 			text: Number.isInteger(value) ? value.toFixed(1) : String(value),
 			attrs: {
@@ -146,7 +146,7 @@ export function createTypographyPanel(options: TypographyPanelOptions): Typograp
 
 	const fontId = `typography-font-${++fieldCount}`;
 	const font = el("select", {
-		class: "typography-select",
+		class: "field small typography-select",
 		attrs: { id: fontId, "data-typography": "documentFont" },
 		children: DOCUMENT_FONTS.map((value) =>
 			el("option", { text: t[FONT_LABELS[value]], attrs: { value } }),

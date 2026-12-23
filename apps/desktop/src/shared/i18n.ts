@@ -1293,7 +1293,7 @@ const en = {
 	customToolsFind: "Find a tool…",
 	mcpTitle: "MCP servers",
 	mcpHint:
-		"The assistant's MCP servers, set up once: each mode chooses which of them it uses (Settings › Assistant › Modes). Connected with Claude Code and the Copilot CLI (the API services do not use MCP servers). A program on this computer (stdio) or an address (HTTP). You can also ask the assistant (“add DBHub and use it in the Code mode”): it shows you the whole change first.",
+		"Set up once; each mode chooses which it uses (Settings › Assistant › Modes). They work with Claude Code and the Copilot CLI. You can also ask the assistant to add one.",
 	mcpUsedIn: "Used in: {0}",
 	mcpUsedNowhere: "No mode uses it yet: choose it in Settings › Assistant › Modes.",
 	mcpChoiceTitle: "MCP servers this mode uses",
@@ -1424,7 +1424,7 @@ const en = {
 	templateImportTitle: "Import a Document Template",
 	templateImportFiles: "Document templates (Markdown, Word)",
 	templatesHint:
-		"Document templates are the outlines your documents follow: analyses, reports, meeting notes, test plans, anything. Start a new document from one, or pick one in the assistant (+ → Use a Document Template) to have it write, review, analyse or report by it in any mode. The team's templates are kept in the open folder's .kalem/templates; edit one like any document.",
+		"The outlines your documents follow. Start a new document from one, or pick one in the assistant (+ → Use a Document Template). The team's are in the open folder's .kalem/templates.",
 	templateBuiltin: "Comes with Kalem",
 	templatePersonal: "Mine",
 	templateWorkspace: "Team (open folder)",
@@ -3799,7 +3799,7 @@ const tr: Strings = {
 	customToolsFind: "Araç ara…",
 	mcpTitle: "MCP sunucuları",
 	mcpHint:
-		"Asistanın MCP sunucuları, bir kez kurulur: her mod hangilerini kullanacağını seçer (Ayarlar › Asistan › Modlar). Claude Code ve Copilot CLI ile bağlanır (API hizmetleri MCP sunucusu kullanmaz). Bu bilgisayarda çalışan bir program (stdio) ya da bir adres (HTTP). Asistana da söyleyebilirsiniz (“DBHub'ı ekle ve Kod modunda kullan”): değişikliğin tamamını önce size gösterir.",
+		"Bir kez kurulur, her mod hangilerini kullanacağını seçer (Ayarlar › Asistan › Modlar). Claude Code ve Copilot CLI ile çalışır. Eklemeyi asistandan da isteyebilirsiniz.",
 	mcpUsedIn: "Kullanıldığı modlar: {0}",
 	mcpUsedNowhere: "Henüz hiçbir mod kullanmıyor: Ayarlar › Asistan › Modlar bölümünden seçin.",
 	mcpChoiceTitle: "Bu modun kullandığı MCP sunucuları",
@@ -3930,7 +3930,7 @@ const tr: Strings = {
 	templateImportTitle: "Doküman Şablonu İçe Aktar",
 	templateImportFiles: "Doküman şablonları (Markdown, Word)",
 	templatesHint:
-		"Doküman şablonları, belgelerinizin izlediği taslaklardır: analiz, rapor, toplantı notu, test planı ya da başka her şey. Bir şablondan yeni belge başlatın ya da asistanda bir şablon seçin (+ → Doküman Şablonu Kullan): hangi modda olursanız olun yazma, inceleme, analiz ve raporu o şablona göre yapsın. Ekip şablonları açık klasörün .kalem/templates klasöründe durur; şablon her belge gibi düzenlenir.",
+		"Belgelerinizin izlediği taslaklar. Birinden yeni belge başlatın ya da asistanda seçin (+ → Doküman Şablonu Kullan). Ekibinkiler açık klasörün .kalem/templates klasöründe durur.",
 	templateBuiltin: "Kalem ile gelen",
 	templatePersonal: "Benim",
 	templateWorkspace: "Ekip (açık klasör)",

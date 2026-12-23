@@ -80,7 +80,7 @@ export function workspaceItems(workspace: Workspace): QuickOpenItem[] {
 export function createQuickOpen(options: QuickOpenOptions): { show(): Promise<void> } {
 	const { t } = options;
 	const input = el("input", {
-		class: "quick-open-input",
+		class: "field quick-open-input",
 		attrs: { type: "text", placeholder: t.quickOpenPlaceholder, "aria-label": t.quickOpen },
 	});
 	const list = el("ul", { class: "quick-open-list", attrs: { role: "listbox" } });

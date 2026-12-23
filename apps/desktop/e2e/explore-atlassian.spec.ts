@@ -16,6 +16,7 @@ import {
 	clickMenu,
 	closeSettings,
 	launch,
+	openSettingsPage,
 	recordMessageBoxes,
 	showPane,
 	stubOpenDialog,
@@ -236,12 +237,12 @@ for (const theme of ["light", "dark"] as const) {
 		await page.locator('.jira-pane .jira-row[data-key="QR-8"]').hover();
 		await page.locator('.jira-pane .jira-row[data-key="QR-8"] .jira-star').click();
 		// The starred issues only: the default conditions taken away.
-		await setCondition(page, "favorites", "★ Favorites", true);
+		await setCondition(page, "favorites", "Favorites", true);
 		await setCondition(page, "mine", "Assigned to me", false);
 		await setCondition(page, "unresolved", "Unresolved", false);
 		await page.waitForTimeout(400);
 		await explorer.scene("jira pane, favorites");
-		await setCondition(page, "favorites", "★ Favorites", false);
+		await setCondition(page, "favorites", "Favorites", false);
 		await setCondition(page, "mine", "Assigned to me", true);
 		await setCondition(page, "unresolved", "Unresolved", true);
 		const paneSearch = page.locator(".jira-pane-search");
@@ -269,7 +270,7 @@ for (const theme of ["light", "dark"] as const) {
 		for (const place of ["right", "bottom"] as const) {
 			await clickMenu(app, "File", "Settings…");
 			const settings = page.locator(".settings-dialog");
-			await settings.locator('[data-category="panels"]').click();
+			await openSettingsPage(settings, "panels");
 			if (place === "right") await explorer.scene("settings, panels");
 			await settings.locator('select[data-pane="jira"]').selectOption(place);
 			await closeSettings(page);
@@ -283,7 +284,7 @@ for (const theme of ["light", "dark"] as const) {
 		await page.keyboard.press("Escape");
 		// Settings: the connections.
 		await clickMenu(app, "File", "Settings…");
-		await page.locator('.settings-dialog [data-category="connections"]').click();
+		await openSettingsPage(page.locator(".settings-dialog"), "connections");
 		await page.waitForTimeout(300);
 		await explorer.scene("settings, connections");
 		await page.keyboard.press("Escape");
@@ -357,7 +358,7 @@ for (const theme of ["light", "dark"] as const) {
 		await publish.getByRole("button", { name: "Publish", exact: true }).click();
 		await expect(publish.locator(".publish-done")).toBeVisible();
 		await explorer.scene("publish dialog, done");
-		await publish.locator(".publish-done").getByRole("button", { name: "Close" }).click();
+		await publish.locator(".dialog-foot").getByRole("button", { name: "Close" }).click();
 		await page.waitForTimeout(500);
 		await explorer.scene("published page open");
 
@@ -487,13 +488,13 @@ for (const theme of ["light", "dark"] as const) {
 		// The pane in the right dock, with the notes and the assistant about.
 		await clickMenu(app, "File", "Settings…");
 		const settings = page.locator(".settings-dialog");
-		await settings.locator('[data-category="panels"]').click();
+		await openSettingsPage(settings, "panels");
 		await settings.locator('select[data-pane="confluence"]').selectOption("right");
 		await closeSettings(page);
 		await expect(page.locator(".dock-right .confluence-pane")).toBeVisible();
 		await explorer.scene("pane, right dock");
 		await clickMenu(app, "File", "Settings…");
-		await settings.locator('[data-category="connections"]').click();
+		await openSettingsPage(settings, "connections");
 		await page.waitForTimeout(300);
 		await explorer.scene("settings, connections");
 		await page.keyboard.press("Escape");

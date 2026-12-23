@@ -2,7 +2,7 @@ import { readFile } from "node:fs/promises";
 import { join } from "node:path";
 import { expect, test } from "@playwright/test";
 import { CONFLUENCE_TOKEN, fakeJira, fakeJiraConfluence, JIRA_TOKEN } from "./fake-jira.js";
-import { clickMenu, closeSettings, launch, showPane } from "./launch.js";
+import { clickMenu, closeSettings, launch, openSettingsPage, showPane } from "./launch.js";
 
 const cleanup: (() => Promise<void>)[] = [];
 
@@ -229,7 +229,7 @@ test("opens a Jira issue named on a Confluence page in Kalem, and docks the pane
 	await page.keyboard.press("Control+End");
 	await page.keyboard.press("Enter");
 	await page.keyboard.type("Firefox");
-	await jira.locator(".jira-description-editor .jira-button.primary").click();
+	await jira.locator(".jira-description-editor .button.primary").click();
 	await expect.poll(() => jiraServer.edits.at(-1)?.path).toBe("/rest/api/2/issue/QR-1");
 	expect(JSON.stringify(jiraServer.edits.at(-1)?.body)).toContain("<p>Firefox</p>");
 	await expect(jira.locator(".jira-description-editor")).toHaveCount(0);
@@ -485,7 +485,7 @@ test("opens a Jira issue named on a Confluence page in Kalem, and docks the pane
 
 	// Stars: one from the row's menu, one from the row; the favorites list shows them.
 	await page.locator('.jira-pane .jira-row[data-key="QR-5"]').click({ button: "right" });
-	await rowMenu.getByRole("menuitem", { name: "★ Add to favorites" }).click();
+	await rowMenu.getByRole("menuitem", { name: "Add to favorites" }).click();
 	await expect(page.locator('.jira-pane .jira-row[data-key="QR-5"] .jira-star')).toHaveAttribute(
 		"aria-pressed",
 		"true",
@@ -493,7 +493,7 @@ test("opens a Jira issue named on a Confluence page in Kalem, and docks the pane
 	await page.locator('.jira-pane .jira-row[data-key="QR-8"]').hover();
 	await page.locator('.jira-pane .jira-row[data-key="QR-8"] .jira-star').click();
 	// The starred issues only: the default conditions taken away.
-	await setCondition(page, "favorites", "★ Favorites", true);
+	await setCondition(page, "favorites", "Favorites", true);
 	await setCondition(page, "mine", "Assigned to me", false);
 	await setCondition(page, "unresolved", "Unresolved", false);
 	await expect(rows.locator(".jira-key")).toHaveText(["QR-7", "QR-8", "QR-1", "QR-5"]);
@@ -507,16 +507,16 @@ test("opens a Jira issue named on a Confluence page in Kalem, and docks the pane
 			return stored.settings.jiraFavorites.map((item: { key: string }) => item.key);
 		})
 		.toEqual(["QR-5"]);
-	await setCondition(page, "favorites", "★ Favorites", false);
+	await setCondition(page, "favorites", "Favorites", false);
 	await setCondition(page, "mine", "Assigned to me", true);
 	await setCondition(page, "unresolved", "Unresolved", true);
 
 	// Settings: Jira goes to the right dock, the headings under the document.
 	await clickMenu(app, "File", "Settings…");
 	const settings = page.locator(".settings-dialog");
-	await settings.locator('[data-category="connections"]').click();
+	await openSettingsPage(settings, "connections");
 	await expect(settings.locator('[data-connection="Jira"]')).toContainText(jiraServer.site);
-	await settings.locator('[data-category="panels"]').click();
+	await openSettingsPage(settings, "panels");
 	await settings.locator('select[data-pane="jira"]').selectOption("right");
 	await settings.locator('select[data-pane="outline"]').selectOption("bottom");
 	await closeSettings(page);

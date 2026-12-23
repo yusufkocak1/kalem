@@ -2,7 +2,9 @@ import type { ConfluenceAccount, ConfluencePageSummary, KalemBridge } from "../s
 import type { Strings } from "../shared/i18n.js";
 import { format } from "../shared/i18n.js";
 import { createComboBox } from "./combo-box.js";
+import { closeButton, dialogHead } from "./controls.js";
 import { el } from "./dom.js";
+import { createLoginForm } from "./login-form.js";
 
 export interface ConfluenceDialogOptions {
 	readonly t: Strings;
@@ -26,41 +28,32 @@ export function createConfluenceDialog(options: ConfluenceDialogOptions): {
 	const { t, bridge } = options;
 
 	// --- Login --------------------------------------------------------------
-	const field = (label: string, input: HTMLInputElement): HTMLLabelElement =>
-		el("label", { class: "confluence-field", children: [el("span", { text: label }), input] });
-	const site = el("input", {
-		attrs: { type: "url", placeholder: "https://acme.atlassian.net", autocomplete: "url" },
-	});
-	const username = el("input", { attrs: { type: "text", autocomplete: "username" } });
-	const token = el("input", { attrs: { type: "password", autocomplete: "current-password" } });
-	const loginError = el("p", { class: "confluence-error", attrs: { role: "alert" } });
-	const connect = el("button", {
-		class: "confluence-primary",
-		text: t.confluenceConnect,
-		attrs: { type: "submit" },
-	});
-	const loginForm = el("form", {
-		class: "confluence-login",
-		children: [
-			el("h2", { text: t.confluenceConnectTitle }),
-			field(t.confluenceSite, site),
-			field(t.confluenceUsername, username),
-			field(t.confluenceToken, token),
-			el("p", { class: "confluence-hint", text: t.confluenceLoginHint }),
-			loginError,
-			el("div", { class: "confluence-actions", children: [connect] }),
-		],
+	const login = createLoginForm({
+		t,
+		siteLabel: t.confluenceSite,
+		sitePlaceholder: "https://acme.atlassian.net",
+		hint: t.confluenceLoginHint,
+		submit: t.confluenceConnect,
+		submitting: t.confluenceConnecting,
+		failed: t.confluenceConnectFailed,
+		errorText,
+		async connect(credentials) {
+			const account = await bridge.confluenceConnect(credentials);
+			options.onAccountChange?.();
+			await showBrowser(account);
+		},
 	});
 
 	// --- Browser ------------------------------------------------------------
-	const siteLabel = el("span", { class: "confluence-site" });
+	const title = el("h2");
+	const siteLabel = el("p", { class: "confluence-site" });
 	const disconnect = el("button", {
-		class: "confluence-link",
+		class: "button quiet small",
 		text: t.confluenceDisconnect,
 		attrs: { type: "button" },
 	});
 	const query = el("input", {
-		class: "quick-open-input",
+		class: "field quick-open-input",
 		attrs: {
 			type: "search",
 			placeholder: t.confluenceSearchPlaceholder,
@@ -74,7 +67,7 @@ export function createConfluenceDialog(options: ConfluenceDialogOptions): {
 		placeholder: t.confluenceAllSpaces,
 		empty: t.confluenceNoSpaceMatch,
 		lang: options.lang,
-		inputClass: "confluence-space",
+		inputClass: "field confluence-space",
 		onChange: () => void search(),
 	});
 	space.element.classList.add("confluence-space-combo");
@@ -82,9 +75,8 @@ export function createConfluenceDialog(options: ConfluenceDialogOptions): {
 	const empty = el("p", { class: "quick-open-empty" });
 	const list = el("ul", { class: "quick-open-list", attrs: { role: "listbox" } });
 	const browser = el("div", {
-		class: "confluence-browser",
+		class: "dialog-body confluence-browser",
 		children: [
-			el("div", { class: "confluence-header", children: [siteLabel, disconnect] }),
 			el("div", { class: "confluence-filters", children: [query, space.element] }),
 			empty,
 			list,
@@ -92,9 +84,19 @@ export function createConfluenceDialog(options: ConfluenceDialogOptions): {
 	});
 
 	const dialog = el("dialog", {
-		class: "confluence-dialog",
+		class: "dialog confluence-dialog",
 		attrs: { "aria-label": "Confluence" },
-		children: [loginForm, browser],
+		children: [
+			dialogHead({
+				title,
+				note: siteLabel,
+				icon: "confluence",
+				extras: [disconnect],
+				close: closeButton(t.close, () => dialog.close()),
+			}),
+			login.element,
+			browser,
+		],
 	});
 	document.body.append(dialog);
 
@@ -170,8 +172,10 @@ export function createConfluenceDialog(options: ConfluenceDialogOptions): {
 	}
 
 	async function showBrowser(account: ConfluenceAccount): Promise<void> {
-		loginForm.hidden = true;
+		login.element.hidden = true;
 		browser.hidden = false;
+		disconnect.hidden = false;
+		title.textContent = "Confluence";
 		siteLabel.textContent =
 			account.username === "" ? account.site : `${account.username} · ${account.site}`;
 		query.value = "";
@@ -192,43 +196,20 @@ export function createConfluenceDialog(options: ConfluenceDialogOptions): {
 		await search();
 	}
 
-	function showLogin(account: ConfluenceAccount | null): void {
+	function showLogin(): void {
 		browser.hidden = true;
-		loginForm.hidden = false;
-		loginError.textContent = "";
-		token.value = "";
-		if (account !== null) {
-			site.value = account.site;
-			username.value = account.username;
-		}
-		(site.value === "" ? site : token).focus();
+		disconnect.hidden = true;
+		siteLabel.textContent = "";
+		title.textContent = t.confluenceConnectTitle;
+		login.element.hidden = false;
+		login.fill({});
+		login.focus();
 	}
-
-	loginForm.addEventListener("submit", (event) => {
-		event.preventDefault();
-		connect.disabled = true;
-		connect.textContent = t.confluenceConnecting;
-		loginError.textContent = "";
-		bridge
-			.confluenceConnect({ site: site.value, username: username.value, token: token.value })
-			.then((account) => {
-				token.value = "";
-				options.onAccountChange?.();
-				return showBrowser(account);
-			})
-			.catch((error: unknown) => {
-				loginError.textContent = format(t.confluenceConnectFailed, errorText(error));
-			})
-			.finally(() => {
-				connect.disabled = false;
-				connect.textContent = t.confluenceConnect;
-			});
-	});
 
 	disconnect.addEventListener("click", () => {
 		void bridge.confluenceDisconnect().then(() => {
 			options.onAccountChange?.();
-			showLogin(null);
+			showLogin();
 		});
 	});
 
@@ -256,7 +237,7 @@ export function createConfluenceDialog(options: ConfluenceDialogOptions): {
 		async show() {
 			const account = await bridge.confluenceAccount().catch(() => null);
 			if (!dialog.open) dialog.showModal();
-			if (account === null) showLogin(null);
+			if (account === null) showLogin();
 			else await showBrowser(account);
 		},
 	};

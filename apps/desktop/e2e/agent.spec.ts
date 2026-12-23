@@ -6,7 +6,14 @@ import { expect, test } from "@playwright/test";
 import type { Call } from "./fake-claude.js";
 import { fakeClaude } from "./fake-claude.js";
 import { fakeCopilot } from "./fake-copilot.js";
-import { clickMenu, closeSettings, launch, stubMessageBox, tempDir } from "./launch.js";
+import {
+	clickMenu,
+	closeSettings,
+	launch,
+	openSettingsPage,
+	stubMessageBox,
+	tempDir,
+} from "./launch.js";
 import { shot } from "./shots.js";
 
 const isDark = (page: import("@playwright/test").Page) =>
@@ -82,7 +89,7 @@ test("Claude Code changes a setting through Kalem's tools once the user allows i
 	// The always-allowed kinds are listed in the settings, and can be taken back.
 	await clickMenu(app, "File", "Settings…");
 	const dialog = page.locator(".settings-dialog");
-	await dialog.locator('[data-category="assistantTools"]').click();
+	await openSettingsPage(dialog, "assistantTools");
 	const allowed = dialog.locator('[data-block="permissions"]');
 	// A page of Settings, named as the window names it.
 	await expect(allowed).toContainText("Settings: Appearance › Theme & Window");
@@ -954,7 +961,7 @@ test("modes: shaped in Settings (a step off, one of the user's own), and picked 
 	// Settings' long lists fold: a group of tools opens from its heading, and a search opens all.
 	await picker.click();
 	await pane.getByRole("menuitem", { name: "Customize modes…" }).click();
-	await settings.locator('.settings-nav-item[data-category="assistantTools"]').click();
+	await openSettingsPage(settings, "assistantTools");
 	const group = settings.locator('.tool-settings-group[data-group="document"]');
 	const heading = group.locator("h5");
 	await expect(heading).toHaveAttribute("aria-expanded", "false");
@@ -994,7 +1001,7 @@ test("a mode of the user's own: its instructions, its tools and the MCP server i
 	const settings = page.locator(".settings-dialog");
 
 	// An MCP server of the assistant's: a program on this computer.
-	await settings.locator('[data-category="mcp"]').click();
+	await openSettingsPage(settings, "mcp");
 	const servers = settings.locator('[data-block="mcp"]');
 	await servers.getByRole("button", { name: "Add an MCP server" }).click();
 	// The one added is shown, to be filled in.
@@ -1013,7 +1020,7 @@ test("a mode of the user's own: its instructions, its tools and the MCP server i
 		.getByRole("textbox", { name: "Environment (KEY=value, one a line)" })
 		.fill("TOKEN=abc");
 	await expect(servers.locator(".mcp-used-in").last()).toContainText("No mode uses it yet");
-	await settings.locator('[data-category="modes"]').click();
+	await openSettingsPage(settings, "modes");
 
 	// A new mode: its name, instructions and a step.
 	await settings.locator(".mode-tab-new").click();
@@ -1024,7 +1031,7 @@ test("a mode of the user's own: its instructions, its tools and the MCP server i
 		.fill("Gereksinimlerden test senaryosu yazar");
 	await editor.getByRole("textbox", { name: "Instructions" }).fill("You are a test analyst.");
 	await editor.getByRole("radio", { name: "target" }).click();
-	await editor.locator(".mode-add").first().click();
+	await editor.locator(".button.add").first().click();
 	await editor
 		.locator('.mode-step[data-step="step-1"] textarea')
 		.fill("Write a test case for each rule.");
@@ -1095,7 +1102,7 @@ test("one of Kalem's modes uses the assistant's MCP servers too, and the model i
 	const settings = page.locator(".settings-dialog");
 
 	// The assistant's servers: a database server, one tool of it, and what it is for.
-	await settings.locator('[data-category="mcp"]').click();
+	await openSettingsPage(settings, "mcp");
 	const servers = settings.locator('[data-block="mcp"]');
 	await servers.getByRole("button", { name: "Add an MCP server" }).click();
 	const server = servers.locator(".mcp-card").last();
@@ -1148,7 +1155,7 @@ test("one of Kalem's modes uses the assistant's MCP servers too, and the model i
 		"data-off",
 		"",
 	);
-	await settings.locator('[data-category="modes"]').click();
+	await openSettingsPage(settings, "modes");
 	await settings.locator('.mode-tab[data-mode="code"]').click();
 	await settings.getByRole("switch", { name: "i18n-db" }).check();
 	await settings.getByRole("switch", { name: "context7" }).check();
@@ -1174,7 +1181,7 @@ test("one of Kalem's modes uses the assistant's MCP servers too, and the model i
 	// Each server's settings say which modes use it.
 	await pane.locator(".assistant-mode").click();
 	await pane.getByRole("menuitem", { name: "Customize modes…" }).click();
-	await settings.locator('[data-category="mcp"]').click();
+	await openSettingsPage(settings, "mcp");
 	await settings.locator('.mcp-pick[data-server="i18n-db"]').click();
 	await expect(settings.locator('.mcp-card[data-server="i18n-db"] .mcp-used-in')).toHaveText(
 		"Used in: Code",
@@ -1232,7 +1239,7 @@ test("a server whose command is not on this computer says what it is and how to 
 	});
 	await clickMenu(app, "File", "Settings…");
 	const settings = page.locator(".settings-dialog");
-	await settings.locator('[data-category="mcp"]').click();
+	await openSettingsPage(settings, "mcp");
 	// Serena, which the assistant starts with, needs uvx: what uv is and how it is installed.
 	await settings.locator('.mcp-pick[data-server="serena"]').click();
 	const missing = settings.locator('.mcp-card[data-server="serena"] .mcp-missing');
@@ -1283,7 +1290,7 @@ test("templates: the team's and the user's own, a default, and new documents fro
 
 	await clickMenu(app, "File", "Settings…");
 	const dialog = page.locator(".settings-dialog");
-	await dialog.locator('[data-category="templates"]').click();
+	await openSettingsPage(dialog, "templates");
 	const block = dialog.locator('[data-block="templates"]');
 	await expect(block.locator(".settings-template")).toHaveCount(3);
 	await expect(block.locator(".settings-template").first()).toContainText("Kurum Analiz Şablonu");
@@ -1442,7 +1449,7 @@ test("nothing goes to Jira without the user's click; only the issues they pick a
 	});
 	await clickMenu(app, "File", "Settings…");
 	const settings = page.locator(".settings-dialog");
-	await settings.locator('[data-category="connections"]').click();
+	await openSettingsPage(settings, "connections");
 	await settings
 		.locator('[data-connection="Jira"]')
 		.getByRole("button", { name: "Connect to Jira" })
@@ -1519,7 +1526,7 @@ test("the assistant's panel moves left or under the document, and '@' adds a sec
 
 	await clickMenu(app, "File", "Settings…");
 	const dialog = page.locator(".settings-dialog");
-	await dialog.locator('[data-category="panels"]').click();
+	await openSettingsPage(dialog, "panels");
 	await dialog.locator('select[data-setting="assistantPlace"]').selectOption({ label: "Bottom" });
 	await expect(page.locator(".body-main > .assistant")).toBeVisible();
 	await expect(pane).toHaveAttribute("data-place", "bottom");
@@ -1578,7 +1585,7 @@ test("an MCP server of the assistant's lists its tools, and each is turned on or
 	await pane.locator(".assistant-mode").click();
 	await pane.getByRole("menuitem", { name: "Customize modes…" }).click();
 	const settings = page.locator(".settings-dialog");
-	await settings.locator('[data-category="mcp"]').click();
+	await openSettingsPage(settings, "mcp");
 	await settings.getByRole("button", { name: "Add an MCP server" }).click();
 	const card = settings.locator(".mcp-card").last();
 	// Node itself runs the script: the app's executable would be Electron's.
@@ -1855,7 +1862,7 @@ test("a mode is exported to a file without its secrets, and imported on another 
 	});
 	await clickMenu(mine.app, "File", "Settings…");
 	let settings = mine.page.locator(".settings-dialog");
-	await settings.locator('[data-category="modes"]').click();
+	await openSettingsPage(settings, "modes");
 	await settings.locator('.mode-tab-custom[data-mode="custom-1"]').click();
 	await pick(mine.app, ownFile);
 	await settings.locator(".custom-mode").getByRole("button", { name: "Export…" }).click();
@@ -1886,7 +1893,7 @@ test("a mode is exported to a file without its secrets, and imported on another 
 	const theirs = await launch({});
 	await clickMenu(theirs.app, "File", "Settings…");
 	settings = theirs.page.locator(".settings-dialog");
-	await settings.locator('[data-category="modes"]').click();
+	await openSettingsPage(settings, "modes");
 	await pick(theirs.app, ownFile);
 	let asked = await answer(theirs.app, 0);
 	await settings.getByRole("button", { name: "Import…" }).click();

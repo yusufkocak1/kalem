@@ -66,14 +66,6 @@ function button(name: Parameters<typeof icon>[0], label: string): HTMLButtonElem
 	});
 }
 
-function textButton(text: string, label: string): HTMLButtonElement {
-	return el("button", {
-		class: "text-view-button text-view-text-button",
-		attrs: { type: "button", title: label, "aria-label": label },
-		text,
-	});
-}
-
 /** The formatter's language for the file: from its extension, else from the text itself. */
 function formatterLanguage(path: string): string | null {
 	const ext = extension(path);
@@ -121,12 +113,12 @@ export function createTextView(options: TextViewOptions): TextView {
 	});
 
 	const findInput = el("input", {
-		class: "text-view-find-input",
+		class: "field small text-view-find-input",
 		attrs: { type: "search", placeholder: t.textFindPlaceholder, "aria-label": t.textFind },
 	});
 	const findCount = el("span", { class: "text-view-find-count" });
-	const findPrevious = textButton("↑", t.textFindPrevious);
-	const findNext = textButton("↓", t.textFindNext);
+	const findPrevious = button("arrowUp", t.textFindPrevious);
+	const findNext = button("arrowDown", t.textFindNext);
 	const findClose = button("close", t.textFindClose);
 	const findBar = el("div", {
 		class: "text-view-find",

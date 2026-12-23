@@ -8,6 +8,7 @@ import { proposedTitle, publishPlan } from "../shared/confluence-publish.js";
 import type { Strings } from "../shared/i18n.js";
 import { format } from "../shared/i18n.js";
 import { createComboBox } from "./combo-box.js";
+import { closeButton, dialogHead } from "./controls.js";
 import { el } from "./dom.js";
 import { icon } from "./icons.js";
 
@@ -60,13 +61,9 @@ export function createPublishDialog(options: PublishDialogOptions): {
 } {
 	const { t, bridge } = options;
 
-	const close = el("button", {
-		class: "icon-button",
-		attrs: { type: "button", "aria-label": t.jiraClose, title: t.jiraClose },
-		children: [icon("close")],
-	});
+	const close = closeButton(t.close);
 	const title = el("input", {
-		class: "publish-input",
+		class: "field publish-input",
 		attrs: { type: "text", required: "", maxlength: "255", autocomplete: "off" },
 	});
 	const dropHeading = el("input", { attrs: { type: "checkbox", checked: "" } });
@@ -80,7 +77,7 @@ export function createPublishDialog(options: PublishDialogOptions): {
 		placeholder: t.publishSpace,
 		empty: t.confluenceNoSpaceMatch,
 		lang: document.documentElement.lang || navigator.language,
-		inputClass: "publish-input",
+		inputClass: "field publish-input",
 		required: true,
 		onChange: () => {
 			find.value = "";
@@ -90,7 +87,7 @@ export function createPublishDialog(options: PublishDialogOptions): {
 	space.element.classList.add("publish-space");
 	space.input.setAttribute("aria-label", t.publishSpace);
 	const find = el("input", {
-		class: "publish-input",
+		class: "field publish-input",
 		attrs: { type: "search", placeholder: t.publishFindParent, "aria-label": t.publishFindParent },
 	});
 	const tree = el("ul", {
@@ -102,12 +99,12 @@ export function createPublishDialog(options: PublishDialogOptions): {
 	const open = el("input", { attrs: { type: "checkbox", checked: "" } });
 	const status = el("p", { class: "publish-status", attrs: { role: "status" } });
 	const cancel = el("button", {
-		class: "jira-button",
+		class: "button",
 		text: t.cancel,
 		attrs: { type: "button" },
 	});
 	const submit = el("button", {
-		class: "jira-button primary publish-submit",
+		class: "button primary publish-submit",
 		children: [icon("confluence"), t.publishSubmit],
 		attrs: { type: "submit" },
 	});
@@ -117,37 +114,31 @@ export function createPublishDialog(options: PublishDialogOptions): {
 			children: [el("span", { class: "publish-label", text: label }), ...controls],
 		});
 	const form = el("form", {
-		class: "publish-form",
+		class: "dialog-form",
 		attrs: { novalidate: "" },
 		children: [
-			field(t.publishTitle, title, dropHeadingRow),
-			field(t.publishSpace, space.element),
-			field(t.publishLocation, find, tree, where),
-			files,
-			el("label", {
-				class: "publish-check",
-				children: [open, el("span", { text: t.publishOpen })],
-			}),
-			status,
-			el("div", { class: "publish-actions", children: [cancel, submit] }),
-		],
-	});
-	const body = el("div", { class: "publish-body", children: [form] });
-	const dialog = el("dialog", {
-		class: "publish-dialog",
-		attrs: { "aria-label": t.publishTitleBar },
-		children: [
 			el("div", {
-				class: "publish-header",
+				class: "dialog-body publish-form",
 				children: [
-					icon("confluence"),
-					el("h2", { text: t.publishTitleBar }),
-					el("span", { class: "publish-spacer" }),
-					close,
+					field(t.publishTitle, title, dropHeadingRow),
+					field(t.publishSpace, space.element),
+					field(t.publishLocation, find, tree, where),
+					files,
+					el("label", {
+						class: "publish-check",
+						children: [open, el("span", { text: t.publishOpen })],
+					}),
+					status,
 				],
 			}),
-			body,
+			el("div", { class: "dialog-foot", children: [cancel, submit] }),
 		],
+	});
+	const body = el("div", { class: "dialog-form publish-body", children: [form] });
+	const dialog = el("dialog", {
+		class: "dialog publish-dialog",
+		attrs: { "aria-label": t.publishTitleBar },
+		children: [dialogHead({ title: t.publishTitleBar, icon: "confluence", close }), body],
 	});
 	document.body.append(dialog);
 	close.addEventListener("click", () => dialog.close());
@@ -356,20 +347,20 @@ export function createPublishDialog(options: PublishDialogOptions): {
 
 	function showDone(name: string, url: string, attached: number, missing: readonly string[]): void {
 		const browser = el("button", {
-			class: "jira-button primary",
+			class: "button primary",
 			children: [icon("open"), t.linkOpenBrowser],
 			attrs: { type: "button" },
 		});
 		browser.addEventListener("click", () => void bridge.openLink(url));
 		const done = el("button", {
-			class: "jira-button",
+			class: "button",
 			text: t.publishDone,
 			attrs: { type: "button" },
 		});
 		done.addEventListener("click", () => dialog.close());
 		body.replaceChildren(
 			el("div", {
-				class: "publish-done",
+				class: "dialog-body publish-done",
 				children: [
 					el("p", { class: "publish-done-title", text: format(t.publishPublished, name) }),
 					el("p", {
@@ -388,16 +379,16 @@ export function createPublishDialog(options: PublishDialogOptions): {
 									text: format(t.publishMissing, missing.join(", ")),
 								}),
 							]),
-					el("div", { class: "publish-actions", children: [done, browser] }),
 				],
 			}),
+			el("div", { class: "dialog-foot", children: [done, browser] }),
 		);
 		browser.focus();
 	}
 
 	function showConnect(): void {
 		const connect = el("button", {
-			class: "jira-button primary",
+			class: "button primary",
 			text: t.confluenceConnect,
 			attrs: { type: "button" },
 		});
@@ -407,12 +398,10 @@ export function createPublishDialog(options: PublishDialogOptions): {
 		});
 		body.replaceChildren(
 			el("div", {
-				class: "publish-done",
-				children: [
-					el("p", { text: t.publishConnectFirst }),
-					el("div", { class: "publish-actions", children: [connect] }),
-				],
+				class: "dialog-body publish-done",
+				children: [el("p", { text: t.publishConnectFirst })],
 			}),
+			el("div", { class: "dialog-foot", children: [connect] }),
 		);
 	}
 

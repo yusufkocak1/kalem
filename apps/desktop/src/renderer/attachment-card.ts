@@ -25,7 +25,7 @@ export function createAttachmentCard(options: AttachmentCardOptions): { hide(): 
 	const name = el("span", { class: "attachment-card-name" });
 	const action = (label: string, run: (file: string) => void): HTMLButtonElement => {
 		const button = el("button", {
-			class: "attachment-card-button",
+			class: "button small",
 			text: label,
 			attrs: { type: "button" },
 		});

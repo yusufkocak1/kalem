@@ -68,11 +68,11 @@ export function createCustomModeEditor(options: CustomModeEditorOptions): HTMLEl
 	): HTMLElement => {
 		const control = multiline
 			? el("textarea", {
-					class: "publish-input",
+					class: "field publish-input",
 					attrs: { rows: "4", "aria-label": label, ...attrs },
 				})
 			: el("input", {
-					class: "publish-input",
+					class: "field publish-input",
 					attrs: { type: "text", "aria-label": label, ...attrs },
 				});
 		control.value = value;
@@ -113,7 +113,7 @@ export function createCustomModeEditor(options: CustomModeEditorOptions): HTMLEl
 		disabled = false,
 	): HTMLElement => {
 		const button = el("button", {
-			class: "mode-icon-button",
+			class: "icon-button",
 			attrs: { type: "button", "aria-label": label, title: label },
 			children: [mark(name, "mode-icon")],
 		});
@@ -158,7 +158,7 @@ export function createCustomModeEditor(options: CustomModeEditorOptions): HTMLEl
 			keep({ steps: next }, redraw);
 		const rows = steps.map((step, index) => {
 			const title = el("input", {
-				class: "publish-input",
+				class: "field publish-input",
 				attrs: { type: "text", "aria-label": t.stepTitleLabel, maxlength: "120" },
 			});
 			title.value = step.title ?? "";
@@ -171,7 +171,7 @@ export function createCustomModeEditor(options: CustomModeEditorOptions): HTMLEl
 				),
 			);
 			const text = el("textarea", {
-				class: "publish-input mode-step-text",
+				class: "field publish-input mode-step-text",
 				attrs: { rows: "2", "aria-label": t.stepInstructionLabel, maxlength: "2000" },
 			});
 			text.value = step.instruction ?? "";
@@ -239,9 +239,9 @@ export function createCustomModeEditor(options: CustomModeEditorOptions): HTMLEl
 			row.querySelector(".mode-step-actions .mode-icon")?.classList.add("mode-icon-up");
 		}
 		const add = el("button", {
-			class: "mode-add",
+			class: "button add",
 			attrs: { type: "button" },
-			children: [mark("plus", "mode-icon"), t.stepAdd],
+			children: [icon("plus"), t.stepAdd],
 		});
 		add.addEventListener("click", () => {
 			const taken = new Set(steps.map((step) => step.id));
@@ -269,7 +269,7 @@ export function createCustomModeEditor(options: CustomModeEditorOptions): HTMLEl
 	function toolsSection(): HTMLElement {
 		const list = el("div", { class: "custom-tools" });
 		const filter = el("input", {
-			class: "publish-input",
+			class: "field publish-input",
 			attrs: { type: "search", placeholder: t.customToolsFind, "aria-label": t.customToolsFind },
 		});
 		const all = mode.tools === "all";
@@ -356,20 +356,20 @@ export function createCustomModeEditor(options: CustomModeEditorOptions): HTMLEl
 			}),
 		});
 		const remove = el("button", {
-			class: "jira-button custom-remove",
+			class: "button custom-remove",
 			text: t.customRemove,
 			attrs: { type: "button" },
 		});
 		remove.addEventListener("click", () => options.save(null));
 		const share = el("button", {
-			class: "jira-button mode-export",
+			class: "button mode-export",
 			text: t.modeExport,
 			attrs: { type: "button", title: t.modeExportTitle },
 		});
 		share.addEventListener("click", () => options.share?.());
 		share.hidden = options.share === undefined;
 		const language = el("select", {
-			class: "publish-input",
+			class: "field publish-input",
 			attrs: { "aria-label": t.modeLanguage },
 		});
 		language.replaceChildren(

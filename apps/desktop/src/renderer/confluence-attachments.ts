@@ -4,6 +4,7 @@ import { attachmentName, fileUrl } from "../shared/confluence-common.js";
 import type { Strings } from "../shared/i18n.js";
 import { format } from "../shared/i18n.js";
 import { extension } from "../shared/paths.js";
+import { closeButton, dialogHead } from "./controls.js";
 import { el } from "./dom.js";
 import { icon } from "./icons.js";
 
@@ -59,7 +60,7 @@ export function createAttachmentsDialog(options: AttachmentsOptions): {
 
 	const title = el("h2", { class: "attachments-title" });
 	const filter = el("input", {
-		class: "attachments-filter",
+		class: "field attachments-filter",
 		attrs: {
 			type: "search",
 			placeholder: t.confluenceAttachmentsFilter,
@@ -67,7 +68,7 @@ export function createAttachmentsDialog(options: AttachmentsOptions): {
 		},
 	});
 	const upload = el("button", {
-		class: "dialog-button primary",
+		class: "button primary",
 		text: t.confluenceUpload,
 		attrs: { type: "button" },
 	});
@@ -76,15 +77,14 @@ export function createAttachmentsDialog(options: AttachmentsOptions): {
 		class: "attachments-list",
 		attrs: { "aria-label": t.confluenceAttachments },
 	});
-	const close = el("button", { class: "dialog-button", text: t.close, attrs: { type: "button" } });
+	const close = closeButton(t.close);
 	const dialog = el("dialog", {
-		class: "attachments",
+		class: "dialog attachments",
 		children: [
-			title,
+			dialogHead({ title, icon: "attachments", close }),
 			el("div", { class: "attachments-toolbar", children: [filter, upload] }),
 			message,
 			list,
-			el("div", { class: "attachments-actions", children: [close] }),
 		],
 	});
 	document.body.append(dialog);
@@ -124,7 +124,7 @@ export function createAttachmentsDialog(options: AttachmentsOptions): {
 
 	function button(label: string, action: () => void, hint?: string): HTMLButtonElement {
 		const element = el("button", {
-			class: "attachments-button",
+			class: "button quiet small",
 			text: label,
 			attrs: { type: "button", ...(hint === undefined ? {} : { title: hint }) },
 		});

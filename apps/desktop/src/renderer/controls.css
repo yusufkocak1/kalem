@@ -1,0 +1,470 @@
+/*
+ * The interface's shared parts: buttons, fields, tabs, switches and dialogs.
+ * A feature joins a recipe by its class and its own rules only place it; no
+ * feature draws a button, a field or a dialog's frame again. Their sizes are
+ * the variables of style.css, and the same as the extensions' (`k-button`,
+ * `k-input`, `k-tab`), so a pane and the window around it look alike.
+ */
+
+/* --- Buttons: plain, `primary`, `quiet`, `danger`; `small` beside text and in panes --- */
+
+.button {
+	display: inline-flex;
+	flex: none;
+	align-items: center;
+	justify-content: center;
+	gap: 6px;
+	height: var(--app-control);
+	padding: 0 14px;
+	border: 1px solid var(--app-border);
+	border-radius: var(--app-radius);
+	background: var(--app-raised);
+	color: var(--app-text);
+	box-shadow: 0 1px 2px rgb(0 0 0 / 5%);
+	font: inherit;
+	font-size: var(--app-font-base);
+	font-weight: 500;
+	white-space: nowrap;
+	cursor: pointer;
+	transition:
+		background-color 120ms ease,
+		border-color 120ms ease,
+		color 120ms ease;
+}
+
+.button[hidden] {
+	display: none;
+}
+
+.button svg {
+	flex: none;
+	width: 15px;
+	height: 15px;
+}
+
+.button:hover:not(:disabled) {
+	border-color: color-mix(in srgb, var(--app-text) 20%, var(--app-border));
+	background: color-mix(in srgb, var(--app-text) 5%, var(--app-raised));
+}
+
+.button[aria-pressed="true"] {
+	border-color: color-mix(in srgb, var(--app-accent) 32%, transparent);
+	background: var(--app-pressed);
+	color: var(--app-accent-ink);
+}
+
+.button:focus-visible {
+	outline: var(--app-focus-ring);
+	outline-offset: 2px;
+}
+
+.button:disabled {
+	opacity: 0.5;
+	cursor: default;
+}
+
+.button.primary {
+	border-color: var(--app-accent);
+	background: var(--app-accent);
+	color: var(--app-accent-text);
+}
+
+.button.primary:hover:not(:disabled) {
+	border-color: transparent;
+	background: color-mix(in srgb, var(--app-accent) 86%, var(--app-text));
+}
+
+.button.quiet {
+	border-color: transparent;
+	background: transparent;
+	color: var(--app-muted);
+	box-shadow: none;
+}
+
+.button.quiet:hover:not(:disabled),
+.button.quiet[aria-expanded="true"] {
+	border-color: transparent;
+	background: var(--app-hover);
+	color: var(--app-text);
+}
+
+.button.danger {
+	color: var(--app-error);
+}
+
+.button.danger:hover:not(:disabled) {
+	background: var(--app-error-bg);
+	color: var(--app-error);
+}
+
+.button.small {
+	height: var(--app-control-sm);
+	padding: 0 9px;
+	font-size: var(--app-font-sm);
+}
+
+.button.small svg {
+	width: 14px;
+	height: 14px;
+}
+
+/* Adds an entry to the list above it. */
+.button.add {
+	justify-self: start;
+	align-self: flex-start;
+	padding-inline-start: 10px;
+}
+
+/* --- Fields ------------------------------------------------------------------- */
+
+.field {
+	box-sizing: border-box;
+	min-width: 0;
+	height: var(--app-control);
+	padding: 0 10px;
+	border: 1px solid var(--app-border);
+	border-radius: var(--app-radius);
+	background: var(--app-raised);
+	color: var(--app-text);
+	font: inherit;
+	font-size: var(--app-font-base);
+	transition: border-color 120ms ease;
+}
+
+textarea.field {
+	height: auto;
+	padding-block: 6px;
+	line-height: 1.45;
+}
+
+.field.small {
+	height: var(--app-control-sm);
+	padding: 0 8px;
+	font-size: var(--app-font-sm);
+}
+
+.field:hover:not(:disabled, :focus) {
+	border-color: color-mix(in srgb, var(--app-text) 24%, var(--app-border));
+}
+
+.field:focus {
+	border-color: var(--app-accent);
+	/* Contrast themes draw no shadow: they show this. */
+	outline: 2px solid transparent;
+	box-shadow: 0 0 0 3px color-mix(in srgb, var(--app-accent) 18%, transparent);
+}
+
+.field:disabled {
+	opacity: 0.55;
+}
+
+/* --- Tabs: what a view shows, underlined ------------------------------------------ */
+
+.tabs {
+	display: flex;
+	flex: none;
+	gap: 2px;
+	overflow: auto hidden;
+	border-bottom: 1px solid var(--app-line-soft);
+	scrollbar-width: none;
+}
+
+.tab {
+	position: relative;
+	display: inline-flex;
+	flex: none;
+	align-items: center;
+	gap: 6px;
+	height: 34px;
+	padding: 0 10px;
+	border: 0;
+	background: none;
+	color: var(--app-muted);
+	font: inherit;
+	font-size: var(--app-font-base);
+	font-weight: 500;
+	white-space: nowrap;
+	cursor: pointer;
+	transition: color 120ms ease;
+}
+
+.tab:hover,
+.tab[aria-selected="true"] {
+	color: var(--app-text);
+}
+
+.tab[aria-selected="true"] {
+	font-weight: 600;
+}
+
+.tab[aria-selected="true"]::after {
+	content: "";
+	position: absolute;
+	right: 10px;
+	bottom: 0;
+	left: 10px;
+	height: 2px;
+	border-radius: 2px 2px 0 0;
+	background: var(--app-accent);
+}
+
+.tab:focus-visible {
+	outline: var(--app-focus-ring);
+	outline-offset: -2px;
+}
+
+/* --- Switches: one of a few ways to see the same thing ------------------------------ */
+
+.segmented {
+	display: inline-flex;
+	flex: none;
+	gap: 2px;
+	padding: 2px;
+	border-radius: var(--app-radius);
+	background: color-mix(in srgb, var(--app-text) 7%, transparent);
+}
+
+.segment {
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	gap: 6px;
+	height: 24px;
+	padding: 0 10px;
+	border: 0;
+	border-radius: 6px;
+	background: none;
+	color: var(--app-muted);
+	font: inherit;
+	font-size: var(--app-font-sm);
+	font-weight: 500;
+	white-space: nowrap;
+	cursor: pointer;
+	transition: color 120ms ease;
+}
+
+.segment:hover {
+	color: var(--app-text);
+}
+
+.segment:is([aria-pressed="true"], [aria-selected="true"]) {
+	background: var(--app-raised);
+	color: var(--app-text);
+	box-shadow: 0 1px 2px rgb(0 0 0 / 12%);
+}
+
+.segment:focus-visible {
+	outline: var(--app-focus-ring);
+	outline-offset: 1px;
+}
+
+/* --- Badges: a state in a word, its colour by what it means ---------------------------- */
+
+:is(.jira-status, .link-card-status, .jira-dev-state) {
+	flex: none;
+	padding: 1px 7px;
+	border-radius: var(--app-pill);
+	background: var(--tone-neutral);
+	color: var(--tone-neutral-ink);
+	font-size: var(--app-font-xs);
+	font-weight: 600;
+	letter-spacing: 0.01em;
+	text-transform: uppercase;
+	white-space: nowrap;
+}
+
+.jira-status[data-category="indeterminate"],
+.link-card-status[data-colour="blue"],
+.jira-dev-state[data-state="OPEN"] {
+	background: var(--tone-info);
+	color: var(--tone-info-ink);
+}
+
+.jira-status[data-category="done"],
+.link-card-status[data-colour="green"],
+.jira-dev-state[data-state="MERGED"] {
+	background: var(--tone-ok);
+	color: var(--tone-ok-ink);
+}
+
+.link-card-status[data-colour="red"],
+.jira-dev-state[data-state="DECLINED"] {
+	background: var(--tone-error);
+	color: var(--tone-error-ink);
+}
+
+.link-card-status[data-colour="yellow"] {
+	background: var(--tone-warning);
+	color: var(--tone-warning-ink);
+}
+
+.link-card-status[data-colour="purple"] {
+	background: var(--tone-violet);
+	color: var(--tone-violet-ink);
+}
+
+/* --- What folds: a thin chevron that turns down when it is open ------------------------- */
+
+:is(
+	.jira-all-fields,
+	details.jira-section,
+	.mode-preview,
+	.mcp-presets,
+	.mcp-card-guide,
+	.team-row,
+	.memory-where,
+	.merge-base
+) > summary {
+	display: flex;
+	align-items: center;
+	gap: 8px;
+	list-style: none;
+	cursor: pointer;
+}
+
+:is(.mcp-presets, .mcp-card-guide) > summary {
+	color: var(--app-text);
+	font-size: var(--app-font-base);
+	font-weight: 600;
+}
+
+:is(
+		.jira-all-fields,
+		details.jira-section,
+		.mode-preview,
+		.mcp-presets,
+		.mcp-card-guide,
+		.team-row,
+		.memory-where,
+		.merge-base
+	)
+	> summary::before,
+.settings-fold::before {
+	content: "";
+	flex: none;
+	width: 6px;
+	height: 6px;
+	margin-inline: 2px;
+	border-right: 1.5px solid currentcolor;
+	border-bottom: 1.5px solid currentcolor;
+	opacity: 0.7;
+	transform: rotate(-45deg);
+	transition: transform 120ms ease;
+}
+
+:is(
+		.jira-all-fields,
+		details.jira-section,
+		.mode-preview,
+		.mcp-presets,
+		.mcp-card-guide,
+		.team-row,
+		.memory-where,
+		.merge-base
+	)[open]
+	> summary::before,
+.settings-fold[aria-expanded="true"]::before {
+	transform: rotate(45deg);
+}
+
+/* --- Dialogs: a head with a name and ×, what it holds, its buttons at the end --------- */
+
+.dialog {
+	box-sizing: border-box;
+	width: min(560px, calc(100vw - 32px));
+	max-width: none;
+	max-height: calc(100vh - 48px);
+	padding: 0;
+	overflow: hidden;
+	border: 1px solid var(--app-border);
+	border-radius: var(--app-radius-lg);
+	background: var(--app-raised);
+	color: var(--app-text);
+	box-shadow: var(--app-shadow);
+}
+
+.dialog[open] {
+	display: flex;
+	flex-direction: column;
+}
+
+.dialog::backdrop {
+	background: var(--app-backdrop);
+}
+
+.dialog-head {
+	display: flex;
+	flex: none;
+	align-items: center;
+	gap: 8px;
+	min-height: 48px;
+	padding: 8px 10px 8px 16px;
+	border-bottom: 1px solid var(--app-line-soft);
+}
+
+.dialog-head > svg {
+	flex: none;
+	width: 18px;
+	height: 18px;
+	color: var(--app-accent);
+}
+
+.dialog-heading {
+	flex: 1;
+	min-width: 0;
+}
+
+.dialog-title {
+	margin: 0;
+	overflow: hidden;
+	color: var(--app-text);
+	font-size: var(--app-font-lg);
+	font-weight: 600;
+	line-height: 1.35;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+
+.dialog-note {
+	margin: 1px 0 0;
+	overflow: hidden;
+	color: var(--app-muted);
+	font-size: var(--app-font-sm);
+	text-overflow: ellipsis;
+}
+
+.dialog-note:empty {
+	display: none;
+}
+
+.dialog-body {
+	flex: 1 1 auto;
+	min-height: 0;
+	padding: 14px 16px 16px;
+	overflow-y: auto;
+}
+
+.dialog-foot {
+	display: flex;
+	flex: none;
+	flex-wrap: wrap;
+	align-items: center;
+	justify-content: flex-end;
+	gap: 8px;
+	padding: 12px 16px;
+	border-top: 1px solid var(--app-line-soft);
+}
+
+/* What stands at the foot's start: a tick box, a status, a button of another kind. */
+.dialog-foot > .start {
+	margin-inline-end: auto;
+}
+
+@media (prefers-reduced-motion: reduce) {
+	.button,
+	.field,
+	.tab,
+	.segment {
+		transition: none;
+	}
+}

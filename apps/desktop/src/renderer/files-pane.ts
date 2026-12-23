@@ -167,7 +167,7 @@ export function createFilesPane(options: FilesPaneOptions): FilesPane {
 	closeFolder.addEventListener("click", () => bridge.closeFolder());
 
 	const search = el("input", {
-		class: "files-search",
+		class: "field files-search",
 		attrs: { type: "search", placeholder: t.folderSearch, "aria-label": t.folderSearch },
 	});
 	const list = el("div", {
@@ -177,7 +177,7 @@ export function createFilesPane(options: FilesPaneOptions): FilesPane {
 	const message = el("p", { class: "files-message" });
 	/** With no folder open, the way to open one, where the pane says so. */
 	const emptyOpen = el("button", {
-		class: "files-empty-action",
+		class: "button small files-empty-action",
 		attrs: { type: "button" },
 		children: [icon("folderOpen"), el("span", { text: t.openFolder })],
 	});

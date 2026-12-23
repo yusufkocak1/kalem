@@ -11,6 +11,7 @@ import {
 	serverName,
 	toggleTool,
 } from "../shared/mcp-servers.js";
+import { addButton } from "./controls.js";
 import { el } from "./dom.js";
 import type { IconName } from "./icons.js";
 import { icon } from "./icons.js";
@@ -115,11 +116,11 @@ function input(
 ): HTMLElement {
 	const control = multiline
 		? el("textarea", {
-				class: "publish-input",
+				class: "field publish-input",
 				attrs: { rows: "4", "aria-label": label, ...attrs },
 			})
 		: el("input", {
-				class: "publish-input",
+				class: "field publish-input",
 				attrs: { type: "text", "aria-label": label, ...attrs },
 			});
 	control.value = value;
@@ -261,7 +262,7 @@ export function createMcpSection(options: McpSectionOptions): HTMLElement {
 					keepAliveField(server.keepAlive, (keepAlive) => set({ keepAlive })),
 				];
 		const name = el("input", {
-			class: "publish-input mcp-name",
+			class: "field publish-input mcp-name",
 			attrs: { type: "text", "aria-label": t.mcpName, maxlength: "40" },
 		});
 		name.value = server.name;
@@ -278,7 +279,7 @@ export function createMcpSection(options: McpSectionOptions): HTMLElement {
 			if (from !== undefined && from !== value) options.renamed(from, value);
 		});
 		const remove = el("button", {
-			class: "mode-icon-button",
+			class: "icon-button",
 			attrs: { type: "button", "aria-label": t.mcpRemove, title: t.mcpRemove },
 			children: [mark("close", "mode-icon")],
 		});
@@ -382,7 +383,7 @@ export function createMcpSection(options: McpSectionOptions): HTMLElement {
 	function toolsField(index: number, set: (next: Partial<McpServer>) => void): HTMLElement {
 		const now = (): McpServer | undefined => options.servers()[index];
 		const typed = el("input", {
-			class: "publish-input",
+			class: "field publish-input",
 			attrs: { type: "text", "aria-label": t.mcpTools, placeholder: t.mcpToolsAll },
 		});
 		typed.value = now()?.tools.join(", ") ?? "";
@@ -614,12 +615,7 @@ export function createMcpSection(options: McpSectionOptions): HTMLElement {
 		];
 	}
 
-	const add = el("button", {
-		class: "mode-add",
-		attrs: { type: "button" },
-		children: [mark("plus", "mode-icon"), t.mcpAdd],
-	});
-	add.addEventListener("click", () => addServer(newMcpServer(options.servers())));
+	const add = addButton(t.mcpAdd, () => addServer(newMcpServer(options.servers())));
 
 	// The servers as a list, and from it each one's own settings with a way back.
 	const list = el("div", {
@@ -703,7 +699,7 @@ export function createMcpSection(options: McpSectionOptions): HTMLElement {
 		];
 		if (offerAdd) {
 			const add = el("button", {
-				class: "jira-button mcp-guide-add",
+				class: "button mcp-guide-add",
 				attrs: { type: "button" },
 				text: t.mcpGuideAdd,
 			});
@@ -725,7 +721,7 @@ export function createMcpSection(options: McpSectionOptions): HTMLElement {
 			const add = el("button", {
 				class: "mcp-preset-add",
 				attrs: { type: "button", "aria-label": `${t.mcpPresetAdd}: ${preset.label}` },
-				children: [mark("plus", "mode-icon"), t.mcpPresetAdd],
+				children: [icon("plus"), t.mcpPresetAdd],
 			});
 			add.addEventListener("click", () => addPreset(preset));
 			const help = el("button", {

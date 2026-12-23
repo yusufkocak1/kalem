@@ -249,7 +249,7 @@ pre,
 }
 
 .k-input.k-mono {
-	font-size: 12.5px;
+	font-size: 13px;
 }
 
 .k-search {
@@ -472,11 +472,10 @@ input[type="checkbox"] {
 
 .k-tab {
 	position: relative;
-	z-index: 0;
 	display: inline-flex;
 	align-items: center;
 	gap: 6px;
-	height: 36px;
+	height: 34px;
 	padding: 0 10px;
 	border: 0;
 	background: none;
@@ -488,29 +487,24 @@ input[type="checkbox"] {
 	transition: color 120ms ease;
 }
 
-.k-tab::before {
-	content: "";
-	position: absolute;
-	inset: 5px 0;
-	z-index: -1;
-	border-radius: 6px;
-	transition: background 120ms ease;
-}
-
-.k-tab:hover {
+.k-tab:hover,
+.k-tab[aria-selected="true"] {
 	color: var(--k-text);
 }
 
-.k-tab:hover::before {
-	background: var(--k-hover);
-}
-
 .k-tab[aria-selected="true"] {
-	color: var(--k-accent);
+	font-weight: 600;
 }
 
-.k-tab[aria-selected="true"]::before {
-	background: var(--k-accent-soft);
+.k-tab[aria-selected="true"]::after {
+	content: "";
+	position: absolute;
+	right: 10px;
+	bottom: 0;
+	left: 10px;
+	height: 2px;
+	border-radius: 2px 2px 0 0;
+	background: var(--k-accent);
 }
 
 .k-tab-count {
@@ -525,22 +519,12 @@ input[type="checkbox"] {
 	text-align: center;
 }
 
-@media (forced-colors: active) {
-	.k-tab[aria-selected="true"]::before {
-		outline: 1px solid;
-	}
-}
-
-.k-tab[aria-selected="true"] .k-tab-count {
-	background: var(--k-panel);
-}
-
 .k-segmented {
 	display: inline-flex;
 	gap: 2px;
-	padding: 3px;
-	border-radius: 9px;
-	background: color-mix(in srgb, var(--k-text) 6%, transparent);
+	padding: 2px;
+	border-radius: var(--k-radius);
+	background: color-mix(in srgb, var(--k-text) 7%, transparent);
 }
 
 .k-segmented button {
@@ -579,10 +563,10 @@ input[type="checkbox"] {
 	gap: 5px;
 	height: 22px;
 	padding: 0 8px;
-	border-radius: 7px;
+	border-radius: 999px;
 	background: color-mix(in srgb, var(--k-text) 8%, transparent);
 	color: var(--k-muted);
-	font-size: 11.5px;
+	font-size: 12px;
 	font-weight: 600;
 	white-space: nowrap;
 }
@@ -857,7 +841,7 @@ input[type="checkbox"] {
 	width: 44px;
 	height: 44px;
 	margin-bottom: 4px;
-	border-radius: 12px;
+	border-radius: var(--k-radius-lg);
 	background: var(--k-accent-soft);
 	color: var(--k-accent);
 }
@@ -869,7 +853,7 @@ input[type="checkbox"] {
 
 .k-empty strong {
 	color: var(--k-text);
-	font-size: 14px;
+	font-size: 15px;
 }
 
 .k-empty p {
@@ -885,7 +869,7 @@ input[type="checkbox"] {
 	border: 1px solid color-mix(in srgb, currentColor 14%, transparent);
 	border-radius: var(--k-radius);
 	background: var(--k-info-bg);
-	font-size: 12.5px;
+	font-size: 13px;
 }
 
 .k-notice > svg {
