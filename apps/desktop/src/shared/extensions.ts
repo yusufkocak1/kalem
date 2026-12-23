@@ -54,6 +54,8 @@ export const PANE_DOCKS = ["left", "right", "bottom"] as const;
 export interface ExtensionPane {
 	readonly id: string;
 	readonly title: string;
+	/** Its title in other languages, by language code. */
+	readonly titles: Readonly<Record<string, string>>;
 	/** Where it goes the first time. */
 	readonly dock: (typeof PANE_DOCKS)[number];
 	/** Its icon as 24×24 path data; `null` for Kalem's own extension icon. */
@@ -120,12 +122,14 @@ const text = (raw: unknown, max: number): string =>
 	typeof raw === "string" ? raw.trim().slice(0, max) : "";
 
 /** `{ "tr": "…" }`: the description in other languages. */
-export function parseDescriptions(raw: unknown): Record<string, string> {
+export const parseDescriptions = (raw: unknown): Record<string, string> => parseTexts(raw, 500);
+
+function parseTexts(raw: unknown, max: number): Record<string, string> {
 	return Object.fromEntries(
 		Object.entries(record(raw))
-			.filter(([language, value]) => /^[a-z]{2}$/.test(language) && text(value, 500) !== "")
+			.filter(([language, value]) => /^[a-z]{2}$/.test(language) && text(value, max) !== "")
 			.slice(0, 20)
-			.map(([language, value]) => [language, text(value, 500)]),
+			.map(([language, value]) => [language, text(value, max)]),
 	);
 }
 
@@ -133,6 +137,11 @@ export const descriptionIn = (
 	item: Pick<ExtensionManifest, "description" | "descriptions">,
 	language: string,
 ): string => item.descriptions[language.slice(0, 2)] ?? item.description;
+
+export const paneTitle = (
+	pane: Pick<ExtensionPane, "title" | "titles">,
+	language: string,
+): string => pane.titles[language.slice(0, 2)] ?? pane.title;
 
 const ICON_PATH = /^[MmLlHhVvCcSsQqTtAaZz0-9 ,.+-]{1,600}$/;
 
@@ -348,7 +357,13 @@ export function parseManifest(raw: unknown): ManifestResult {
 		const title = text(item.title, 40);
 		const dock = PANE_DOCKS.find((known) => known === item.dock) ?? "right";
 		return NAME_PATTERN.test(paneId) && title !== ""
-			? { id: paneId, title, dock, icon: parsePaneIcon(item.icon) }
+			? {
+					id: paneId,
+					title,
+					titles: parseTexts(item.titles, 40),
+					dock,
+					icon: parsePaneIcon(item.icon),
+				}
 			: null;
 	});
 	const editors = named(contributes.editors, 10, (item): ExtensionEditor | null => {

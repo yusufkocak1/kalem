@@ -75,6 +75,7 @@ ui.html         optional: the page of its panes
 - A pane's `icon`: path data of a 24×24 line drawing, such as
   `["M4 6h16", "M4 12h16"]`, which Kalem strokes in its own colours on the
   window's edge. Without one the pane has the icon all extensions share.
+- A pane's `titles`: its title in other languages, such as `{ "tr": "Veritabanı" }`.
 - `editors`: pages of `ui.html` that open as tabs in the documents' place
   (a diff, a record's detail), as many as the host code opens.
 - `activation`: when the host code starts. Left out, it starts the first time
@@ -101,6 +102,7 @@ ui.html         optional: the page of its panes
 | `kalem.ui.handle(name, run)` | what its panes call with `kalem.call(name, input)` |
 | `kalem.ui.post(message)` | sends its panes a message (`kalem.onMessage`) |
 | `kalem.ui.showPane(id)` | brings one of its panes into view |
+| `kalem.ui.openSettings()` | shows its settings in Settings › Extensions |
 | `kalem.ui.openEditor(id, { key, title, tooltip, data })` | `contributes.editors`; a tab beside the documents; the same `key` brings that tab forward with the new `data` |
 | `kalem.ui.closeEditor(key)` | closes the editor tab it opened with `key` |
 | `kalem.workspace.addFolder(path)` | `permissions.files`; adds a folder to the open folders |
@@ -115,6 +117,7 @@ ui.html         optional: the page of its panes
 | `kalem.ui.openExternal(url)` | — (http and https only) |
 | `kalem.ui.setStatusItem(key, { text, tooltip, command })` | `null` removes it; at most 3 |
 | `kalem.storage.get(key)`, `set(key, value)`, `remove(key)`, `keys()` | — (its own data, kept with Kalem's, at most 5 MB) |
+| `kalem.storage.canEncrypt()`, `set(key, value, { encrypted: true })` | — (encrypted by the operating system, for passwords the user saves; `get` opens it, or gives `null` on another computer; `set` fails where `canEncrypt` is `false`) |
 | `kalem.platform`, `kalem.language` | — |
 | `kalem.ui.showMessage(text)` | — |
 | `kalem.log(...values)` | — (the extension's log in Settings) |

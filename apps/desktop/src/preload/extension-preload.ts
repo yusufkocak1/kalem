@@ -125,7 +125,9 @@ const api = {
 	},
 	storage: {
 		get: (key: string) => invoke("storage.get", key),
-		set: (key: string, value: unknown) => invoke("storage.set", key, value),
+		set: (key: string, value: unknown, options?: unknown) =>
+			invoke("storage.set", key, value, options ?? null),
+		canEncrypt: () => invoke("storage.canEncrypt"),
 		remove: (key: string) => invoke("storage.set", key, null),
 		keys: () => invoke("storage.keys"),
 	},
@@ -181,6 +183,7 @@ const api = {
 		},
 		post: (message: unknown) => invoke("ui.post", message),
 		showPane: (pane: string) => invoke("ui.showPane", pane),
+		openSettings: () => invoke("ui.openSettings"),
 		openEditor: (editor: string, options?: unknown) =>
 			invoke("ui.openEditor", editor, options ?? {}),
 		closeEditor: (key: string) => invoke("ui.closeEditor", key),
