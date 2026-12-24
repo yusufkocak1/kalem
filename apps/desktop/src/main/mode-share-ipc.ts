@@ -45,7 +45,7 @@ const ERRORS: Readonly<Record<ModeFileError, keyof Strings>> = {
 };
 
 /** How a server shows in the question: what it runs, or where it connects. */
-function serverLine(server: McpServer): string {
+export function serverLine(server: McpServer): string {
 	const how = server.transport === "http" ? server.url : [server.command, ...server.args].join(" ");
 	return `• ${server.name} — ${how.length > 160 ? `${how.slice(0, 159)}…` : how}`;
 }

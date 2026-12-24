@@ -39,6 +39,7 @@ import {
 	parsePanePlaces,
 } from "./panes.js";
 import { PROXY_MODES } from "./proxy.js";
+import { parseShortcuts } from "./shortcuts.js";
 import { SPEC_PROFILE_CHOICES } from "./spec-export.js";
 import { parseToolPolicies } from "./tool-protocol.js";
 import { DOCUMENT_FONTS, TYPOGRAPHY_RANGES } from "./typography.js";
@@ -353,6 +354,15 @@ export const SETTINGS_SCHEMA: Schema = {
 		type: "boolean",
 		keywords: ["daktilo", "typewriter", "odak", "focus", "ortala", "center", "kaydırma", "scroll"],
 		assistant: "write",
+	},
+	shortcuts: {
+		key: "shortcuts",
+		category: "system",
+		label: null,
+		type: "custom",
+		parse: parseShortcuts,
+		keywords: ["kısayol", "shortcut", "klavye", "keyboard", "tuş", "key"],
+		assistant: "read",
 	},
 	tabsInTitleBar: {
 		key: "tabsInTitleBar",

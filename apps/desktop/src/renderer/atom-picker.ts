@@ -501,7 +501,7 @@ export function pickerSlashItems(
 }
 
 /** The space the caret is after, at the end of its paragraph, kept as a no-break space (see `NBSP`). */
-function keepTrailingSpace(doc: Root, caret: Caret): Root {
+export function keepTrailingSpace(doc: Root, caret: Caret): Root {
 	let current: unknown = doc.children[caret.blockIndex];
 	for (const index of caret.path) {
 		current = (current as { children?: readonly unknown[] } | undefined)?.children?.[index];

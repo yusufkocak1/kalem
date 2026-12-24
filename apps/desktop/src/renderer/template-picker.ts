@@ -18,12 +18,15 @@ export function sourceLabel(t: Strings, template: TemplateInfo): string {
 			: t.templatePersonal;
 }
 
+/** The chosen template goes into the document, in place of a new one made from it. */
+export type TemplateInsert = (template: TemplateInfo) => Promise<void>;
+
 export function createTemplatePicker(options: {
 	readonly t: Strings;
 	readonly bridge: KalemBridge;
 	defaultTemplate(): string;
 	errorText(error: unknown): string;
-}): { show(): Promise<void> } {
+}): { show(insert?: TemplateInsert): Promise<void> } {
 	const { t, bridge } = options;
 	const list = el("ul", {
 		class: "template-list",
@@ -31,19 +34,21 @@ export function createTemplatePicker(options: {
 	});
 	const error = el("p", { class: "assistant-error", attrs: { hidden: "", role: "alert" } });
 	const close = closeButton(t.close, () => dialog.close());
+	const head = dialogHead({ title: t.templatePickerTitle, close });
 	const dialog = el("dialog", {
 		class: "dialog template-picker",
 		attrs: { "aria-label": t.templatePickerTitle },
-		children: [
-			dialogHead({ title: t.templatePickerTitle, close }),
-			el("div", { class: "dialog-body", children: [list, error] }),
-		],
+		children: [head, el("div", { class: "dialog-body", children: [list, error] })],
 	});
 	document.body.append(dialog);
 
 	return {
-		async show() {
+		async show(insert) {
 			error.hidden = true;
+			const title = insert === undefined ? t.templatePickerTitle : t.insertTemplate;
+			dialog.setAttribute("aria-label", title);
+			const heading = head.querySelector("h2");
+			if (heading !== null) heading.textContent = title;
 			let templates: readonly TemplateInfo[];
 			try {
 				templates = await bridge.templates();
@@ -75,8 +80,9 @@ export function createTemplatePicker(options: {
 					});
 					item.addEventListener("click", async () => {
 						try {
-							await bridge.templateNew(template.id);
+							if (insert === undefined) await bridge.templateNew(template.id);
 							dialog.close();
+							await insert?.(template);
 						} catch (failure) {
 							error.textContent = options.errorText(failure);
 							error.hidden = false;

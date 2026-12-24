@@ -14,6 +14,7 @@ import { resettable, SETTING_DEFS } from "./settings-schema.js";
  */
 export type SettingPage =
 	| "general"
+	| "shortcuts"
 	| "interface"
 	| "panels"
 	| "writing"
@@ -39,7 +40,7 @@ export interface SettingGroup {
 
 /** The list at the left, in groups. */
 export const SETTING_GROUPS: readonly SettingGroup[] = [
-	{ label: null, pages: ["general"] },
+	{ label: null, pages: ["general", "shortcuts"] },
 	{ label: "settingsCatAppearance", pages: ["interface", "panels"] },
 	{ label: "settingsGroupDocument", pages: ["writing", "typography", "page", "templates"] },
 	{
@@ -69,6 +70,7 @@ const CATEGORY_PAGE: Readonly<Record<SettingCategory, SettingPage>> = {
 const MOVED: Partial<Record<keyof Settings, SettingPage>> = {
 	// The app as a whole, not its look.
 	language: "general",
+	shortcuts: "shortcuts",
 	// How the document is shown on the screen, with how it is written.
 	zoom: "writing",
 	fullWidth: "writing",
@@ -114,6 +116,7 @@ export const groupOf = (page: SettingPage): SettingGroup =>
 
 const PAGE_LABELS: Readonly<Record<SettingPage, StringKey>> = {
 	general: "settingsPageGeneral",
+	shortcuts: "settingsPageShortcuts",
 	interface: "settingsPageInterface",
 	panels: "settingsCatPanels",
 	writing: "settingsCatEditor",
@@ -147,7 +150,11 @@ export interface PagePart {
  * first part, so no setting is left out.
  */
 export const PAGE_PARTS: Partial<Record<SettingPage, readonly PagePart[]>> = {
-	general: [{ items: ["language", "restoreSession", "confirmClose", "tray", "checkUpdates"] }],
+	general: [
+		{ items: ["language", "restoreSession", "confirmClose", "tray", "checkUpdates"] },
+		{ label: "settingsTransfer", items: ["#transfer"] },
+	],
+	shortcuts: [{ items: ["#shortcuts"] }],
 	interface: [
 		{ items: ["theme", "#palette", "accentSource"] },
 		{ label: "settingsPartWindow", items: ["density", "ribbonSimple"] },

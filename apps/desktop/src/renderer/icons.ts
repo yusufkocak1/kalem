@@ -99,6 +99,8 @@ const PATHS = {
 	focus: ["M4 9V4h5", "M20 9V4h-5", "M4 15v5h5", "M20 15v5h-5"],
 	zoomOut: [...MAGNIFIER, "M8.5 11h5"],
 	zoomIn: [...MAGNIFIER, "M8.5 11h5", "M11 8.5v5"],
+	formula: ["M18 5H7l6 7-6 7h11"],
+	split: ["M4 4h16a1 1 0 0 1 1 1v14a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V5a1 1 0 0 1 1-1z", "M12 4v16"],
 	fullWidth: ["M3 5v14", "M21 5v14", "M7 12h10", "m10 9-3 3 3 3", "m14 9 3 3-3 3"],
 	lineSpacing: [
 		"M10 6h10",

@@ -1,5 +1,6 @@
 import { serialize } from "@kalem-editor/core";
 import { fromHtml } from "@kalem-editor/core/html";
+import { plainMath } from "../shared/inline-math.js";
 
 const BLOCK_SELECTOR = "p, li, div, h1, h2, h3, h4, h5, h6, blockquote, pre";
 
@@ -131,5 +132,5 @@ export function wordHtmlToMarkdown(html: string): string {
 	unwrapInternalLinks(doc.body);
 	normalizeTables(doc.body);
 	// The serializer escapes brackets in text; footnote markers must stay as written.
-	return serialize(fromHtml(doc.body)).replace(/\\\[\^([^\]\s\\]+)\\\]/g, "[^$1]");
+	return plainMath(serialize(fromHtml(doc.body))).replace(/\\\[\^([^\]\s\\]+)\\\]/g, "[^$1]");
 }

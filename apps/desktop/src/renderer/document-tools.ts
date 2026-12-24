@@ -8,7 +8,7 @@ import type { KalemBridge } from "../shared/bridge.js";
 import { formatAllCodeBlocks, formatCodeBlock } from "../shared/code-blocks.js";
 import type { ConfluenceFormat } from "../shared/confluence.js";
 import { markdownToStorage, markdownToWiki } from "../shared/confluence.js";
-import { buildHtmlDocument, codeBlocks } from "../shared/html-export.js";
+import { buildHtmlDocument, codeBlocks, formulasOf } from "../shared/html-export.js";
 import type { Lang, Strings } from "../shared/i18n.js";
 import { format } from "../shared/i18n.js";
 import { extractTableStyles } from "../shared/table-style.js";
@@ -179,7 +179,13 @@ export function createDocumentTools(ctx: DocumentToolsContext): DocumentTools {
 		// Diagrams and formulas go into the file rendered.
 		const key = (code: Code): string => `${code.lang}\u0000${code.value}`;
 		const rendered = new Map<string, string>();
-		for (const code of codeBlocks(parse(extractTableStyles(markdown).markdown))) {
+		const doc = parse(extractTableStyles(markdown).markdown);
+		const formulas = new Map<string, string>();
+		for (const source of formulasOf(doc)) {
+			const outcome = await ctx.previews.get("inline", source);
+			if (outcome.ok) formulas.set(source, outcome.value.html);
+		}
+		for (const code of codeBlocks(doc)) {
 			const kind = previewKind(code.lang);
 			if (kind === null) continue;
 			const outcome = await ctx.previews.get(kind, code.value);
@@ -191,6 +197,7 @@ export function createDocumentTools(ctx: DocumentToolsContext): DocumentTools {
 			lang: ctx.lang,
 			css: [tokensCss, viewerCss, codeCss].join("\n"),
 			preview: (code) => rendered.get(key(code)) ?? null,
+			formula: (source) => formulas.get(source) ?? null,
 		});
 		try {
 			await ctx.bridge.writeHtml(ctx.session().name, html);

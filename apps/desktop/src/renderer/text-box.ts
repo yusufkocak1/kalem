@@ -1,5 +1,7 @@
 /** The plain text box: a file that is not code, and code until its editor is loaded. */
 import type { Strings } from "../shared/i18n.js";
+import type { TextChange } from "../shared/replace.js";
+import { applyChanges } from "../shared/replace.js";
 import { el } from "./dom.js";
 import { wrappedRows } from "./line-numbers.js";
 import type { TextSurface } from "./text-surface.js";
@@ -130,6 +132,24 @@ export function createTextBox(options: TextBoxOptions): TextSurface {
 			area.focus();
 			area.select();
 			return insert(text);
+		},
+		change(changes) {
+			const [first] = changes;
+			if (area.readOnly || first === undefined) return false;
+			// The browser undoes one insertion at a time: many changes are written as one text.
+			const last = changes[changes.length - 1] as TextChange;
+			const inside = changes.map(({ from, to, text }) => ({
+				from: from - first.from,
+				to: to - first.from,
+				text,
+			}));
+			const text = applyChanges(area.value.slice(first.from, last.to), inside);
+			const top = area.scrollTop;
+			area.focus({ preventScroll: true });
+			area.setSelectionRange(first.from, last.to);
+			const done = document.execCommand(text === "" ? "delete" : "insertText", false, text);
+			area.scrollTop = top;
+			return done;
 		},
 		caret() {
 			const at = area.selectionStart;

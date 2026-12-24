@@ -16,11 +16,12 @@ import type {
 } from "../shared/bridge.js";
 import { CHANNEL, TITLE_BAR_HEIGHT } from "../shared/bridge.js";
 import { toTextFormat } from "../shared/encoding.js";
-import type { FindQuery, FindResult } from "../shared/find.js";
+import type { FindQuery, FindResult, ReplaceResult, ReplaceTarget } from "../shared/find.js";
 import type { Lang, Strings } from "../shared/i18n.js";
 import { format } from "../shared/i18n.js";
 import { imageInfo } from "../shared/image-size.js";
 import { assetsFolderName, parseDataUrl } from "../shared/images.js";
+import type { Rename } from "../shared/moved-links.js";
 import {
 	extension,
 	isEditablePath,
@@ -60,12 +61,13 @@ import { filePreview, findInFiles, HeadingCache, workspaceFiles } from "./find-i
 import type { VersionStore } from "./history.js";
 import { startJiraBugWatch } from "./jira-bug-watch.js";
 import { connectJira, jiraConnection, registerJiraIpc } from "./jira-ipc.js";
+import type { LinkingFile } from "./link-updates.js";
 import { filesLinkingTo, relinkFile, renameOf } from "./link-updates.js";
 import { LocalNotesStore } from "./local-notes-store.js";
 import { KeptServers } from "./mcp-kept.js";
 import { programEnvironment } from "./mcp-probe.js";
 import { registerMemoryShareIpc } from "./memory-share-ipc.js";
-import { paletteCommands, runPaletteCommand } from "./menu.js";
+import { paletteCommands, runPaletteCommand, shortcutList } from "./menu.js";
 import { registerModeShareIpc } from "./mode-share-ipc.js";
 import { registerNetworkIpc } from "./network-ipc.js";
 import { networkLog } from "./network-log.js";
@@ -73,16 +75,26 @@ import type { PackageStore } from "./package.js";
 import { PACKAGE_ASSETS } from "./package.js";
 import { DOCUMENT_SCHEME } from "./protocol.js";
 import { relocateLinks } from "./relocate.js";
+import type { ReplacedFile } from "./replace-in-files.js";
+import { joined, planReplace, replacePlanned, undoReplace } from "./replace-in-files.js";
 import type { SecretStore } from "./secret-store.js";
 import { gateFor } from "./secret-store.js";
 import type { SettingsStore } from "./settings.js";
+import { registerSettingsShareIpc } from "./settings-share-ipc.js";
 import { specsOf } from "./specs.js";
 import { TemplateStore } from "./templates.js";
 import { registerTemplateIpc } from "./templates-ipc.js";
 import type { AppWindow, WindowManager } from "./windows.js";
 import { errorMessage, pathKey } from "./windows.js";
 import { listWorkspace, searchWorkspace } from "./workspace.js";
-import { createEntry, isInside, renameEntry, WorkspaceFileError } from "./workspace-files.js";
+import {
+	createEntry,
+	isInside,
+	moveEntries,
+	plannedMoves,
+	renameEntry,
+	WorkspaceFileError,
+} from "./workspace-files.js";
 import type { WorkspaceIndexes } from "./workspace-tools.js";
 
 /** Files named in a question; the rest are counted. */
@@ -174,6 +186,16 @@ function toFindQuery(raw: unknown): FindQuery {
 	};
 }
 
+/** The one match to replace; `null` for all of them, `undefined` when it is neither. */
+function toReplaceTarget(raw: unknown): ReplaceTarget | null | undefined {
+	if (raw === null || raw === undefined) return null;
+	const { path, line, column } = raw as Record<string, unknown>;
+	if (typeof path !== "string" || !Number.isInteger(line) || !Number.isInteger(column)) {
+		return undefined;
+	}
+	return { path, line: line as number, column: column as number };
+}
+
 /**
  * IPC arguments are untyped at runtime and the main process writes to disk,
  * so every handler checks its sender and its arguments.
@@ -236,6 +258,7 @@ export function registerIpc(ctx: IpcContext): AssistantService {
 			debugMode: ctx.store.state.debugMode,
 			documents: await windows.takePending(win),
 			...(win.activeTabId === null ? {} : { active: win.activeTabId }),
+			...(win.split === undefined ? {} : { split: win.split }),
 			documentScheme: DOCUMENT_SCHEME,
 			titleBar: win.titleBar,
 			material: win.material,
@@ -261,6 +284,11 @@ export function registerIpc(ctx: IpcContext): AssistantService {
 
 	ipcMain.handle(CHANNEL.recentFiles, () => ctx.store.state.recentFiles);
 	ipcMain.handle(CHANNEL.paletteCommands, () => paletteCommands());
+	ipcMain.handle(CHANNEL.shortcuts, () => shortcutList());
+	on(CHANNEL.recordShortcut, (win, recording) => {
+		win.recordingKeys = recording === true;
+		win.window.webContents.setIgnoreMenuShortcuts(win.recordingKeys);
+	});
 	on(CHANNEL.runPaletteCommand, (win, id) => {
 		if (typeof id === "string") runPaletteCommand(id, win.window);
 	});
@@ -798,36 +826,25 @@ export function registerIpc(ctx: IpcContext): AssistantService {
 		return root === undefined ? path : relative(root, path);
 	};
 
-	/** Offers to have the open folders' links to a renamed file or folder follow it. */
-	const followLinks = async (win: AppWindow, from: string, to: string): Promise<void> => {
-		const { roots } = workspaceRoots(win);
-		const rename = renameOf(from, to);
-		const files = await filesLinkingTo(roots, ctx.indexes, rename);
-		if (files.length === 0 || win.window.isDestroyed()) return;
+	const namedList = (paths: readonly string[], roots: readonly string[]): string => {
 		const t = ctx.strings();
-		const list = (paths: readonly string[]): string =>
-			paths
-				.slice(0, MAX_NAMED)
-				.map((path) => relativeName(path, roots))
-				.concat(paths.length > MAX_NAMED ? format(t.linksMore, paths.length - MAX_NAMED) : [])
-				.join("\n");
-		const { response } = await dialog.showMessageBox(win.window, {
-			type: "question",
-			message: format(
-				files.length === 1 ? t.linksAskOne : t.linksAsk,
-				files.length,
-				basename(from),
-			),
-			detail: list(files.map((file) => file.path)),
-			buttons: [t.linksUpdate, t.linksLeave],
-			defaultId: 0,
-			cancelId: 1,
-		});
-		if (response !== 0) return;
+		return paths
+			.slice(0, MAX_NAMED)
+			.map((path) => relativeName(path, roots))
+			.concat(paths.length > MAX_NAMED ? format(t.linksMore, paths.length - MAX_NAMED) : [])
+			.join("\n");
+	};
+
+	/** Has the links in `files` follow what was moved, and says which could not. */
+	const relinkAll = async (
+		win: AppWindow,
+		files: readonly LinkingFile[],
+		moves: readonly Rename[],
+	): Promise<void> => {
 		const left: string[] = [];
 		for (const file of files) {
-			if (windows.relinkUnsaved(file.path, file.before, rename)) continue;
-			await relinkFile(file, rename).catch((error: unknown) => {
+			if (windows.relinkUnsaved(file.path, file.before, moves)) continue;
+			await relinkFile(file, moves).catch((error: unknown) => {
 				console.warn(`The links in ${file.path} could not be updated:`, error);
 				left.push(file.path);
 			});
@@ -836,10 +853,87 @@ export function registerIpc(ctx: IpcContext): AssistantService {
 		if (left.length === 0 || win.window.isDestroyed()) return;
 		await dialog.showMessageBox(win.window, {
 			type: "warning",
-			message: t.linksFailed,
-			detail: list(left),
+			message: ctx.strings().linksFailed,
+			detail: namedList(left, workspaceRoots(win).roots),
 		});
 	};
+
+	/** Offers to have the open folders' links to a renamed file or folder follow it. */
+	const followLinks = async (win: AppWindow, from: string, to: string): Promise<void> => {
+		const { roots } = workspaceRoots(win);
+		const moves = [renameOf(from, to)];
+		const files = await filesLinkingTo(roots, ctx.indexes, moves);
+		if (files.length === 0 || win.window.isDestroyed()) return;
+		const t = ctx.strings();
+		const { response } = await dialog.showMessageBox(win.window, {
+			type: "question",
+			message: format(
+				files.length === 1 ? t.linksAskOne : t.linksAsk,
+				files.length,
+				basename(from),
+			),
+			detail: namedList(
+				files.map((file) => file.path),
+				roots,
+			),
+			buttons: [t.linksUpdate, t.linksLeave],
+			defaultId: 0,
+			cancelId: 1,
+		});
+		if (response === 0) await relinkAll(win, files, moves);
+	};
+
+	ipcMain.handle(CHANNEL.moveInWorkspace, async (event, path: unknown, folder: unknown) => {
+		const win = senderOf(event);
+		const t = ctx.strings();
+		try {
+			const { roots } = workspaceRoots(win);
+			const from = shownPath(win, path);
+			let into = folder === null ? null : shownPath(win, folder);
+			if (into === null) {
+				const picked = await dialog.showOpenDialog(win.window, {
+					title: format(t.filesMoveTitle, basename(from)),
+					buttonLabel: t.filesMoveHere,
+					defaultPath: dirname(from),
+					properties: ["openDirectory", "createDirectory"],
+				});
+				into = picked.canceled ? null : (picked.filePaths[0] ?? null);
+				if (into === null) return null;
+			}
+			const planned = await plannedMoves(from, into, roots);
+			const [first] = planned;
+			if (first === undefined) return null;
+			const moves = planned.map((move) => renameOf(move.from, move.to));
+			const files = await filesLinkingTo(roots, ctx.indexes, moves, false);
+			const breaks = files.length > 0;
+			const { response } = await dialog.showMessageBox(win.window, {
+				type: "question",
+				message: format(
+					t.filesMoveAsk,
+					basename(from),
+					relativeName(into, roots) || basename(into),
+				),
+				detail: breaks
+					? `${format(t.filesMoveLinks, files.length)}\n\n${namedList(
+							files.map((file) => file.before),
+							roots,
+						)}`
+					: "",
+				buttons: breaks ? [t.filesMoveAndLink, t.filesMoveOnly, t.cancel] : [t.filesMove, t.cancel],
+				defaultId: 0,
+				cancelId: breaks ? 2 : 1,
+				noLink: true,
+			});
+			if (response === (breaks ? 2 : 1)) return null;
+			await moveEntries(planned);
+			for (const move of planned) windows.followRename(move.from, move.to);
+			ctx.indexes.outdated();
+			if (breaks && response === 0) await relinkAll(win, files, moves);
+			return first.to;
+		} catch (error) {
+			throw fileProblem(error);
+		}
+	});
 
 	ipcMain.handle(CHANNEL.renameInWorkspace, async (event, path: unknown, name: unknown) => {
 		const win = senderOf(event);
@@ -929,6 +1023,63 @@ export function registerIpc(ctx: IpcContext): AssistantService {
 		findRuns.set(win, run);
 		const { roots } = workspaceRoots(win);
 		return findInFiles(roots, ctx.indexes, query, ctx.language(), () => findRuns.get(win) !== run);
+	});
+
+	/** What each window's last replacement changed, for the way back. */
+	const replaced = new WeakMap<AppWindow, readonly ReplacedFile[]>();
+	const hasUnsaved = (path: string): boolean => windows.hasUnsaved(path);
+
+	ipcMain.handle(
+		CHANNEL.replaceInFiles,
+		async (
+			event,
+			raw: unknown,
+			replacement: unknown,
+			target: unknown,
+			continues: unknown,
+		): Promise<ReplaceResult> => {
+			const win = senderOf(event);
+			const query = toFindQuery(raw);
+			const only = toReplaceTarget(target);
+			const none = { matches: 0, files: 0, kept: [], cancelled: false };
+			if (typeof replacement !== "string" || only === undefined) return none;
+			const plan = await planReplace(workspaceRoots(win).roots, ctx.indexes, {
+				query,
+				replacement,
+				only,
+				lang: ctx.language(),
+				unsaved: hasUnsaved,
+			});
+			if (typeof plan === "string") throw new Error(plan);
+			if (plan.files.length === 0) return { ...none, kept: plan.kept };
+			if (only === null) {
+				const t = ctx.strings();
+				const { response } = await dialog.showMessageBox(win.window, {
+					type: "question",
+					message: format(t.replaceAsk, plan.matches, plan.files.length),
+					detail: t.replaceAskDetail,
+					buttons: [t.replaceAll, t.cancel],
+					defaultId: 0,
+					cancelId: 1,
+				});
+				if (response !== 0) return { ...none, cancelled: true };
+			}
+			const { done, matches, kept } = await replacePlanned(plan);
+			if (done.length > 0) {
+				replaced.set(win, continues === true ? joined(replaced.get(win) ?? [], done) : done);
+			}
+			await windows.filesChanged();
+			return { matches, files: done.length, kept, cancelled: false };
+		},
+	);
+
+	ipcMain.handle(CHANNEL.undoReplaceInFiles, async (event): Promise<ReplaceResult> => {
+		const win = senderOf(event);
+		const files = replaced.get(win) ?? [];
+		replaced.delete(win);
+		const undone = await undoReplace(files, hasUnsaved);
+		await windows.filesChanged();
+		return { matches: 0, ...undone, cancelled: false };
 	});
 
 	/** Each window's latest followed name: an older one still looked for stops. */
@@ -1108,6 +1259,12 @@ export function registerIpc(ctx: IpcContext): AssistantService {
 		language: ctx.language,
 	});
 	registerTemplateIpc({ templates, windows, strings: ctx.strings, senderOf });
+	registerSettingsShareIpc({
+		store: ctx.store,
+		strings: ctx.strings,
+		senderOf,
+		changeSettings: ctx.changeSettings,
+	});
 	registerModeShareIpc({
 		store: ctx.store,
 		strings: ctx.strings,

@@ -12,6 +12,7 @@ import type {
 	RemotePage,
 	SessionSnapshot,
 	Settings,
+	SplitState,
 	TabDocument,
 	TitleBar,
 	WindowMaterial,
@@ -38,7 +39,12 @@ import { FileError, modifiedTime, readDocument } from "./files.js";
 import { windowMaterial } from "./material.js";
 import type { PackageStore } from "./package.js";
 import { pathKey } from "./path-key.js";
-import type { SessionStore, SessionTabEntry, SessionWindow } from "./session-store.js";
+import {
+	parseSplit,
+	type SessionStore,
+	type SessionTabEntry,
+	type SessionWindow,
+} from "./session-store.js";
 import type { SettingsStore, WindowBounds } from "./settings.js";
 import { isTextFile } from "./text-files.js";
 import { readWord, WordError } from "./word.js";
@@ -70,8 +76,12 @@ export interface AppWindow {
 	readonly window: BrowserWindow;
 	readonly tabs: Map<string, DocumentTab>;
 	activeTabId: string | null;
+	/** The user is pressing new keys for a command (Settings > Shortcuts). */
+	recordingKeys: boolean;
 	/** Paths (as keys) this window may write to. */
 	readonly writable: Set<string>;
+	/** Side by side as it opens. */
+	readonly split: SplitState | undefined;
 	/** Documents to hand over once the renderer asks for them. */
 	pending: TabDocument[];
 	ready: boolean;
@@ -96,6 +106,7 @@ export interface AppWindow {
 export interface OpenOptions {
 	readonly bounds?: WindowBounds | null;
 	readonly active?: string | null;
+	readonly split?: SplitState;
 }
 
 export interface WindowManagerOptions {
@@ -112,6 +123,8 @@ export interface WindowManagerOptions {
 	readonly devUrl: string | null;
 	readonly rendererFile: string;
 	strings(): Strings;
+	/** Runs the command the user gave a key press to; whether there is one. */
+	runShortcut(input: Electron.Input, window: BrowserWindow): boolean;
 	language(): Lang;
 	onRecentFilesChanged(): void;
 	showContextMenu(contents: WebContents, params: Electron.ContextMenuParams): void;
@@ -228,6 +241,8 @@ export class WindowManager {
 			window,
 			tabs: new Map(),
 			activeTabId: null,
+			recordingKeys: false,
+			split: options.split,
 			writable: new Set(),
 			pending: [],
 			ready: false,
@@ -288,6 +303,15 @@ export class WindowManager {
 	#attachEvents(win: AppWindow): void {
 		const { window } = win;
 		const contents = window.webContents;
+		contents.on("before-input-event", (event, input) => {
+			if (input.type !== "keyDown" || win.recordingKeys) return;
+			if (this.#options.runShortcut(input, window)) event.preventDefault();
+		});
+		// A page that is read again had no time to say it stopped waiting for keys.
+		contents.on("did-navigate", () => {
+			win.recordingKeys = false;
+			contents.setIgnoreMenuShortcuts(false);
+		});
 		const id = contents.id;
 
 		// The renderer is a single page; links go through `openLink`.
@@ -568,6 +592,7 @@ export class WindowManager {
 				this.#session.set(win.window.webContents.id, {
 					bounds: this.#boundsOf(win.window),
 					active: snapshot?.active ?? win.activeTabId,
+					...(snapshot?.split === undefined ? {} : { split: snapshot.split }),
 					tabs,
 				});
 			}
@@ -795,17 +820,27 @@ export class WindowManager {
 	 * Has the tabs with unsaved text of a document change its links
 	 * themselves; `false` when there is none, and the file can be written.
 	 */
-	relinkUnsaved(path: string, before: string, rename: Rename): boolean {
+	relinkUnsaved(path: string, before: string, moves: readonly Rename[]): boolean {
 		const key = pathKey(path);
 		let found = false;
 		for (const win of this.all()) {
 			for (const tab of win.tabs.values()) {
 				if (!tab.dirty || tab.path === null || pathKey(tab.path) !== key) continue;
-				win.window.webContents.send(CHANNEL.relink, tab.id, before, rename);
+				win.window.webContents.send(CHANNEL.relink, tab.id, before, moves);
 				found = true;
 			}
 		}
 		return found;
+	}
+
+	/** Whether a tab, in any window, holds unsaved text of the file. */
+	hasUnsaved(path: string): boolean {
+		const key = pathKey(path);
+		return this.all().some((win) =>
+			[...win.tabs.values()].some(
+				(tab) => tab.dirty && tab.path !== null && pathKey(tab.path) === key,
+			),
+		);
 	}
 
 	/** Open documents that Kalem itself wrote to on disk are read again. */
@@ -1254,5 +1289,11 @@ function parseSnapshot(raw: unknown): SessionSnapshot | null {
 			scroll: typeof tab.scroll === "number" && Number.isFinite(tab.scroll) ? tab.scroll : 0,
 		};
 	}
-	return { order, active: typeof value.active === "string" ? value.active : null, tabs };
+	const split = parseSplit(value.split, (id) => id in tabs);
+	return {
+		order,
+		active: typeof value.active === "string" ? value.active : null,
+		...(split === undefined ? {} : { split }),
+		tabs,
+	};
 }

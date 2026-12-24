@@ -50,6 +50,11 @@ export function registerTemplateIpc(ctx: TemplateIpcContext): void {
 		});
 	});
 
+	ipcMain.handle(CHANNEL.templateText, async (_event, id: unknown, title: unknown) => {
+		const { text } = await templates.read(typeof id === "string" ? id : BUILTIN_ID);
+		return documentFromTemplate(text, typeof title === "string" ? title : "");
+	});
+
 	ipcMain.handle(CHANNEL.templateOpen, async (event, id: unknown) => {
 		const win = ctx.senderOf(event);
 		if (typeof id !== "string" || !templates.isFile(id))

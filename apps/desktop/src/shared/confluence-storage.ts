@@ -26,6 +26,7 @@ import {
 import { insertedAtomXml } from "./confluence-insert.js";
 import type { MarkupElement, MarkupNode } from "./confluence-markup.js";
 import { childElements, parseMarkup, textOf } from "./confluence-markup.js";
+import { plainMath } from "./inline-math.js";
 import { extractTableStyles } from "./table-style.js";
 
 // --- Import -----------------------------------------------------------------
@@ -537,7 +538,7 @@ export function storageToMarkdown(
 	if (codes.length === state.languages.length) {
 		for (const [i, code] of codes.entries()) code.lang = state.languages[i] ?? null;
 	}
-	return serialize(doc);
+	return plainMath(serialize(doc));
 }
 
 /** Macros that survive a trip through Markdown. */

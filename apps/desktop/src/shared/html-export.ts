@@ -7,7 +7,9 @@ import {
 	referenceLabel,
 	splitReferences,
 } from "./footnotes.js";
+import { mathSpans } from "./inline-math.js";
 import { extractTableStyles, renderStyledHtml, styleByOrder } from "./table-style.js";
+import { headingsOf, type TocHeading } from "./toc.js";
 
 export interface HtmlExportOptions {
 	/** May carry table style comments; they become inline styles. */
@@ -18,6 +20,8 @@ export interface HtmlExportOptions {
 	readonly css: string;
 	/** Markup that replaces a code block (a rendered diagram or formula), or `null` to keep it. */
 	readonly preview?: (code: Code) => string | null;
+	/** Markup of a formula in a line, or `null` to keep its LaTeX. */
+	readonly formula?: (source: string) => string | null;
 }
 
 const footnoteLink = (n: number): Inline => ({
@@ -58,6 +62,55 @@ function linkFootnotes(doc: Root, footnotes: Footnotes): Root {
 	});
 }
 
+/** The document with a mark in place of each formula in its lines; what is drawn there goes to `drawn`. */
+function withFormulas(
+	doc: Root,
+	formula: (source: string) => string | null,
+	drawn: string[],
+): Root {
+	const change = <T>(node: T): T => {
+		const each = node as { type?: string; value?: string; children?: readonly unknown[] };
+		if (each.type === "text" && each.value !== undefined) {
+			const { value } = each;
+			let text = "";
+			let end = 0;
+			for (const { from, to, source } of mathSpans(value)) {
+				const html = formula(source);
+				if (html === null) continue;
+				text += `${value.slice(end, from)}\uE000${drawn.push(html) - 1}\uE001`;
+				end = to;
+			}
+			return end === 0 ? node : { ...node, value: text + value.slice(end) };
+		}
+		return each.children === undefined ? node : { ...node, children: each.children.map(change) };
+	};
+	return change(doc);
+}
+
+/** The headings with the addresses the table of contents links to. */
+function withAddresses(html: string, headings: readonly TocHeading[]): string {
+	if (!html.includes('href="#')) return html;
+	let index = 0;
+	return html.replace(/<h([1-6])>/g, (tag, level: string) => {
+		const heading = headings[index++];
+		return heading === undefined ? tag : `<h${level} id="${escapeHtml(heading.slug)}">`;
+	});
+}
+
+/** The formulas in the lines of the document, each once. */
+export function formulasOf(doc: Root): string[] {
+	const found = new Set<string>();
+	withFormulas(
+		doc,
+		(source) => {
+			found.add(source);
+			return null;
+		},
+		[],
+	);
+	return [...found];
+}
+
 /** The numbered notes after the body, each with a link back to its first reference. */
 function footnoteSection(footnotes: Footnotes): string {
 	const items = footnotes.order.map((label, i) => {
@@ -96,7 +149,10 @@ body { margin: 0 auto; max-width: 46rem; padding: 2.5rem 1.25rem 4rem; }
 
 export function buildHtmlDocument(options: HtmlExportOptions): string {
 	const extracted = extractTableStyles(options.markdown);
-	const parsed = parse(extracted.markdown);
+	const source = parse(extracted.markdown);
+	const formulas: string[] = [];
+	const { formula } = options;
+	const parsed = formula === undefined ? source : withFormulas(source, formula, formulas);
 	const footnotes = collectFootnotes(parsed);
 	const doc = footnotes.order.length === 0 ? parsed : linkFootnotes(parsed, footnotes);
 	const { preview } = options;
@@ -113,10 +169,11 @@ export function buildHtmlDocument(options: HtmlExportOptions): string {
 					return html === null ? null : `<figure class="kalem-preview">${html}</figure>`;
 				},
 	);
+	const addressed = withAddresses(rendered, headingsOf(parsed));
 	const body =
 		footnotes.order.length === 0
-			? rendered
-			: rendered.replace(
+			? addressed
+			: addressed.replace(
 					/<a href="#kalem-fn-(\d+)">\1<\/a>/g,
 					'<sup id="kalem-fnref-$1"><a href="#kalem-fn-$1">$1</a></sup>',
 				) + footnoteSection(footnotes);
@@ -133,7 +190,7 @@ ${PAGE_CSS}
 </style>
 </head>
 <body class="kalem-doc kalem-theme">
-${body}
+${body.replace(/\uE000(\d+)\uE001/g, (_, index: string) => formulas[Number(index)] ?? "")}
 </body>
 </html>
 `;

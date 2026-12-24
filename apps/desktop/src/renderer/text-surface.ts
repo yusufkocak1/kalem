@@ -1,3 +1,5 @@
+import type { TextChange } from "../shared/replace.js";
+
 /** What a text file is written in: a plain text box, or the code editor. */
 export interface TextSurface {
 	readonly element: HTMLElement;
@@ -11,6 +13,8 @@ export interface TextSurface {
 	insert(text: string): boolean;
 	/** Puts `text` in place of everything, as one undoable edit. */
 	replaceAll(text: string): boolean;
+	/** Makes the changes, in the text's order and apart from each other, as one undoable edit. */
+	change(changes: readonly TextChange[]): boolean;
 	/** From 1. */
 	caret(): { readonly line: number; readonly column: number };
 	focus(): void;

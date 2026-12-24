@@ -1,8 +1,9 @@
-import type { Code, Root, Table } from "@kalem-editor/core";
+import type { Code, Inline, Root, Table } from "@kalem-editor/core";
 import { nodeAtPath, replaceAt } from "@kalem-editor/core";
 import type { Caret, EditResult } from "@kalem-editor/editor";
-import { insertFragment, toggleList } from "@kalem-editor/editor";
+import { insertFragment, spliceInline, toggleList } from "@kalem-editor/editor";
 import { createTable } from "../shared/table.js";
+import { headingsOf, tocIndex, tocOf, withFreshToc } from "../shared/toc.js";
 
 type Block = Root["children"][number];
 
@@ -49,6 +50,48 @@ export function insertTable(doc: Root, caret: Caret, rows: number, columns: numb
 
 export function insertDivider(doc: Root, caret: Caret): EditResult {
 	const result = insertBlocks(doc, caret, [{ type: "thematicBreak" } as Block]);
+	return { doc: result.doc, caret: { blockIndex: result.index + 1, path: [], offset: 0 } };
+}
+
+/** A code block with `value` in it, the caret at its start. */
+export function insertCode(doc: Root, caret: Caret, lang: string, value: string): EditResult {
+	const result = insertBlocks(doc, caret, [{ type: "code", lang, meta: null, value } as Block]);
+	return { doc: result.doc, caret: { blockIndex: result.index, path: [], offset: 0 } };
+}
+
+/** `text` in the line at the caret, the caret after it. */
+export function insertText(doc: Root, caret: Caret, text: string): EditResult | null {
+	return replaceLineText(doc, caret, caret.offset, caret.offset, text);
+}
+
+/** `text` in place of `from`–`to` of the line `caret` is in, the caret after it. */
+export function replaceLineText(
+	doc: Root,
+	caret: Caret,
+	from: number,
+	to: number,
+	text: string,
+): EditResult | null {
+	const path = [caret.blockIndex, ...caret.path];
+	const node = nodeAtPath(doc, path) as { children?: readonly Inline[] } | null | undefined;
+	if (node?.children === undefined) return null;
+	const children = spliceInline(node.children, from, to, [{ type: "text", value: text }]);
+	return {
+		doc: replaceAt(doc, path, { ...node, children } as never),
+		caret: { ...caret, offset: from + text.length },
+	};
+}
+
+/**
+ * The table of contents at the caret; the document's own brought up to date
+ * when it has one. `null` when there is no heading to list.
+ */
+export function insertToc(doc: Root, caret: Caret): EditResult | null {
+	const known = tocIndex(doc);
+	if (known !== -1) return { doc: withFreshToc(doc) ?? doc, caret };
+	const list = tocOf(headingsOf(doc));
+	if (list === null) return null;
+	const result = insertBlocks(doc, caret, [list as Block]);
 	return { doc: result.doc, caret: { blockIndex: result.index + 1, path: [], offset: 0 } };
 }
 
