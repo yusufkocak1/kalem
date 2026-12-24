@@ -87,6 +87,7 @@ import { createLocalNotes } from "./local-notes.js";
 import { createMergeDialog } from "./merge-dialog.js";
 import { createNetworkPanel } from "./network-panel.js";
 import { createNotices } from "./notices.js";
+import { createPageHistory } from "./page-history.js";
 import { createPathBar } from "./path-bar.js";
 import { Previews } from "./previews.js";
 import { documentImages } from "./prompt-images.js";
@@ -311,6 +312,12 @@ const profiles = createProfiles({
 	},
 });
 const versionHistory = createVersionHistory({ t, lang: startup.language });
+const pageHistory = createPageHistory({
+	t,
+	lang: startup.language,
+	modifier: startup.platform === "darwin" ? "Cmd" : "Ctrl",
+	errorText: ipcErrorMessage,
+});
 const attachmentsDialog = createAttachmentsDialog({
 	t,
 	lang: startup.language,
@@ -407,6 +414,7 @@ const confluencePane = createConfluencePane({
 	activeSpace: () => session?.remote?.spaceKey ?? null,
 	connect: () => void confluenceDialog.show(),
 	pullActive: () => pullConfluencePage(),
+	showHistory: (page) => showPageHistory(page, null),
 });
 const quickOpen = createQuickOpen({
 	t,
@@ -1476,15 +1484,24 @@ const changesButton = el("button", {
 changesButton.firstElementChild?.classList.add("ribbon-publish-mark");
 changesButton.hidden = true;
 changesButton.addEventListener("click", () => commands["confluence-changes"]());
+const historyButton = el("button", {
+	class: "ribbon-history",
+	attrs: { type: "button", title: t.pageHistoryCommand },
+	children: [icon("clock"), el("span", { text: t.pageHistoryMenu })],
+});
+historyButton.firstElementChild?.classList.add("ribbon-publish-mark");
+historyButton.hidden = true;
+historyButton.addEventListener("click", () => commands["confluence-history"]());
 const ribbonTrailing = el("div", {
 	class: "ribbon-trailing",
-	children: [publishButton, changesButton],
+	children: [publishButton, changesButton, historyButton],
 });
 
 /** The publish button is there for a local document, once Confluence is connected. */
 function updatePublishButton(): void {
 	publishButton.hidden = !accounts.confluence || session.remote !== null || session.isText;
 	changesButton.hidden = session.remote === null || !session.dirty;
+	historyButton.hidden = session.remote === null;
 }
 
 /** Shows what changed in the active Confluence page; `false` for a tab that is not one. */
@@ -1568,6 +1585,28 @@ function showConfluenceChanges(): boolean {
 		save: () => tab.saveReviewed(),
 	});
 	return true;
+}
+
+/** A page's versions, and what changed between two; one can be put back while the page's tab is active. */
+function showPageHistory(
+	page: { readonly id: string; readonly title: string },
+	site: string | null,
+): void {
+	const tab = session;
+	const open = tab.remote?.id === page.id && (site === null || tab.remote.site === site);
+	const on = open ? (tab.remote?.site ?? null) : site;
+	void pageHistory.show({
+		title: page.title,
+		list: () => bridge.confluenceVersions(page.id, on),
+		read: (version) => bridge.confluenceVersion(page.id, version, on),
+		restore: open
+			? (version, content) => {
+					if (session !== tab || !tab.restoreVersion(content)) return false;
+					tab.notices.show({ id: "version", text: format(t.pageHistoryRestored, version) });
+					return true;
+				}
+			: null,
+	});
 }
 
 const tabStrip = createTabStrip({
@@ -2643,6 +2682,11 @@ const commands: Record<Command, () => void> = {
 			session.notices.show({ id: "changes", text: t.changesNotPage });
 		}
 	},
+	"confluence-history": () => {
+		const { remote } = session;
+		if (remote === null) session.notices.show({ id: "changes", text: t.changesNotPage });
+		else showPageHistory(remote, remote.site);
+	},
 	"note-new": () => localNotes.add(),
 	"note-next": () => localNotes.go(1),
 	"note-previous": () => localNotes.go(-1),
@@ -2682,6 +2726,10 @@ const commands: Record<Command, () => void> = {
 	},
 	"version-history": () => {
 		const tab = session;
+		if (tab.remote !== null) {
+			showPageHistory(tab.remote, tab.remote.site);
+			return;
+		}
 		void versionHistory.show({
 			saved: tab.path !== null,
 			list: () => bridge.listVersions(tab.id),

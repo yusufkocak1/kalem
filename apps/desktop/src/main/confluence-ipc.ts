@@ -342,6 +342,25 @@ export function registerConfluenceIpc(ctx: ConfluenceIpcContext): void {
 		(await connected()).ancestors(text(pageId, "page id")),
 	);
 
+	/** The connected site, which must be the one the page is on. */
+	const siteOf = async (site: unknown): Promise<ConfluenceClient> => {
+		const client = await connected();
+		if (typeof site === "string" && client.site !== site) {
+			throw new Error(ctx.strings().confluenceNotConnected);
+		}
+		return client;
+	};
+
+	ipcMain.handle(CHANNEL.confluenceVersions, async (_event, pageId: unknown, site: unknown) =>
+		(await siteOf(site)).versions(text(pageId, "page id"), 200),
+	);
+
+	ipcMain.handle(
+		CHANNEL.confluenceVersion,
+		async (_event, pageId: unknown, version: unknown, site: unknown) =>
+			(await siteOf(site)).versionContent(text(pageId, "page id"), Number(version)),
+	);
+
 	ipcMain.handle(CHANNEL.confluenceSearch, async (_event, query: unknown, spaceKey: unknown) =>
 		(await connected()).search(
 			typeof query === "string" ? query.slice(0, 2000) : "",

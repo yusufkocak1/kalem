@@ -83,6 +83,10 @@ const bridge: KalemBridge = {
 	jiraAddComment: (key, wiki) => ipcRenderer.invoke(CHANNEL.jiraAddComment, key, wiki),
 	jiraUploadAttachment: (key, file) => ipcRenderer.invoke(CHANNEL.jiraUploadAttachment, key, file),
 	confluenceAncestors: (pageId) => ipcRenderer.invoke(CHANNEL.confluenceAncestors, pageId),
+	confluenceVersions: (pageId, site) =>
+		ipcRenderer.invoke(CHANNEL.confluenceVersions, pageId, site),
+	confluenceVersion: (pageId, version, site) =>
+		ipcRenderer.invoke(CHANNEL.confluenceVersion, pageId, version, site),
 	confluenceSearch: (query, spaceKey) =>
 		ipcRenderer.invoke(CHANNEL.confluenceSearch, query, spaceKey),
 	confluenceOpenPage: (pageId) => ipcRenderer.invoke(CHANNEL.confluenceOpenPage, pageId),

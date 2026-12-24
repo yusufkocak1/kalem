@@ -49,6 +49,8 @@ export interface ConfluencePaneOptions {
 	activeSpace?(): string | null;
 	/** Opens the login dialog. */
 	connect(): void;
+	/** Shows a page's versions and what changed between them. */
+	showHistory(page: { readonly id: string; readonly title: string }): void;
 	/** Brings the active tab's page up to date with Confluence. */
 	pullActive?(): Promise<void>;
 }
@@ -1404,6 +1406,7 @@ export function createConfluencePane(options: ConfluencePaneOptions): Confluence
 			anchor,
 			[
 				{ label: t.confluenceOpenPage, run: () => void openPage(page.id) },
+				{ label: t.pageHistoryMenu, run: () => options.showHistory(page) },
 				{ label: t.confluenceCopyPageId, run: () => copy(page.id) },
 				{ label: t.confluenceCopyPageUrl, run: () => copy(address(page.id)) },
 				{ label: t.confluenceMovePage, run: () => moveTo(anchor, page) },

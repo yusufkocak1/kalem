@@ -5,6 +5,8 @@ import type {
 	ConfluencePageSummary,
 	ConfluenceSpace,
 	ConfluenceTreePage,
+	ConfluenceVersion,
+	ConfluenceVersionContent,
 	RemotePage,
 } from "../shared/bridge.js";
 import type { AtomUser } from "../shared/confluence-atoms.js";
@@ -154,18 +156,6 @@ export interface ConfluencePageInfo {
 	readonly modifiedBy: string;
 	readonly created: string | null;
 	readonly createdBy: string;
-}
-
-/** One version of a page. */
-export interface ConfluenceVersion {
-	readonly number: number;
-	/** ISO, or `null` */
-	readonly when: string | null;
-	/** Who saved it, by name (an account id where the name cannot be read). */
-	readonly by: string;
-	/** The note given with the change. */
-	readonly message: string;
-	readonly minor: boolean;
 }
 
 /** One result of a CQL search. */
@@ -821,16 +811,36 @@ export class ConfluenceClient {
 
 	/** An earlier version of a page, in storage format. */
 	async pageVersion(id: string, version: number): Promise<string> {
+		return (await this.#version(id, version)).storage;
+	}
+
+	/** A page as it was at a version, the current one too: its title, text and the people in it. */
+	async versionContent(id: string, version: number): Promise<ConfluenceVersionContent> {
+		let content: { readonly title: string; readonly storage: string };
+		try {
+			content = await this.#version(id, version);
+		} catch (error) {
+			// Server keeps the current version apart from the historical ones.
+			if (!(error instanceof ConfluenceError) || error.status !== 404) throw error;
+			const current = await this.#page(id);
+			if (current.page.version !== version) throw error;
+			content = { title: current.page.title, storage: current.storage };
+		}
+		return { ...content, users: await this.peopleNames(content.storage) };
+	}
+
+	async #version(id: string, version: number): Promise<{ title: string; storage: string }> {
 		if (!/^\d+$/.test(id)) throw new Error("Invalid page id");
 		if (!Number.isInteger(version) || version < 1) throw new Error("Invalid version");
-		if (this.cloud) {
-			const body = await this.#v2(id, `?version=${version}&body-format=storage`);
-			return asString(asJson(asJson(body.body).storage).value);
-		}
-		const body = await this.#json(
-			`/rest/api/content/${id}?status=historical&version=${version}&expand=body.storage`,
-		);
-		return asString(asJson(asJson(body.body).storage).value);
+		const body = this.cloud
+			? await this.#v2(id, `?version=${version}&body-format=storage`)
+			: await this.#json(
+					`/rest/api/content/${id}?status=historical&version=${version}&expand=body.storage`,
+				);
+		return {
+			title: asString(body.title),
+			storage: asString(asJson(asJson(body.body).storage).value),
+		};
 	}
 
 	async page(id: string): Promise<ConfluencePageContent> {

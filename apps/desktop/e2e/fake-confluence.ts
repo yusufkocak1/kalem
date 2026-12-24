@@ -14,6 +14,14 @@ export async function fakeConfluence() {
 		storage:
 			'<h1>Sprint Planı</h1><p>Hedef</p><p><ac:image><ri:attachment ri:filename="logo.png" /></ac:image></p>',
 	};
+	/** Page 42's earlier versions, for a test of its history. */
+	const history: {
+		number: number;
+		title: string;
+		storage: string;
+		by: string;
+		message: string;
+	}[] = [];
 	const saves: { version: number; storage: string }[] = [];
 	const auth: string[] = [];
 	const searches: string[] = [];
@@ -192,6 +200,29 @@ export async function fakeConfluence() {
 				],
 			});
 		}
+		if (url.pathname === "/rest/experimental/content/42/version") {
+			const all = [
+				...history,
+				{ number: page.version, by: "Ayşe Yılmaz", message: "", title: "", storage: "" },
+			];
+			return json(res, {
+				results: all.map((item) => ({
+					number: item.number,
+					when: `2026-10-0${item.number}T10:00:00.000Z`,
+					by: { displayName: item.by },
+					message: item.message,
+				})),
+			});
+		}
+		if (
+			url.pathname === "/rest/api/content/42" &&
+			url.searchParams.get("status") === "historical"
+		) {
+			const old = history.find((item) => String(item.number) === url.searchParams.get("version"));
+			return old === undefined
+				? json(res, { message: "Not found" }, 404)
+				: json(res, { title: old.title, body: { storage: { value: old.storage } } });
+		}
 		if (url.pathname === "/rest/api/content/42" && req.method === "GET") {
 			return json(res, {
 				title: page.title,
@@ -271,6 +302,7 @@ export async function fakeConfluence() {
 	return {
 		site,
 		page,
+		history,
 		saves,
 		attachments,
 		auth,

@@ -1095,6 +1095,27 @@ describe("what the assistant reads of a page", () => {
 		expect(calls.at(-1)?.url).toContain("/rest/api/content/5?status=historical&version=3");
 	});
 
+	it("reads the current version of a Server page, which is not among the historical ones", async () => {
+		const { fetch } = fakeFetch([
+			["status=historical&version=4", {}, 404],
+			["status=historical&version=9", {}, 404],
+			[
+				"expand=body.storage,version,space",
+				{ title: "Plan", version: { number: 4 }, body: { storage: { value: "<p>yeni</p>" } } },
+			],
+		]);
+		const client = new ConfluenceClient(
+			{ site: "https://wiki.example.com", username: "", token: "pat" },
+			fetch,
+		);
+		expect(await client.versionContent("5", 4)).toEqual({
+			title: "Plan",
+			storage: "<p>yeni</p>",
+			users: {},
+		});
+		await expect(client.versionContent("5", 9)).rejects.toMatchObject({ status: 404 });
+	});
+
 	it("pages through a CQL search", async () => {
 		const { fetch } = fakeFetch([
 			["cursor=abc", { results: [{ content: { id: "2", title: "İkinci" } }], _links: {} }],

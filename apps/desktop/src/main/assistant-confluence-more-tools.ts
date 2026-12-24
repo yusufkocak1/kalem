@@ -3,7 +3,7 @@
  * (text, Word documents and pictures it sees), its versions and what each
  * changed, and the people of the site. They only read.
  */
-import type { ConfluenceAttachment } from "../shared/bridge.js";
+import type { ConfluenceAttachment, ConfluenceVersion } from "../shared/bridge.js";
 import { attachmentTextPart, sizeText } from "../shared/jira-attachment-text.js";
 import { diffText } from "../shared/text-diff.js";
 import { readingMarkdown } from "./assistant-confluence.js";
@@ -11,7 +11,7 @@ import { pageIdOf } from "./assistant-confluence-tools.js";
 import type { KalemTool, ToolContext } from "./assistant-tools.js";
 import { registerTools } from "./assistant-tools.js";
 import { attachmentContent, downloadBytes, MAX_ATTACHMENT_BYTES } from "./attachment-reading.js";
-import type { ConfluenceClient, ConfluenceVersion } from "./confluence-client.js";
+import type { ConfluenceClient } from "./confluence-client.js";
 
 const text = (input: Record<string, unknown>, key: string): string =>
 	typeof input[key] === "string" ? (input[key] as string).trim() : "";

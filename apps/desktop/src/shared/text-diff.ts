@@ -75,12 +75,13 @@ function myers<T>(
 	m: number,
 ): DiffKind[] {
 	const max = n + m;
-	const offset = max;
-	const v = new Int32Array(2 * max + 2);
+	const offset = max + 1;
+	const v = new Int32Array(2 * max + 3);
 	const trace: Int32Array[] = [];
 	let found = false;
 	for (let d = 0; d <= max && !found; d++) {
-		trace.push(v.slice());
+		// Only what this step can read is kept: distant versions of a long page differ a lot.
+		trace.push(v.slice(offset - d - 1, offset + d + 2));
 		for (let k = -d; k <= d; k += 2) {
 			let x =
 				k === -d || (k !== d && (v[offset + k - 1] as number) < (v[offset + k + 1] as number))
@@ -106,10 +107,9 @@ function myers<T>(
 		const frontier = trace[d] as Int32Array;
 		const k = x - y;
 		const down =
-			k === -d ||
-			(k !== d && (frontier[offset + k - 1] as number) < (frontier[offset + k + 1] as number));
+			k === -d || (k !== d && (frontier[d + k] as number) < (frontier[d + k + 2] as number));
 		const prevK = down ? k + 1 : k - 1;
-		const prevX = frontier[offset + prevK] as number;
+		const prevX = frontier[d + 1 + prevK] as number;
 		const prevY = prevX - prevK;
 		while (x > prevX && y > prevY) {
 			out.push(" ");

@@ -309,7 +309,8 @@ button {
 }
 
 .ribbon-publish,
-.ribbon-changes {
+.ribbon-changes,
+.ribbon-history {
 	display: inline-flex;
 	align-items: center;
 	gap: 6px;
@@ -325,9 +326,19 @@ button {
 	cursor: pointer;
 }
 
+.ribbon-history {
+	border-color: var(--app-border);
+	color: var(--app-text);
+}
+
 .ribbon-publish[hidden],
-.ribbon-changes[hidden] {
+.ribbon-changes[hidden],
+.ribbon-history[hidden] {
 	display: none;
+}
+
+.ribbon-history:hover {
+	background: var(--app-hover);
 }
 
 .ribbon-publish:hover,
@@ -337,7 +348,8 @@ button {
 }
 
 .ribbon-publish:focus-visible,
-.ribbon-changes:focus-visible {
+.ribbon-changes:focus-visible,
+.ribbon-history:focus-visible {
 	outline: var(--app-focus-ring);
 	outline-offset: 2px;
 }
@@ -345,7 +357,8 @@ button {
 /* A narrow window: the buttons keep their marks and lose their words, so the ribbon's head fits. */
 @media (max-width: 780px) {
 	.ribbon-publish > span,
-	.ribbon-changes > span {
+	.ribbon-changes > span,
+	.ribbon-history > span {
 		display: none;
 	}
 }
@@ -3858,6 +3871,7 @@ button {
 /* --- Confluence changes: a page's diff (see changes-dialog.ts) ------------- */
 
 .changes,
+.page-history,
 .merge-dialog {
 	--diff-add: color-mix(in srgb, #16a34a 14%, transparent);
 	--diff-add-strong: color-mix(in srgb, #16a34a 34%, transparent);
@@ -12738,6 +12752,131 @@ input[type="search"]::-webkit-search-cancel-button:hover {
 }
 
 /* The version history's points before the assistant's changes. */
+.page-history-body {
+	display: flex;
+	flex: 1;
+	min-height: 0;
+}
+
+.page-history.waiting .page-history-list,
+.page-history.waiting .page-history-range,
+.page-history.waiting .segmented,
+.page-history.waiting .dialog-foot {
+	display: none;
+}
+
+.page-history-list {
+	width: 250px;
+	padding: 8px;
+	border-inline-end: 1px solid var(--app-line-soft);
+}
+
+.page-history-body > .changes-body {
+	min-width: 0;
+	border: 0;
+	border-radius: 0;
+}
+
+.page-history-item {
+	position: relative;
+	display: grid;
+	gap: 2px;
+	padding-inline-start: 24px;
+	font-weight: 400;
+}
+
+/* The versions hang on a line, as commits in a log. */
+.page-history-item::before,
+.page-history-item::after {
+	position: absolute;
+	content: "";
+}
+
+.page-history-item::before {
+	top: 0;
+	bottom: 0;
+	left: 11px;
+	width: 2px;
+	background: var(--app-border);
+}
+
+.page-history-item:first-child::before {
+	top: 16px;
+}
+
+.page-history-item:last-child::before {
+	bottom: calc(100% - 16px);
+}
+
+.page-history-item::after {
+	top: 12px;
+	left: 7px;
+	width: 10px;
+	height: 10px;
+	box-sizing: border-box;
+	border: 2px solid var(--app-muted);
+	border-radius: 50%;
+	background: var(--app-raised);
+}
+
+.page-history-item[aria-selected="true"] {
+	font-weight: 400;
+}
+
+.page-history-item[aria-selected="true"]::after,
+.page-history-item.from::after {
+	border-color: var(--app-accent);
+}
+
+.page-history-item[aria-selected="true"]::after,
+.page-history-item.between::after {
+	background: var(--app-accent);
+}
+
+.page-history-item.from {
+	background: color-mix(in srgb, var(--app-accent) 7%, transparent);
+}
+
+.page-history-line {
+	display: flex;
+	align-items: center;
+	gap: 6px;
+	min-width: 0;
+}
+
+.page-history-by {
+	min-width: 0;
+	overflow: hidden;
+	color: var(--app-text);
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+
+.page-history-message {
+	color: var(--app-text);
+	font-size: var(--app-font-sm);
+	overflow-wrap: anywhere;
+}
+
+.page-history-item time {
+	color: var(--app-muted);
+	font-size: var(--app-font-xs);
+}
+
+.page-history-range {
+	display: flex;
+	flex: none;
+	align-items: center;
+	gap: 6px;
+}
+
+.page-history-page {
+	box-sizing: border-box;
+	min-height: 100%;
+	padding: 16px 24px;
+	background: var(--app-page);
+}
+
 .versions-item.versions-assistant {
 	display: flex;
 	align-items: center;
@@ -14692,7 +14831,14 @@ details.team-row:not([open]) {
 	margin-top: 10vh;
 }
 
-.dialog:is(.attachments, .versions, .changes, .merge-dialog, .profiles-dialog)[open] {
+.dialog:is(
+	.attachments,
+	.versions,
+	.changes,
+	.page-history,
+	.merge-dialog,
+	.profiles-dialog
+)[open] {
 	gap: 0;
 }
 

@@ -93,6 +93,7 @@ const ACTION_ICONS: Readonly<Record<string, IconName>> = {
 	"publish-confluence": "confluence",
 	"confluence-open": "confluence",
 	"confluence-changes": "diff",
+	"confluence-history": "clock",
 	"confluence-attachments": "attachments",
 	"note-new": "noteNew",
 	"note-next": "noteNext",

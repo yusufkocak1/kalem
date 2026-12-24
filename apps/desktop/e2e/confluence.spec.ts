@@ -15,6 +15,7 @@ import {
 	stubSaveDialog,
 	tempDir,
 } from "./launch.js";
+import { shot } from "./shots.js";
 
 let cleanup: (() => void)[] = [];
 
@@ -171,6 +172,88 @@ test("shows a page's changes as a diff, undoes one, and saves the rest from ther
 	expect(confluence.saves).toHaveLength(1);
 	expect(confluence.saves[0]?.storage).toContain("<p>Hedef ikinci</p>");
 	await expect(button).toBeHidden();
+	expect(errors).toEqual([]);
+	await app.close();
+});
+
+test("shows a page's history as a log: what each version changed, any two compared, an old one put back", async () => {
+	const confluence = await fakeConfluence();
+	cleanup.push(confluence.close);
+	const mention = '<ac:link><ri:user ri:userkey="u1" /></ac:link>';
+	const version = (number: number, by: string, message: string, storage: string) => ({
+		number,
+		by,
+		message,
+		storage,
+		title: number === 1 ? "Sprint" : "Sprint Planı",
+	});
+	confluence.history.push(
+		version(
+			1,
+			"Ali Demir",
+			"İlk taslak",
+			`<h1>Plan</h1><p>Hedef: giriş sayfası</p><p>Sorumlu: ${mention}</p>`,
+		),
+		version(
+			2,
+			"Ayşe Yılmaz",
+			"Tarih eklendi",
+			"<h1>Plan</h1><p>Hedef: ödeme sayfası</p><p>Tarih: 5 Ekim</p>",
+		),
+	);
+	confluence.page.version = 3;
+	confluence.page.storage =
+		"<h1>Plan</h1><p>Hedef: ödeme sayfası</p><p>Tarih: 12 Ekim</p><p>Bütçe onaylandı</p>";
+	const { app, page, errors } = await launch({ settings: { confluenceReviewBeforeSave: false } });
+
+	await clickMenu(app, "File", "Confluence & Jira", "Open from Confluence…");
+	const dialog = page.locator(".confluence-dialog");
+	await dialog.locator('input[type="url"]').fill(confluence.site);
+	await dialog.locator('input[type="password"]').fill(TOKEN);
+	await dialog.getByRole("button", { name: "Connect" }).click();
+	await dialog.locator(".quick-open-item", { hasText: "Sprint Planı" }).click();
+	await expect(page.locator("#editor h1").first()).toHaveText("Plan");
+
+	await page.locator(".ribbon-history").click();
+	const history = page.locator("dialog.page-history");
+	const versions = history.locator(".page-history-item");
+	await expect(versions).toHaveCount(3);
+	await expect(versions.nth(1)).toContainText("Tarih eklendi");
+	await expect(versions.nth(1)).toContainText("Ayşe Yılmaz");
+
+	// The newest first, with what it changed since the one before it.
+	await expect(history.locator(".changes-columns")).toHaveText("v2 → v3");
+	await expect(history.locator(".changes-row.remove .changes-word")).toHaveText("5");
+	await expect(history.locator(".changes-row.add .changes-word").first()).toHaveText("12");
+	await shot(page, "page-history");
+
+	// Any two: with Ctrl, or from the boxes.
+	await versions.nth(2).click({ modifiers: ["ControlOrMeta"] });
+	await expect(history.locator(".changes-columns")).toHaveText("v1 → v3");
+	await expect(history.locator(".changes-summary")).toContainText(
+		"Title: “Sprint” → “Sprint Planı”",
+	);
+	await expect(history.locator(".changes-row.remove").last()).toContainText("Ayşe Balcı Polat");
+	await history.getByRole("button", { name: "Side by side" }).click();
+	await shot(page, "page-history-split");
+	await history.getByLabel("New version").selectOption("2");
+	await expect(history.locator(".changes-columns")).toContainText("v2");
+	await expect(history.locator(".changes-rows")).not.toContainText("Bütçe");
+
+	// The first version, as the page it was, back in the editor and saved with its mention whole.
+	await versions.nth(2).click();
+	await history.getByRole("button", { name: "Page", exact: true }).click();
+	await expect(history.locator(".page-history-page h1")).toHaveText("Plan");
+	await shot(page, "page-history-page");
+	await history.getByRole("button", { name: "Put v1 in the editor" }).click();
+	await expect(history).toBeHidden();
+	await expect(page.locator("#editor p").first()).toHaveText("Hedef: giriş sayfası");
+	expect(confluence.saves).toHaveLength(0);
+	await recordMessageBoxes(app, 0);
+	await page.locator('[data-command="save"]').click();
+	await expect.poll(() => confluence.saves.length).toBe(1);
+	expect(confluence.saves[0]?.version).toBe(4);
+	expect(confluence.saves[0]?.storage).toContain(`Sorumlu: ${mention}`);
 	expect(errors).toEqual([]);
 	await app.close();
 });

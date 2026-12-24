@@ -506,6 +506,26 @@ export interface ConfluencePageContent {
 	readonly users?: Readonly<Record<string, string>>;
 }
 
+/** One version of a page. */
+export interface ConfluenceVersion {
+	readonly number: number;
+	/** ISO, or `null` */
+	readonly when: string | null;
+	/** Who saved it, by name (an account id where the name cannot be read). */
+	readonly by: string;
+	/** The note given with the change. */
+	readonly message: string;
+	readonly minor: boolean;
+}
+
+/** A page as it was at one of its versions. */
+export interface ConfluenceVersionContent {
+	readonly title: string;
+	readonly storage: string;
+	/** See `ConfluencePageContent.users`. */
+	readonly users: Readonly<Record<string, string>>;
+}
+
 export interface ConfluenceAccount {
 	readonly site: string;
 	/** Empty for a personal access token (Server / Data Center). */
@@ -952,6 +972,7 @@ export const COMMANDS = [
 	"export-confluence-wiki",
 	"publish-confluence",
 	"confluence-changes",
+	"confluence-history",
 	"note-new",
 	"note-next",
 	"note-previous",
@@ -1122,6 +1143,13 @@ export interface KalemBridge {
 	confluenceJiraServer(): Promise<JiraServer | null>;
 	/** The ids of the pages above a page, top first. */
 	confluenceAncestors(pageId: string): Promise<readonly string[]>;
+	/** A page's versions, the newest first; `site` is the one the page is on, when known. */
+	confluenceVersions(pageId: string, site: string | null): Promise<readonly ConfluenceVersion[]>;
+	confluenceVersion(
+		pageId: string,
+		version: number,
+		site: string | null,
+	): Promise<ConfluenceVersionContent>;
 	confluenceSearch(
 		query: string,
 		spaceKey: string | null,
@@ -1537,6 +1565,8 @@ export const CHANNEL = {
 	confluenceSearch: "kalem:confluence-search",
 	confluenceFind: "kalem:confluence-find",
 	confluenceAncestors: "kalem:confluence-ancestors",
+	confluenceVersions: "kalem:confluence-versions",
+	confluenceVersion: "kalem:confluence-version",
 	confluenceAtom: "kalem:confluence-atom",
 	confluenceUsers: "kalem:confluence-users",
 	confluenceJiraServer: "kalem:confluence-jira-server",
