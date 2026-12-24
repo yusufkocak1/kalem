@@ -2552,8 +2552,29 @@ button {
 	font-size: var(--app-font-xs);
 }
 
-.status-assistant {
+.status-assistant,
+.status-update {
 	color: var(--app-accent);
+}
+
+.status-update {
+	position: relative;
+	overflow: hidden;
+}
+
+.status-update[data-stage="ready"] {
+	background: var(--app-hover);
+	font-weight: 600;
+}
+
+/* How much has come, along the chip's lower edge. */
+.status-update-bar {
+	position: absolute;
+	bottom: 0;
+	left: 0;
+	height: 2px;
+	background: var(--app-accent);
+	transition: width 200ms ease;
 }
 
 .status-assistant > .icon {

@@ -165,6 +165,8 @@ export interface Settings extends Typography {
 	 * it brings them back as they were, as Notepad++ does; nothing is asked.
 	 */
 	readonly restoreSession: boolean;
+	/** Closing the app asks first. */
+	readonly confirmClose: boolean;
 	/** The user's own notes (balloons beside the text, kept on this computer) are shown. */
 	readonly localNotes: boolean;
 	/** The My Notes pane's cards beside the lines they are on, moving with the page. */
@@ -348,6 +350,7 @@ export const DEFAULT_SETTINGS: Settings = {
 	confluenceFavorites: [],
 	confluenceReviewBeforeSave: true,
 	restoreSession: true,
+	confirmClose: true,
 	localNotes: true,
 	notesAligned: true,
 	documentMap: true,
@@ -1096,6 +1099,12 @@ export interface PaletteCommand {
 
 export type Command = (typeof COMMANDS)[number];
 
+/** The update's place in the status bar. */
+export type UpdateState =
+	| { readonly stage: "checking" }
+	| { readonly stage: "downloading"; readonly version: string; readonly percent: number }
+	| { readonly stage: "ready"; readonly version: string };
+
 /** `window.kalem` as seen by the renderer. */
 export interface KalemBridge {
 	getStartup(): Promise<Startup>;
@@ -1509,6 +1518,11 @@ export interface KalemBridge {
 	onExtensionSettingsChanged(handler: (id: string) => void): () => void;
 	/** The open folders or the work profile changed: the extensions' panes are told. */
 	onExtensionWorkspaceChanged(handler: (workspace: ExtensionWorkspace) => void): () => void;
+	/** How far looking for a new release, or downloading it, has come. */
+	updateState(): Promise<UpdateState | null>;
+	onUpdateState(handler: (state: UpdateState | null) => void): () => void;
+	/** Says where the update is; one that is ready offers the restart. */
+	showUpdate(): void;
 	extensionStatusItems(): Promise<readonly ExtensionStatusItem[]>;
 	onExtensionStatusItems(handler: (items: readonly ExtensionStatusItem[]) => void): () => void;
 	extensionRunCommand(id: string, command: string): void;
@@ -1729,6 +1743,8 @@ export const CHANNEL = {
 	extensionCloseEditor: "kalem:extension-close-editor",
 	extensionSettingsChanged: "kalem:extension-settings-changed",
 	extensionWorkspaceChanged: "kalem:extension-workspace-changed",
+	updateState: "kalem:update-state",
+	showUpdate: "kalem:show-update",
 	extensionStatusItems: "kalem:extension-status-items",
 	extensionRunCommand: "kalem:extension-run-command",
 	specStatus: "kalem:spec-status",

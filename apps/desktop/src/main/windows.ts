@@ -101,6 +101,9 @@ export interface WindowManagerOptions {
 	readonly sessions: SessionStore;
 	/** Whether closing the last window ends the app (no tray icon, not macOS). */
 	quitsOnLastWindow(): boolean;
+	/** Whether closing the app asks first, and what "don't ask again" does. */
+	asksToClose(): boolean;
+	stopAskingToClose(): void;
 	readonly packages: PackageStore;
 	readonly preloadPath: string;
 	readonly devUrl: string | null;
@@ -133,6 +136,9 @@ export class WindowManager {
 	readonly #options: WindowManagerOptions;
 	readonly #windows = new Map<number, AppWindow>();
 	#quitting = false;
+	/** The user agreed to the app closing, or asked for a restart: it is not asked again. */
+	#closeAgreed = false;
+	#askingToClose = false;
 	/** The windows closed with the app so far, by window id, in the order they closed. */
 	readonly #session = new Map<number, SessionWindow>();
 
@@ -308,6 +314,12 @@ export class WindowManager {
 				this.#saveBounds(window);
 				return;
 			}
+			if (!this.#quitting && this.#windows.size === 1 && this.#options.quitsOnLastWindow()) {
+				if (this.askToClose(() => window.close())) {
+					event.preventDefault();
+					return;
+				}
+			}
 			// Closed with the app: its tabs are kept, unsaved text too, and nothing is asked.
 			if (this.#closesWithApp()) {
 				event.preventDefault();
@@ -322,6 +334,9 @@ export class WindowManager {
 			event.preventDefault();
 			void this.#confirmWindowClose(win);
 		});
+
+		// The system is shutting down or signing out: a question would hold it up.
+		window.on("query-session-end", () => this.agreeToClose());
 
 		window.on("closed", () => {
 			this.#windows.delete(id);
@@ -343,6 +358,60 @@ export class WindowManager {
 	}
 
 	// --- Closing ------------------------------------------------------------
+
+	agreeToClose(): void {
+		this.#closeAgreed = true;
+	}
+
+	/**
+	 * Asks before the app closes; `close` closes it once the user agrees.
+	 * False when there is nothing to ask: turned off, agreed already, no
+	 * window left, or unsaved tabs that ask for themselves.
+	 */
+	askToClose(close: () => void): boolean {
+		if (this.#askingToClose) return true;
+		const { store } = this.#options;
+		const windows = [...this.#windows.values()];
+		const asksToSave =
+			!store.settings.restoreSession &&
+			windows.some((win) => [...win.tabs.values()].some((tab) => tab.dirty));
+		if (this.#closeAgreed || asksToSave || !this.#options.asksToClose()) return false;
+		const win = windows.find((each) => each.window.isFocused()) ?? windows[0];
+		if (win === undefined) return false;
+
+		this.#askingToClose = true;
+		void this.#confirmClose(win.window)
+			.then((agreed) => {
+				this.#askingToClose = false;
+				if (!agreed) return;
+				this.agreeToClose();
+				close();
+			})
+			.finally(() => {
+				this.#askingToClose = false;
+			});
+		return true;
+	}
+
+	async #confirmClose(window: BrowserWindow): Promise<boolean> {
+		const t = this.#options.strings();
+		if (window.isMinimized()) window.restore();
+		window.show();
+		window.focus();
+		const { response, checkboxChecked } = await dialog.showMessageBox(window, {
+			type: "question",
+			message: t.closeAppQuestion,
+			...(this.#options.store.settings.restoreSession ? { detail: t.closeAppKept } : {}),
+			buttons: [t.closeApp, t.cancel],
+			checkboxLabel: t.closeAppDontAsk,
+			defaultId: 0,
+			cancelId: 1,
+			noLink: true,
+		});
+		if (response !== 0) return false;
+		if (checkboxChecked) this.#options.stopAskingToClose();
+		return true;
+	}
 
 	beginQuit(): void {
 		this.#quitting = true;
@@ -496,6 +565,7 @@ export class WindowManager {
 				if (win.window.isDestroyed()) return;
 				if (choice === "cancel" || (choice === "save" && !saved)) {
 					this.#quitting = false;
+					this.#closeAgreed = false;
 					return;
 				}
 			}
