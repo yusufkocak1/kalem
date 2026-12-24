@@ -15,6 +15,8 @@ import type {
 	FilePreview,
 	FindQuery,
 	FindResult,
+	ReplaceResult,
+	ReplaceTarget,
 	WorkspaceFile,
 	WorkspaceHeading,
 } from "./find.js";
@@ -55,6 +57,7 @@ import { DEFAULT_PANE_PLACES } from "./panes.js";
 import type { ProfileInput, ProfilesState } from "./profiles.js";
 import type { AssistantConfig, AssistantUpdate, ChatMessage, ProviderId } from "./providers.js";
 import type { ProxyMode } from "./proxy.js";
+import type { ShortcutInfo, Shortcuts } from "./shortcuts.js";
 import type { SpecProfileChoice, SpecSummary } from "./spec-export.js";
 import type { TemplateInfo } from "./templates.js";
 import type {
@@ -130,6 +133,8 @@ export interface Settings extends Typography {
 	readonly accentSource: AccentSource;
 	/** In focus mode, the line being written is kept at the middle of the view, as on a typewriter. */
 	readonly typewriterScroll: boolean;
+	/** The user's own keyboard shortcuts for the menu's commands. */
+	readonly shortcuts: Shortcuts;
 	/** Whom the app was set up for (the first start's question); `""` until asked. */
 	readonly role: UserRole | "";
 	readonly navigation: boolean;
@@ -329,6 +334,7 @@ export const DEFAULT_SETTINGS: Settings = {
 	density: "standard",
 	accentSource: "palette",
 	typewriterScroll: true,
+	shortcuts: {},
 	role: "",
 	...DEFAULT_TYPOGRAPHY,
 	navigation: true,
@@ -685,7 +691,15 @@ export interface SessionSnapshot {
 	/** Tab ids in the tab strip's order. */
 	readonly order: readonly string[];
 	readonly active: string | null;
+	readonly split?: SplitState;
 	readonly tabs: Readonly<Record<string, SessionTab>>;
+}
+
+/** Two documents side by side: the tabs on each side, and how much of the width the left one has (0–1). */
+export interface SplitState {
+	readonly left: string;
+	readonly right: string;
+	readonly share: number;
 }
 
 export interface SessionTab {
@@ -707,6 +721,7 @@ export interface Startup {
 	/** One entry per tab; the last one is the active tab unless `active` says another. */
 	readonly documents: readonly TabDocument[];
 	readonly active?: string;
+	readonly split?: SplitState;
 	/** URL scheme that serves document-relative images. */
 	readonly documentScheme: string;
 	/**
@@ -946,6 +961,12 @@ export const COMMANDS = [
 	"link",
 	"divider",
 	"code-block",
+	"formula",
+	"formula-block",
+	"mermaid",
+	"toc",
+	"insert-date",
+	"insert-template",
 	"quote",
 	"task-list",
 	"bold",
@@ -986,6 +1007,9 @@ export const COMMANDS = [
 	"quick-open",
 	"search-folder",
 	"find-in-files",
+	"replace-in-files",
+	"split-view",
+	"split-other",
 	"search-everywhere",
 	"version-history",
 	"confluence-attachments",
@@ -1118,6 +1142,14 @@ export interface KalemBridge {
 	recentFiles(): Promise<readonly string[]>;
 	/** The application menu's commands, for the command palette. */
 	paletteCommands(): Promise<readonly PaletteCommand[]>;
+	/** The menu's commands with their keyboard shortcuts. */
+	shortcuts(): Promise<readonly ShortcutInfo[]>;
+	/** While the user presses new keys for a command, shortcuts do nothing. */
+	recordShortcut(on: boolean): void;
+	/** The settings in a file; its path, or `null` when cancelled. */
+	settingsExport(): Promise<string | null>;
+	/** Settings from a file, after the user saw what changes; whether anything did. */
+	settingsImport(): Promise<boolean>;
 	/** Runs one of them, in this window. */
 	runPaletteCommand(id: string): void;
 	importWord(): Promise<void>;
@@ -1299,7 +1331,7 @@ export interface KalemBridge {
 	/** The tab now lives in another window; drop it without asking. */
 	onTabMoved(handler: (tabId: string) => void): () => void;
 	/** The tab menu asked for something to be done with a tab. */
-	onTabMenu(handler: (tabId: string, action: "move" | "close") => void): () => void;
+	onTabMenu(handler: (tabId: string, action: "beside" | "move" | "close") => void): () => void;
 	pathForFile(file: File): string;
 
 	onCommand(handler: (command: Command) => void): () => void;
@@ -1307,7 +1339,7 @@ export interface KalemBridge {
 	/** A tab's file was renamed (or its folder was): it now saves to `path`. */
 	onDocumentMoved(handler: (tabId: string, path: string) => void): () => void;
 	/** A file the tab's unsaved text may link to was renamed; `before` is where the tab's own file was. */
-	onRelink(handler: (tabId: string, before: string, rename: Rename) => void): () => void;
+	onRelink(handler: (tabId: string, before: string, moves: readonly Rename[]) => void): () => void;
 	onActivateTab(handler: (tabId: string) => void): () => void;
 	/** The main process wants a tab saved (while closing the window). */
 	onSaveRequest(handler: (tabId: string) => void): () => void;
@@ -1334,6 +1366,19 @@ export interface KalemBridge {
 	searchWorkspace(query: string): Promise<SearchResult>;
 	/** Find in Files over the open folders; a newer call stops the one before it. */
 	findInFiles(query: FindQuery): Promise<FindResult>;
+	/**
+	 * Replaces every match in the open folders' files, after asking, or only
+	 * the one at `target`. Files with unsaved text in a tab are left out.
+	 * One that `continues` the replacement before it is undone together with it.
+	 */
+	replaceInFiles(
+		query: FindQuery,
+		replacement: string,
+		target: ReplaceTarget | null,
+		continues: boolean,
+	): Promise<ReplaceResult>;
+	/** Puts the replaced files back, except those changed since. */
+	undoReplaceInFiles(): Promise<ReplaceResult>;
 	/** Where a name in code is declared, or used; `null` when there is no name to follow. */
 	followSymbol(query: SymbolQuery): Promise<SymbolResult | null>;
 	/** Lines around `line` of a file in the open folders; `null` outside them. */
@@ -1346,6 +1391,12 @@ export interface KalemBridge {
 	createInWorkspace(parent: string, name: string, kind: "file" | "folder"): Promise<string>;
 	/** Renames a file or folder of the shown folders; returns its new path. */
 	renameInWorkspace(path: string, name: string): Promise<string>;
+	/**
+	 * Moves a file or folder into another of the shown folders after asking,
+	 * its links with it; without `folder` that is asked for too. Returns the
+	 * new path, `null` when the user said no.
+	 */
+	moveInWorkspace(path: string, folder: string | null): Promise<string | null>;
 	/** Moves a file or folder of the shown folders to the recycle bin, once the user agrees; `true` when it went. */
 	trashInWorkspace(path: string): Promise<boolean>;
 	/** Shows a file or folder in the system's file manager. */
@@ -1479,6 +1530,8 @@ export interface KalemBridge {
 	specStatus(name: string, text: string): Promise<readonly SpecSummary[]>;
 	/** A new tab with a document made from the template. */
 	templateNew(id: string): Promise<void>;
+	/** The document a template makes, as Markdown. */
+	templateText(id: string, title: string): Promise<string>;
 	/** Opens a template's file in a tab to edit it. */
 	templateOpen(id: string): Promise<void>;
 	/** A personal copy of the template, opened to edit. */
@@ -1571,6 +1624,10 @@ export const CHANNEL = {
 	openPath: "kalem:open-path",
 	recentFiles: "kalem:recent-files",
 	paletteCommands: "kalem:palette-commands",
+	shortcuts: "kalem:shortcuts",
+	recordShortcut: "kalem:record-shortcut",
+	settingsExport: "kalem:settings-export",
+	settingsImport: "kalem:settings-import",
 	runPaletteCommand: "kalem:run-palette-command",
 	importWord: "kalem:import-word",
 	importConfluence: "kalem:import-confluence",
@@ -1682,12 +1739,15 @@ export const CHANNEL = {
 	closeFolder: "kalem:close-folder",
 	searchWorkspace: "kalem:search-workspace",
 	findInFiles: "kalem:find-in-files",
+	replaceInFiles: "kalem:replace-in-files",
+	undoReplaceInFiles: "kalem:undo-replace-in-files",
 	followSymbol: "kalem:follow-symbol",
 	previewFile: "kalem:preview-file",
 	workspaceFiles: "kalem:workspace-files",
 	workspaceHeadings: "kalem:workspace-headings",
 	createInWorkspace: "kalem:create-in-workspace",
 	renameInWorkspace: "kalem:rename-in-workspace",
+	moveInWorkspace: "kalem:move-in-workspace",
 	trashInWorkspace: "kalem:trash-in-workspace",
 	revealInFolder: "kalem:reveal-in-folder",
 	openWithSystem: "kalem:open-with-system",
@@ -1755,6 +1815,7 @@ export const CHANNEL = {
 	localNotes: "kalem:local-notes",
 	setLocalNotes: "kalem:set-local-notes",
 	templateNew: "kalem:template-new",
+	templateText: "kalem:template-text",
 	templateOpen: "kalem:template-open",
 	templateCopy: "kalem:template-copy",
 	templateDelete: "kalem:template-delete",

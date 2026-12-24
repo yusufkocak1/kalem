@@ -5,6 +5,8 @@ import type { Command, PaletteCommand, Settings, TabDocument } from "../shared/b
 import { CHANNEL, COMMANDS, PAGE_SIZES } from "../shared/bridge.js";
 import type { Lang, Strings } from "../shared/i18n.js";
 import { format } from "../shared/i18n.js";
+import type { ShortcutInfo } from "../shared/shortcuts.js";
+import { normalShortcut, pressedShortcut, shownShortcut } from "../shared/shortcuts.js";
 import { QUICK_NOTE_SHORTCUT } from "./tray.js";
 import type { AppWindow, WindowManager } from "./windows.js";
 
@@ -60,6 +62,124 @@ function send(ctx: MenuContext, command: Command): Click {
 	};
 	SENT.set(click, command);
 	return click;
+}
+
+/** The menu's own shortcuts, before the user's, by the item's id. */
+const INITIAL = new Map<string, { readonly keys: string; readonly editor: boolean }>();
+/** Keys the text or its undo depends on: these stay as they are. */
+const FIXED: ReadonlySet<string> = new Set([
+	"command:undo",
+	"command:redo",
+	"command:paste-plain",
+	"command:indent",
+	"command:outdent",
+]);
+
+/** The shortcut of a command: the user's, or Kalem's; empty for none. */
+export function shortcutOf(id: string, settings: Settings, initial: string): string {
+	return FIXED.has(id) ? initial : (settings.shortcuts[id] ?? initial);
+}
+
+/** Puts the user's shortcuts on the items, and keeps what they had for the Settings window. */
+function withShortcuts(
+	items: MenuItemConstructorOptions[],
+	settings: Settings,
+): MenuItemConstructorOptions[] {
+	return items.map((item) => {
+		if (Array.isArray(item.submenu))
+			return { ...item, submenu: withShortcuts(item.submenu, settings) };
+		const id = item.id ?? "";
+		if (!/^(command|item):/.test(id)) return item;
+		const initial = String(item.accelerator ?? "");
+		if (initial !== "" || !INITIAL.has(id)) {
+			INITIAL.set(id, {
+				keys: initial === "" ? "" : (normalShortcut(initial, isMac) ?? initial),
+				editor: item.registerAccelerator === false && id !== "item:quick-note",
+			});
+		}
+		const own = FIXED.has(id) ? undefined : settings.shortcuts[id];
+		if (own === undefined) return item;
+		const { accelerator: _accelerator, registerAccelerator, ...rest } = item;
+		if (own === "") return rest;
+		return {
+			...rest,
+			accelerator: own,
+			...(id === "item:quick-note" && registerAccelerator !== undefined
+				? { registerAccelerator }
+				: {}),
+		};
+	});
+}
+
+/** The menu's commands with their shortcuts, for the Settings window: each once. */
+export function shortcutList(): ShortcutInfo[] {
+	const found = new Map<string, ShortcutInfo>();
+	const walk = (items: readonly Electron.MenuItem[], path: string[]): void => {
+		for (const item of items) {
+			const label = item.label.replace(/&/g, "");
+			if (item.submenu) {
+				walk(item.submenu.items, [...path, label]);
+				continue;
+			}
+			const id = item.id ?? "";
+			const initial = INITIAL.get(id);
+			if (initial === undefined || !item.visible) continue;
+			const keys = item.accelerator ? String(item.accelerator) : "";
+			// A command may be in two menus: the entry with its shortcut stands for both.
+			if (found.has(id) && keys === "") continue;
+			found.set(id, {
+				id,
+				label,
+				group: path.join(" › "),
+				keys: keys === "" ? "" : (normalShortcut(keys, isMac) ?? keys),
+				initial: initial.keys,
+				fixed: FIXED.has(id),
+			});
+		}
+	};
+	walk(Menu.getApplicationMenu()?.items ?? [], []);
+	return [...found.values()];
+}
+
+/**
+ * Runs the command the user gave these keys to, before the page sees them:
+ * the editor and the text fields have shortcuts of their own, which may be
+ * the same. Keys the user took from a command the editor runs itself do
+ * nothing. Whether the key press was one of these.
+ */
+export function runShortcut(
+	input: Electron.Input,
+	settings: Settings,
+	window: BrowserWindow,
+): boolean {
+	const { shortcuts } = settings;
+	const changed = Object.keys(shortcuts);
+	if (changed.length === 0) return false;
+	const keys = pressedShortcut(
+		{
+			key: input.key,
+			code: input.code,
+			ctrl: input.control,
+			alt: input.alt,
+			shift: input.shift,
+			meta: input.meta,
+		},
+		isMac,
+	);
+	if (keys === null) return false;
+	const id = changed.find((each) => shortcuts[each] === keys && !FIXED.has(each));
+	if (id !== undefined) {
+		// With the tray on, the quick note's is the system's to run.
+		if (id === "item:quick-note" && settings.tray) return false;
+		const item = Menu.getApplicationMenu()?.getMenuItemById(id);
+		if (item?.enabled === true) item.click(undefined, window, window.webContents);
+		return item !== null && item !== undefined;
+	}
+	const left = changed.some((each) => {
+		const initial = INITIAL.get(each);
+		return initial?.editor === true && initial.keys === keys;
+	});
+	return left && !shortcutList().some((each) => each.keys === keys);
 }
 
 /**
@@ -239,7 +359,12 @@ export function fileMenuTemplate(ctx: MenuContext): MenuItemConstructorOptions[]
 		},
 		{ type: "separator" },
 		{ label: t.closeTab, accelerator: "CmdOrCtrl+W", click: send(ctx, "close-tab") },
-		{ label: t.closeWindow, accelerator: "CmdOrCtrl+Shift+W", role: "close" },
+		{
+			label: t.closeWindow,
+			id: "item:close-window",
+			accelerator: "CmdOrCtrl+Shift+W",
+			role: "close",
+		},
 		...(isMac ? [] : [{ label: t.quit, role: "quit" } satisfies MenuItemConstructorOptions]),
 	];
 }
@@ -406,6 +531,11 @@ function menuTemplate(ctx: MenuContext): MenuItemConstructorOptions[] {
 					accelerator: "CmdOrCtrl+Shift+F",
 					click: send(ctx, "find-in-files"),
 				},
+				{
+					label: t.replaceInFiles,
+					accelerator: "CmdOrCtrl+Shift+R",
+					click: send(ctx, "replace-in-files"),
+				},
 				{ label: t.searchEverywhere, click: send(ctx, "search-everywhere") },
 			],
 		},
@@ -415,6 +545,7 @@ function menuTemplate(ctx: MenuContext): MenuItemConstructorOptions[] {
 				{ label: `${t.image}…`, click: send(ctx, "image") },
 				{ label: `${t.attachFile}…`, click: send(ctx, "attach-file") },
 				{ label: t.diagramInsert, click: send(ctx, "diagram") },
+				{ label: t.diagramWritten, click: send(ctx, "mermaid") },
 				{ label: t.table, click: send(ctx, "table") },
 				{ label: `${t.link}…`, ...editorShortcut("CmdOrCtrl+K"), click: send(ctx, "link") },
 				{ type: "separator" },
@@ -422,6 +553,12 @@ function menuTemplate(ctx: MenuContext): MenuItemConstructorOptions[] {
 				{ label: t.codeBlock, click: send(ctx, "code-block") },
 				{ label: t.quote, click: send(ctx, "quote") },
 				{ label: t.taskList, click: send(ctx, "task-list") },
+				{ type: "separator" },
+				{ label: t.formulaInline, click: send(ctx, "formula") },
+				{ label: t.formulaBlock, click: send(ctx, "formula-block") },
+				{ label: t.toc, click: send(ctx, "toc") },
+				{ label: t.insertDate, click: send(ctx, "insert-date") },
+				{ label: `${t.insertTemplate}…`, click: send(ctx, "insert-template") },
 				{ type: "separator" },
 				{ label: t.noteNewMenu, accelerator: "CmdOrCtrl+Alt+M", click: send(ctx, "note-new") },
 				{ label: t.notePrevious, click: send(ctx, "note-previous") },
@@ -518,6 +655,8 @@ function menuTemplate(ctx: MenuContext): MenuItemConstructorOptions[] {
 					checked: settings.notesAligned,
 					click: () => ctx.changeSettings({ notesAligned: !settings.notesAligned }),
 				},
+				{ label: t.splitView, accelerator: "CmdOrCtrl+Shift+Y", click: send(ctx, "split-view") },
+				{ label: t.splitOther, accelerator: "F6", click: send(ctx, "split-other") },
 				{ label: t.focusMode, accelerator: "CmdOrCtrl+Shift+Alt+F", click: send(ctx, "focus") },
 				{
 					label: t.typewriterScroll,
@@ -543,18 +682,21 @@ function menuTemplate(ctx: MenuContext): MenuItemConstructorOptions[] {
 				{
 					label: t.ribbonSimple,
 					type: "checkbox",
+					id: "item:ribbon-simple",
 					accelerator: "CmdOrCtrl+F1",
 					checked: settings.ribbonSimple,
 					click: () => ctx.changeSettings({ ribbonSimple: !settings.ribbonSimple }),
 				},
 				{
 					label: t.lineNumbersDocuments,
+					id: "item:line-numbers",
 					type: "checkbox",
 					checked: settings.lineNumbers,
 					click: () => ctx.changeSettings({ lineNumbers: !settings.lineNumbers }),
 				},
 				{
 					label: t.lineNumbersCode,
+					id: "item:code-line-numbers",
 					type: "checkbox",
 					checked: settings.codeLineNumbers,
 					click: () => ctx.changeSettings({ codeLineNumbers: !settings.codeLineNumbers }),
@@ -567,6 +709,7 @@ function menuTemplate(ctx: MenuContext): MenuItemConstructorOptions[] {
 				{ type: "separator" },
 				{
 					label: t.spellCheck,
+					id: "item:spell-check",
 					type: "checkbox",
 					checked: settings.spellCheck,
 					click: () => ctx.changeSettings({ spellCheck: !settings.spellCheck }),
@@ -648,6 +791,7 @@ function extensionMenuItems(ctx: MenuContext): MenuItemConstructorOptions[] {
 		const items = byExtension.get(command.extension) ?? [];
 		items.push({
 			label: command.title,
+			id: `item:extension.${command.extension}.${command.command}`,
 			click: () => ctx.runExtensionCommand(command.extension, command.command),
 		});
 		byExtension.set(command.extension, items);
@@ -660,7 +804,9 @@ function extensionMenuItems(ctx: MenuContext): MenuItemConstructorOptions[] {
 }
 
 export function installMenu(ctx: MenuContext): void {
-	Menu.setApplicationMenu(Menu.buildFromTemplate(nameCommands(menuTemplate(ctx))));
+	Menu.setApplicationMenu(
+		Menu.buildFromTemplate(withShortcuts(nameCommands(menuTemplate(ctx)), ctx.settings)),
+	);
 }
 
 function caseMenuTemplate(ctx: MenuContext): MenuItemConstructorOptions[] {
@@ -679,7 +825,7 @@ function caseMenuTemplate(ctx: MenuContext): MenuItemConstructorOptions[] {
 }
 
 export function popupCaseMenu(ctx: MenuContext, win: AppWindow, x: number, y: number): void {
-	Menu.buildFromTemplate(caseMenuTemplate(ctx)).popup({
+	Menu.buildFromTemplate(withShortcuts(nameCommands(caseMenuTemplate(ctx)), ctx.settings)).popup({
 		window: win.window,
 		x: Math.round(x),
 		y: Math.round(y),
@@ -694,9 +840,10 @@ export function popupTabMenu(
 	y: number,
 ): void {
 	const { t } = ctx;
-	const action = (name: "move" | "close") => () =>
+	const action = (name: "beside" | "move" | "close") => () =>
 		win.window.webContents.send(CHANNEL.tabMenu, tabId, name);
 	Menu.buildFromTemplate([
+		{ label: t.tabOpenBeside, click: action("beside") },
 		{ label: t.moveTabToWindow, enabled: win.tabs.size > 1, click: action("move") },
 		{ type: "separator" },
 		{ label: t.closeTab, click: action("close") },
@@ -704,7 +851,7 @@ export function popupTabMenu(
 }
 
 export function popupFileMenu(ctx: MenuContext, win: AppWindow, x: number, y: number): void {
-	Menu.buildFromTemplate(fileMenuTemplate(ctx)).popup({
+	Menu.buildFromTemplate(withShortcuts(nameCommands(fileMenuTemplate(ctx)), ctx.settings)).popup({
 		window: win.window,
 		x: Math.round(x),
 		y: Math.round(y),
@@ -714,6 +861,7 @@ export function popupFileMenu(ctx: MenuContext, win: AppWindow, x: number, y: nu
 /** Electron shows no context menu by default, so spelling suggestions need one. */
 export function popupContextMenu(
 	t: Strings,
+	settings: Settings,
 	contents: WebContents,
 	params: Electron.ContextMenuParams,
 ): void {
@@ -752,13 +900,14 @@ export function popupContextMenu(
 	} else if (params.selectionText.trim() !== "") {
 		items.push({ label: t.copy, role: "copy" });
 	}
+	const noteKeys = shortcutOf("command:note-new", settings, "CmdOrCtrl+Alt+M");
 	// A note of the user's own on the words: read-only documents take them too.
 	if (params.isEditable || params.selectionText.trim() !== "") {
 		items.push(
 			{ type: "separator" },
 			{
 				label: t.noteNewMenu,
-				accelerator: "CmdOrCtrl+Alt+M",
+				...(noteKeys === "" ? {} : { accelerator: noteKeys }),
 				click: () => contents.send(CHANNEL.command, "note-new" satisfies Command),
 			},
 		);
@@ -767,16 +916,6 @@ export function popupContextMenu(
 	if (items.length === 0) return;
 	const window = BrowserWindow.fromWebContents(contents);
 	Menu.buildFromTemplate(items).popup(window === null ? {} : { window });
-}
-
-/** An accelerator as the menu shows it on this system: "Ctrl+Shift+S", "Cmd+Shift+S". */
-function shownAccelerator(accelerator: string | null | undefined): string {
-	if (accelerator === undefined || accelerator === null) return "";
-	return accelerator
-		.replace(/CommandOrControl|CmdOrCtrl/g, isMac ? "Cmd" : "Ctrl")
-		.replace(/\bCommand\b/g, "Cmd")
-		.replace(/\bControl\b/g, "Ctrl")
-		.replace(/\bPlus\b/g, "+");
 }
 
 /**
@@ -804,7 +943,7 @@ export function paletteCommands(): PaletteCommand[] {
 				id: [...ids, index].join("."),
 				label: recent ?? label,
 				group: path.join(" › "),
-				accelerator: shownAccelerator(item.accelerator),
+				accelerator: shownShortcut(item.accelerator ?? "", isMac),
 				checked: item.type === "checkbox" || item.type === "radio" ? item.checked : null,
 				action: actionOf(own, item.role),
 				path: recent,

@@ -1,7 +1,17 @@
-import type { FilePreview, FindMatch, FindQuery, FindResult } from "../shared/find.js";
+import type {
+	FilePreview,
+	FindMatch,
+	FindQuery,
+	FindResult,
+	KeptFile,
+	ReplaceResult,
+	ReplaceTarget,
+} from "../shared/find.js";
 import { lineMatcher } from "../shared/find.js";
 import type { Strings } from "../shared/i18n.js";
 import { format } from "../shared/i18n.js";
+import type { LineReplacer } from "../shared/replace.js";
+import { lineReplacer } from "../shared/replace.js";
 import { el } from "./dom.js";
 import { icon } from "./icons.js";
 import { createMatchPreview, matchRow } from "./match-list.js";
@@ -11,6 +21,15 @@ export interface FindInFilesOptions {
 	readonly lang: string;
 	find(query: FindQuery): Promise<FindResult>;
 	preview(path: string, line: number): Promise<FilePreview | null>;
+	/** Replaces the match at `target`, or all of them; see the bridge. */
+	replace(
+		query: FindQuery,
+		replacement: string,
+		target: ReplaceTarget | null,
+		continues: boolean,
+	): Promise<ReplaceResult>;
+	undoReplace(): Promise<ReplaceResult>;
+	readonly mac: boolean;
 	/** Opens the file with the match selected. */
 	open(match: FindMatch): void;
 	/** Whether any folder is open to search. */
@@ -18,8 +37,11 @@ export interface FindInFilesOptions {
 }
 
 export interface FindInFiles {
-	/** Opens the window; `text` (the selection) starts the search when given. */
-	show(text?: string): Promise<void>;
+	/**
+	 * Opens the window; `text` (the selection) starts the search when given,
+	 * `replacing` shows the field to replace with.
+	 */
+	show(text?: string, replacing?: boolean): Promise<void>;
 }
 
 const SEARCH_DELAY = 180;
@@ -108,11 +130,72 @@ export function createFindInFiles(options: FindInFilesOptions): FindInFiles {
 		wholeWords: toggleButton("wholeWords", "W", t.findWholeWords),
 		regex: toggleButton("regex", ".*", t.findRegex),
 	};
+	const replaceToggle = el("button", {
+		class: "fif-toggle fif-replace-toggle",
+		attrs: {
+			type: "button",
+			title: t.replaceInFilesTitle,
+			"aria-label": t.replaceInFilesTitle,
+			"aria-pressed": "false",
+		},
+		children: [icon("replace")],
+	});
+	const replaceInput = el("input", {
+		class: "fif-replace-input",
+		attrs: {
+			type: "text",
+			placeholder: t.textReplacePlaceholder,
+			"aria-label": t.textReplacePlaceholder,
+			spellcheck: "false",
+		},
+	});
+	const replaceOne = el("button", {
+		class: "button small",
+		text: t.replace,
+		attrs: { type: "button", title: `${t.replaceOneHint} (Enter)` },
+	});
+	const replaceAll = el("button", {
+		class: "button small primary",
+		text: t.replaceAll,
+		attrs: { type: "button", title: `${t.replaceAll} (${options.mac ? "Cmd" : "Ctrl"}+Enter)` },
+	});
+	const replaceField = el("div", {
+		class: "fif-replace",
+		attrs: { hidden: "" },
+		children: [
+			el("label", {
+				class: "fif-field",
+				children: [
+					el("span", {
+						class: "fif-field-icon",
+						attrs: { "aria-hidden": "true" },
+						children: [icon("replace")],
+					}),
+					replaceInput,
+				],
+			}),
+			replaceOne,
+			replaceAll,
+		],
+	});
+	const doneText = el("span");
+	const undoButton = el("button", {
+		class: "button small",
+		text: t.replaceUndo,
+		attrs: { type: "button" },
+	});
+	const done = el("p", {
+		class: "fif-done",
+		attrs: { role: "status", hidden: "" },
+		children: [doneText, undoButton],
+	});
+	const title = el("strong", { class: "fif-title", text: t.findInFilesTitle });
 	const list = el("ul", {
 		class: "fif-list",
 		attrs: { role: "listbox", id: "fif-list", "aria-label": t.findInFilesTitle },
 	});
 	const message = el("p", { class: "fif-message" });
+	const hints = el("p", { class: "fif-hints", text: t.findHints });
 	const preview = createMatchPreview(options.preview);
 	const dialog = el("dialog", {
 		class: "find-in-files",
@@ -121,7 +204,7 @@ export function createFindInFiles(options: FindInFilesOptions): FindInFiles {
 			el("div", {
 				class: "fif-head",
 				children: [
-					el("strong", { class: "fif-title", text: t.findInFilesTitle }),
+					title,
 					summary,
 					el("label", {
 						class: "fif-mask-field",
@@ -141,11 +224,14 @@ export function createFindInFiles(options: FindInFilesOptions): FindInFiles {
 					toggles.matchCase,
 					toggles.wholeWords,
 					toggles.regex,
+					replaceToggle,
 				],
 			}),
+			replaceField,
+			done,
 			el("div", { class: "fif-results", children: [message, list] }),
 			preview.element,
-			el("p", { class: "fif-hints", text: t.findHints }),
+			hints,
 		],
 	});
 	document.body.append(dialog);
@@ -245,15 +331,30 @@ export function createFindInFiles(options: FindInFilesOptions): FindInFiles {
 		render();
 	}
 
-	function row(match: FindMatch, index: number): HTMLElement {
-		const item = matchRow(match, `fif-${index}`, index === selected);
+	function row(
+		match: FindMatch,
+		index: number,
+		replacer: LineReplacer | null = shownReplacer(),
+	): HTMLElement {
+		const item = matchRow(
+			match,
+			`fif-${index}`,
+			index === selected,
+			replacer?.(match.text, {
+				column: match.column - match.offset,
+				length: match.length,
+			}) ?? null,
+		);
 		item.addEventListener("click", () => select(index));
 		item.addEventListener("dblclick", () => choose(index));
 		return item;
 	}
 
 	function render(): void {
-		list.replaceChildren(...matches.map(row));
+		const replacer = shownReplacer();
+		list.replaceChildren(...matches.map((match, index) => row(match, index, replacer)));
+		replaceOne.disabled = matches.length === 0 || busy;
+		replaceAll.disabled = matches.length === 0 || busy;
 		input.setAttribute("aria-activedescendant", matches.length > 0 ? `fif-${selected}` : "");
 		showPreview();
 	}
@@ -284,6 +385,108 @@ export function createFindInFiles(options: FindInFilesOptions): FindInFiles {
 		dialog.close();
 		options.open(match);
 	}
+
+	// --- Replace ---
+
+	let busy = false;
+	/** Matches replaced since the window opened: "Undo" puts all of them back. */
+	let replacedCount = 0;
+
+	const replacing = (): boolean => replaceField.hidden === false;
+
+	/** What takes a match's place, for the list; `null` when only searching. */
+	function shownReplacer(): LineReplacer | null {
+		return replacing() ? lineReplacer(query(), replaceInput.value) : null;
+	}
+
+	function showReplacing(on: boolean): void {
+		replaceField.hidden = !on;
+		replaceToggle.setAttribute("aria-pressed", String(on));
+		title.textContent = on ? t.replaceInFilesTitle : t.findInFilesTitle;
+		hints.textContent = on ? t.replaceHints : t.findHints;
+	}
+
+	const WHY: Readonly<Record<KeptFile["why"], string>> = {
+		unsaved: t.replaceKeptUnsaved,
+		encoding: t.replaceKeptEncoding,
+		changed: t.replaceKeptChanged,
+		failed: t.replaceKeptFailed,
+	};
+
+	function showDone(text: string, kept: readonly KeptFile[]): void {
+		const left = kept.map(({ relative, why }) => format(WHY[why], relative)).join(" · ");
+		doneText.textContent = [text, left].filter((part) => part !== "").join(" ");
+		undoButton.hidden = replacedCount === 0;
+		done.hidden = doneText.textContent === "";
+	}
+
+	async function working(work: () => Promise<void>): Promise<void> {
+		if (busy) return;
+		busy = true;
+		replaceOne.disabled = true;
+		replaceAll.disabled = true;
+		undoButton.disabled = true;
+		try {
+			await work();
+		} catch (error) {
+			showDone(error instanceof Error ? error.message : String(error), []);
+		} finally {
+			busy = false;
+			undoButton.disabled = false;
+			replaceOne.disabled = matches.length === 0;
+			replaceAll.disabled = matches.length === 0;
+		}
+	}
+
+	async function replace(all: boolean): Promise<void> {
+		if (!replacing()) return;
+		await searchNow();
+		const target = matches[selected];
+		if (target === undefined) return;
+		await working(async () => {
+			const { path, line, column } = target;
+			const result = await options.replace(
+				query(),
+				replaceInput.value,
+				all ? null : { path, line, column },
+				replacedCount > 0,
+			);
+			if (result.cancelled) return;
+			replacedCount += result.matches;
+			showDone(replacedCount === 0 ? "" : format(t.replaceDone, replacedCount), result.kept);
+			await searchAgain();
+		});
+	}
+
+	async function undo(): Promise<void> {
+		await working(async () => {
+			const result = await options.undoReplace();
+			replacedCount = 0;
+			showDone(format(t.replaceUndone, result.files), result.kept);
+			await searchAgain();
+		});
+	}
+
+	/** After a replacement: the list as it is now, the next match where the replaced one was. */
+	async function searchAgain(): Promise<void> {
+		const at = selected;
+		searching = search();
+		await searching;
+		select(at);
+	}
+
+	replaceToggle.addEventListener("click", () => {
+		showReplacing(!replacing());
+		render();
+		(replacing() ? replaceInput : input).focus();
+	});
+	replaceInput.addEventListener("input", () => {
+		clearTimeout(previewTimer);
+		previewTimer = setTimeout(render, PREVIEW_DELAY);
+	});
+	replaceOne.addEventListener("click", () => void replace(false));
+	replaceAll.addEventListener("click", () => void replace(true));
+	undoButton.addEventListener("click", () => void undo());
 
 	input.addEventListener("input", () => searchSoon());
 	maskInput.addEventListener("input", () => searchSoon());
@@ -324,20 +527,26 @@ export function createFindInFiles(options: FindInFilesOptions): FindInFiles {
 		if (move !== undefined) {
 			event.preventDefault();
 			select(selected + move);
-		} else if (event.key === "Enter") {
+		} else if (event.key === "Enter" && !(event.target instanceof HTMLButtonElement)) {
 			event.preventDefault();
-			void chooseWhenFound();
+			if (replacing() && (event.ctrlKey || event.metaKey)) void replace(true);
+			else if (event.target === replaceInput) void replace(false);
+			else void chooseWhenFound();
 		}
 	});
 
-	/** Enter typed before the last keystroke's search ran opens what that search finds. */
-	async function chooseWhenFound(): Promise<void> {
+	/** The search of the last keystroke, run now if it still waits. */
+	async function searchNow(): Promise<void> {
 		if (waiting) {
 			clearTimeout(searchTimer);
 			waiting = false;
 			searching = search();
 		}
 		await searching;
+	}
+
+	async function chooseWhenFound(): Promise<void> {
+		await searchNow();
 		choose(selected);
 	}
 	dialog.addEventListener("click", (event) => {
@@ -348,7 +557,10 @@ export function createFindInFiles(options: FindInFilesOptions): FindInFiles {
 	showMessage("");
 
 	return {
-		async show(text) {
+		async show(text, replace = false) {
+			showReplacing(replace);
+			replacedCount = 0;
+			showDone("", []);
 			if (text !== undefined && text !== "" && !text.includes("\n")) input.value = text;
 			if (!dialog.open) dialog.showModal();
 			input.focus();

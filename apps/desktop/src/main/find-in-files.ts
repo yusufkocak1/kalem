@@ -67,6 +67,54 @@ async function indexesOf(
 	return found.filter((index): index is FolderIndex => index !== null);
 }
 
+export interface SearchedFile {
+	readonly path: string;
+	/** As `FindMatch` has it. */
+	readonly relative: string;
+	readonly text: string;
+}
+
+/**
+ * Calls `each` with every file of the open folders that may have what is
+ * looked for, one after another, until it answers `false` or `stopped()`
+ * says a newer search took its place. Whether all of them were seen.
+ */
+export async function eachSearchedFile(
+	roots: readonly string[],
+	indexes: WorkspaceIndexes,
+	query: FindQuery,
+	each: (file: SearchedFile) => boolean | Promise<boolean>,
+	stopped: () => boolean = () => false,
+): Promise<boolean> {
+	const inMask = maskMatcher(query.mask);
+	for (const index of await indexesOf(roots, indexes)) {
+		// ripgrep is case-insensitive and blind to whole words: it may find too many, never too few.
+		const candidates = await ripgrepFiles(index, query.text, query.regex, ripgrepGlob(query.mask));
+		if (stopped()) return false;
+		const searched = index.files.filter(
+			(file) =>
+				file.size <= MAX_SEARCH_BYTES &&
+				inMask(file.path) &&
+				(candidates === null || candidates.has(file.path)),
+		);
+		for (let start = 0; start < searched.length; start += PARALLEL_FILES) {
+			if (stopped()) return false;
+			const batch = searched.slice(start, start + PARALLEL_FILES);
+			const texts = await mapLimit(batch, PARALLEL_FILES, (file) =>
+				indexes.text(join(index.root, file.path)),
+			);
+			for (const [i, text] of texts.entries()) {
+				if (text === null) continue;
+				const file = batch[i] as IndexedFile;
+				const path = join(index.root, file.path);
+				const relative = shownPath(roots, index.root, file.path);
+				if (!(await each({ path, relative, text }))) return false;
+			}
+		}
+	}
+	return true;
+}
+
 /**
  * The lines of the open folders' files that match. Stops at `MAX_MATCHES`,
  * or as soon as `stopped()` says a newer search took its place.
@@ -82,47 +130,28 @@ export async function findInFiles(
 	if (typeof matcher === "string")
 		return { matches: [], files: 0, truncated: false, error: matcher };
 	if (query.text === "") return { matches: [], files: 0, truncated: false, error: null };
-	const inMask = maskMatcher(query.mask);
 	const matches: FindMatch[] = [];
 	let files = 0;
-
-	for (const index of await indexesOf(roots, indexes)) {
-		// ripgrep is case-insensitive and blind to whole words: it may find too many, never too few.
-		const candidates = await ripgrepFiles(index, query.text, query.regex, ripgrepGlob(query.mask));
-		if (stopped()) break;
-		const searched = index.files.filter(
-			(file) =>
-				file.size <= MAX_SEARCH_BYTES &&
-				inMask(file.path) &&
-				(candidates === null || candidates.has(file.path)),
-		);
-		for (let start = 0; start < searched.length; start += PARALLEL_FILES) {
-			if (stopped()) return { matches, files, truncated: true, error: null };
-			const batch = searched.slice(start, start + PARALLEL_FILES);
-			const texts = await mapLimit(batch, PARALLEL_FILES, (file) =>
-				indexes.text(join(index.root, file.path)),
-			);
-			for (const [i, text] of texts.entries()) {
-				if (text === null) continue;
-				const file = batch[i] as IndexedFile;
-				const path = join(index.root, file.path);
-				const relative = shownPath(roots, index.root, file.path);
-				let found = false;
-				for (const [n, line] of text.split(/\r\n|\r|\n/).entries()) {
-					for (const span of matcher(line)) {
-						found = true;
-						const clipped = clipLine(line, span.column);
-						matches.push({ path, relative, line: n + 1, ...span, ...clipped });
-						if (matches.length >= MAX_MATCHES) {
-							return { matches, files: files + 1, truncated: true, error: null };
-						}
-					}
+	const all = await eachSearchedFile(
+		roots,
+		indexes,
+		query,
+		({ path, relative, text }) => {
+			const before = matches.length;
+			for (const [n, line] of text.split(/\r\n|\r|\n/).entries()) {
+				for (const span of matcher(line)) {
+					const clipped = clipLine(line, span.column);
+					matches.push({ path, relative, line: n + 1, ...span, ...clipped });
+					if (matches.length >= MAX_MATCHES) break;
 				}
-				if (found) files++;
+				if (matches.length >= MAX_MATCHES) break;
 			}
-		}
-	}
-	return { matches, files, truncated: false, error: null };
+			if (matches.length > before) files++;
+			return matches.length < MAX_MATCHES;
+		},
+		stopped,
+	);
+	return { matches, files, truncated: !all, error: null };
 }
 
 /** The open folders' files, as the index has them. */

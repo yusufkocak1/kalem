@@ -45,6 +45,7 @@ import {
 } from "../shared/findings.js";
 import type { Lang, Strings } from "../shared/i18n.js";
 import { format } from "../shared/i18n.js";
+import { literalMath, mathSpans } from "../shared/inline-math.js";
 import type { MemoryCard } from "../shared/memory.js";
 import { holdsSecret } from "../shared/memory.js";
 import type { ModeSettings } from "../shared/mode-config.js";
@@ -91,6 +92,7 @@ import type { DocumentEdits, FileEdits } from "./edit-summary.js";
 import { createEditSummary } from "./edit-summary.js";
 import type { IconName } from "./icons.js";
 import { icon } from "./icons.js";
+import { dressMath } from "./inline-math.js";
 import { MODE_ICONS } from "./mode-settings.js";
 import type { Previews } from "./previews.js";
 import type { DocumentImage } from "./prompt-images.js";
@@ -3583,8 +3585,9 @@ export function createAssistantPane(host: AssistantHost): AssistantPane {
 	function markdown(text: string, done: boolean): HTMLElement {
 		const container = el("div", { class: "assistant-markdown" });
 		// Without the document class: a reply is set in the panel's type, not the page's.
-		renderToDOM(parse(text), container, { containerClass: false });
+		renderToDOM(parse(literalMath(text)), container, { containerClass: false });
 		if (done) {
+			void drawMath(container);
 			for (const code of container.querySelectorAll<HTMLElement>("pre > code.language-mermaid")) {
 				void mermaidPreview(code);
 			}
@@ -3599,6 +3602,13 @@ export function createAssistantPane(host: AssistantHost): AssistantPane {
 			}
 		}
 		return container;
+	}
+
+	async function drawMath(container: HTMLElement): Promise<void> {
+		const sources = new Set(mathSpans(container.textContent ?? "").map((span) => span.source));
+		if (sources.size === 0) return;
+		await Promise.all([...sources].map((source) => host.previews.get("inline", source)));
+		dressMath(container, host.previews);
 	}
 
 	async function mermaidPreview(code: HTMLElement): Promise<void> {

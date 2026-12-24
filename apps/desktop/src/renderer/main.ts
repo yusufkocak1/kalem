@@ -47,8 +47,10 @@ import { rolePreset } from "../shared/roles.js";
 import type { SettingPage } from "../shared/settings-pages.js";
 import { pageLabel, pageOf } from "../shared/settings-pages.js";
 import { settingDef } from "../shared/settings-schema.js";
+import { shownShortcut } from "../shared/shortcuts.js";
 import { withColumnWidth } from "../shared/table-style.js";
 import { changeCase, collapseSpaces, nextCase } from "../shared/text-case.js";
+import { headingAt, headingsOf } from "../shared/toc.js";
 import { typographyVars } from "../shared/typography.js";
 import { createAssistantPane } from "./assistant-pane.js";
 import { createAttachmentCard } from "./attachment-card.js";
@@ -72,13 +74,21 @@ import { el, isTextFieldFocused } from "./dom.js";
 import type { EditReviewUi } from "./edit-review.js";
 import { createEditReview } from "./edit-review.js";
 import type { TableContext, TableEdit } from "./edits.js";
-import { insertDivider, insertTable, replaceTable, tableAt, toggleTaskList } from "./edits.js";
+import {
+	insertDivider,
+	insertTable,
+	replaceLineText,
+	replaceTable,
+	tableAt,
+	toggleTaskList,
+} from "./edits.js";
 import type { ExtensionPanes } from "./extension-panes.js";
 import { createExtensionPanes } from "./extension-panes.js";
 import { createFilesPane } from "./files-pane.js";
 import type { IconName } from "./icons.js";
 import { icon } from "./icons.js";
 import { createImageViewer } from "./image-viewer.js";
+import { watchMath } from "./inline-math.js";
 import { createJiraDialog } from "./jira-dialog.js";
 import { createJiraPane } from "./jira-pane.js";
 import type { LineNumbers } from "./line-numbers.js";
@@ -100,6 +110,9 @@ import { createSelectionAssistant } from "./selection-assistant.js";
 import type { ConfluenceMergePlan } from "./session.js";
 import { ipcErrorMessage, Session } from "./session.js";
 import { createSettingsDialog } from "./settings-dialog.js";
+import type { SlashActions } from "./slash-items.js";
+import { insertSlashItems, SAMPLE_FORMULA } from "./slash-items.js";
+import { createSplitView } from "./split-view.js";
 import type { StartAction } from "./start-page.js";
 import { createStartPage } from "./start-page.js";
 import { createSymbolList } from "./symbol-list.js";
@@ -267,6 +280,7 @@ const filesPane = createFilesPane({
 	lang: startup.language,
 	activePath: () => session?.path ?? null,
 	open: (path, query) => void openFromFolder(path, query),
+	openBeside: (path) => void openBeside(path),
 	notify: (text) => session.notices.show({ id: "files", kind: "error", text }),
 	inform: (text) => session.notices.show({ id: "files", kind: "info", text }),
 	// The open folders are the assistant's workspace.
@@ -330,6 +344,7 @@ const attachmentsDialog = createAttachmentsDialog({
 const previews: Previews = new Previews(() => {
 	for (const tab of tabs.values()) previews.decorate(tab.canvas);
 });
+watchMath(previews);
 const confluenceDialog = createConfluenceDialog({
 	t,
 	lang: startup.language,
@@ -605,6 +620,9 @@ const findInFiles = createFindInFiles({
 	t,
 	lang: startup.language,
 	find: (query) => bridge.findInFiles(query),
+	replace: (...asked) => bridge.replaceInFiles(...asked),
+	undoReplace: () => bridge.undoReplaceInFiles(),
+	mac: startup.platform === "darwin",
 	preview: (path, line) => bridge.previewFile(path, line),
 	open: (match) =>
 		void openAtMatch(
@@ -851,10 +869,13 @@ assistantToggle.addEventListener("click", () => {
 	}
 });
 const assistantRail = el("div", { class: "assistant-rail" });
-const assistantShortcut = `${startup.platform === "darwin" ? "Cmd" : "Ctrl"}+Shift+L`;
 attachTip(
 	assistantToggle,
-	() => `${assistantToggle.getAttribute("aria-label") ?? t.assistantPane} (${assistantShortcut})`,
+	() => {
+		const label = assistantToggle.getAttribute("aria-label") ?? t.assistantPane;
+		const keys = settings.shortcuts["command:assistant"] ?? "CmdOrCtrl+Shift+L";
+		return keys === "" ? label : `${label} (${shownShortcut(keys, startup.platform === "darwin")})`;
+	},
 	"left",
 );
 const assistantBadge = el("span", {
@@ -1108,6 +1129,7 @@ function openSettings(page?: SettingPage): void {
 }
 
 const settingsDialog = createSettingsDialog({
+	mac: startup.platform === "darwin",
 	host: settingsHost,
 	closed: () => {
 		if (!settingsOpen) return;
@@ -1928,7 +1950,7 @@ function renderState(): void {
 
 function createTab(id: string): Tab {
 	const noticeHost = el("div", { class: "notices" });
-	const tabCanvas = el("div", { class: "kalem-theme" });
+	const tabCanvas = el("div", { class: "kalem-theme", attrs: { "data-canvas": "" } });
 	// `kalem-theme` on the page too: the source-mode textarea is a sibling of
 	// the editor and would otherwise not inherit the theme tokens.
 	const start = createStartPage({
@@ -2028,6 +2050,7 @@ function createTab(id: string): Tab {
 				dirty: tabSession.dirty,
 				path: tabSession.path,
 			});
+			splitView.refresh();
 			if (session === tabSession) {
 				renderState();
 				// Saved for the first time, or under another name: its notes go with it.
@@ -2038,6 +2061,7 @@ function createTab(id: string): Tab {
 		},
 		onConfluenceMerge: () => void showConfluenceMerge(tabSession),
 		decorateBubble: (bubble) => selectionAssistant.decorate(bubble),
+		slash: slashActions,
 		onEditorChange: () => {
 			review.changed();
 			scheduleRibbonUpdate();
@@ -2223,27 +2247,77 @@ function keepReadingPlace(desk: HTMLElement, page: HTMLElement, canvas: HTMLElem
 	observer.observe(desk);
 }
 
-function activateTab(id: string): void {
-	const tab = tabs.get(id);
-	if (tab === undefined) return;
-	// A document's tab chosen over Settings' brings the documents back.
+const splitView = createSplitView({
+	t,
+	host: deskArea,
+	active: () => session.id,
+	order: () => tabStrip.order(),
+	document: (id) => {
+		const tab = tabs.get(id);
+		return tab === undefined
+			? undefined
+			: {
+					desk: tab.desk,
+					title: tab.session.name,
+					path: tab.session.path,
+					dirty: tab.session.dirty,
+				};
+	},
+	activate: (id, focus) => {
+		activateTab(id);
+		if (focus) returnToDocument();
+	},
+	changed: () => {
+		showViews();
+		tabStrip.beside(splitView.other());
+		scheduleRibbonUpdate();
+		fitSidePanes();
+		documentMap.refresh();
+	},
+});
+
+/** The next document to arrive goes beside the active one. */
+let opensBeside = false;
+
+/** Puts the document used before beside the active one; a new one when it is alone. */
+function toggleSplitView(): void {
+	if (splitView.state() !== null) {
+		splitView.close();
+		returnToDocument();
+		return;
+	}
 	leaveSettingsTab();
 	leaveExtensionEditor();
-	if (tab.session === session) return;
+	if (splitView.openLast()) return;
+	opensBeside = true;
+	bridge.newTab();
+}
 
-	for (const other of tabs.values()) {
-		if (other === tab) continue;
-		for (const view of other.views) view.hidden = true;
-		other.session.deactivate();
+async function openBeside(path: string): Promise<void> {
+	const open = [...tabs].find(([, tab]) => tab.session.path === path)?.[0];
+	if (open !== undefined) {
+		splitView.open(open);
+		return;
 	}
-	session = tab.session;
-	canvas = tab.canvas;
-	lastSelection = "";
-	assistant.refreshSelection();
-	for (const view of tab.views) view.hidden = false;
-	session.activate();
-	localNotes.attach(tab.notes);
-	if (tab.pendingScroll !== null) {
+	opensBeside = true;
+	try {
+		await bridge.openPath(path);
+	} finally {
+		// Not a document this window shows (a picture opened by the system).
+		setTimeout(() => {
+			opensBeside = false;
+		}, 1000);
+	}
+}
+
+/** The active tab's views are on screen, and the page of the one beside it. */
+function showViews(): void {
+	const beside = splitView.other();
+	for (const [id, tab] of tabs) {
+		const active = tab.session === session;
+		for (const view of tab.views) view.hidden = !active && !(id === beside && view === tab.desk);
+		if (!active && id !== beside) continue;
+		if (tab.pendingScroll === null) continue;
 		const scroll = tab.pendingScroll;
 		tab.pendingScroll = null;
 		// Once the page is laid out.
@@ -2254,6 +2328,28 @@ function activateTab(id: string): void {
 			}),
 		);
 	}
+}
+
+function activateTab(id: string): void {
+	const tab = tabs.get(id);
+	if (tab === undefined) return;
+	// A document's tab chosen over Settings' brings the documents back.
+	leaveSettingsTab();
+	leaveExtensionEditor();
+	if (tab.session === session) return;
+
+	const before = (session as Session | undefined)?.id ?? null;
+	for (const other of tabs.values()) {
+		if (other !== tab) other.session.deactivate();
+	}
+	session = tab.session;
+	canvas = tab.canvas;
+	lastSelection = "";
+	assistant.refreshSelection();
+	splitView.follow(before, id);
+	showViews();
+	session.activate();
+	localNotes.attach(tab.notes);
 
 	tabStrip.select(id);
 	bridge.tabActivated(id);
@@ -2280,6 +2376,10 @@ function openDocument({ tabId, payload, view }: TabDocument): void {
 	tab.session.load(payload);
 	if (view !== undefined && view.scroll > 0) tab.pendingScroll = view.scroll;
 	tab.showStart();
+	if (opensBeside) {
+		opensBeside = false;
+		splitView.open(tabId);
+	}
 	activateTab(tabId);
 	profiles.documentChanged(session.path);
 	// Into the active tab too (an empty one a document replaces): the headings
@@ -2324,11 +2424,13 @@ function moveTab(id: string, at?: { x: number; y: number }): void {
 function discardTab(id: string): void {
 	const tab = tabs.get(id);
 	if (tab === undefined) return;
+	const beside = splitView.other();
+	splitView.removed(id);
 	if (tab.session === session) {
 		const order = tabStrip.order();
 		const index = order.indexOf(id);
-		const neighbour = order[index + 1] ?? order[index - 1];
-		if (neighbour !== undefined) activateTab(neighbour);
+		const next = beside ?? order[index + 1] ?? order[index - 1];
+		if (next !== undefined) activateTab(next);
 	}
 	tabs.delete(id);
 	tabStrip.remove(id);
@@ -2345,7 +2447,10 @@ function discardTab(id: string): void {
 function cycleTab(step: 1 | -1): void {
 	const order = tabStrip.order();
 	const next = order[(order.indexOf(session.id) + step + order.length) % order.length];
-	if (next !== undefined) activateTab(next);
+	if (next === undefined) return;
+	activateTab(next);
+	// The caret would stay on the other side, which is on screen still.
+	if (splitView.state() !== null) returnToDocument();
 }
 
 // --- Settings ---------------------------------------------------------------
@@ -2436,7 +2541,8 @@ function fitSidePanes(): void {
 		!assistant.element.hidden && settings.assistantPlace !== "bottom"
 			? Math.max(SIDE_PANE_MIN, assistant.element.getBoundingClientRect().width)
 			: 0;
-	const room = window.innerWidth - stripes - assistantWidth - PAGE_MIN;
+	const pages = splitView.state() === null ? PAGE_MIN : 2 * PAGE_MIN;
+	const room = window.innerWidth - stripes - assistantWidth - pages;
 	const squeeze: string[] = [];
 	const panes = [shown(left) ? "left" : null, shown(right) ? "right" : null].filter(
 		(pane): pane is string => pane !== null,
@@ -2646,6 +2752,47 @@ function edit(change: (doc: Root, caret: Caret) => EditResult | null): void {
 	editor.applyEdit(change(editor.getDocument(), caret));
 }
 
+const slashActions: SlashActions = {
+	image: () => void session.insertImages(),
+	attachFile: () => void session.attachFiles(),
+	diagram: (caret) => newDiagram(null, "", caret),
+	template: (caret) => {
+		const tab = session;
+		void templatePicker.show(async (template) => {
+			tab.insertMarkdown(await bridge.templateText(template.id, tab.name), caret);
+		});
+	},
+	formula: (caret) => selectIn(caret, caret.offset + 1, caret.offset + 1 + SAMPLE_FORMULA.length),
+	noHeadings: () => warn(t.tocNoHeadings),
+};
+const slashItems = insertSlashItems(t, startup.language, slashActions);
+
+/** The `/` menu's item, from a menu or the ribbon. */
+function insertSlash(id: string): void {
+	const item = slashItems.find((each) => each.id === id);
+	if (item !== undefined) edit(item.apply);
+}
+
+/** Selects from `from` to `to` in the line `caret` is in. */
+function selectIn(caret: Caret, from: number, to: number): void {
+	const block = session.editor.getDocument().children[caret.blockIndex];
+	const element = block?.id === undefined ? undefined : session.editor.getBlockElement(block.id);
+	const holder = element === undefined ? null : holderIn(element, caret.path);
+	if (holder !== null) selectRange(holder, from, to);
+}
+
+/** A formula at the caret, or the selected text as one. */
+function insertFormula(): void {
+	const range = session.isText || inSource() ? null : session.editor.getTextRange();
+	const caret = range === null ? null : session.editor.getCaret();
+	if (range === null || caret === null || range.from === range.to) {
+		insertSlash("formula");
+		return;
+	}
+	const text = document.getSelection()?.toString().trim() ?? "";
+	edit((doc) => replaceLineText(doc, caret, range.from, range.to, `$${text}$`));
+}
+
 /** Rewrites the selection, or the word at the caret, keeping its formatting. */
 function rewriteText(transform: (text: string) => string): void {
 	if (isTextFieldFocused() || inSource()) return;
@@ -2727,7 +2874,8 @@ const commands: Record<Command, () => void> = {
 		bridge.clipboard("paste");
 	},
 	find: () => (session.isText ? session.textView?.openFind() : session.find?.open("find")),
-	replace: () => (session.isText ? session.textView?.openFind() : session.find?.open("replace")),
+	replace: () =>
+		session.isText ? session.textView?.openFind(undefined, true) : session.find?.open("replace"),
 	image: () => void session.insertImages(),
 	"attach-file": () => void session.attachFiles(),
 	diagram: () => newDiagram(),
@@ -2736,6 +2884,12 @@ const commands: Record<Command, () => void> = {
 		if (canEdit()) session.ui?.linkPopover?.open();
 	},
 	divider: () => edit(insertDivider),
+	formula: insertFormula,
+	"formula-block": () => insertSlash("formula-block"),
+	mermaid: () => insertSlash("mermaid"),
+	toc: () => insertSlash("toc"),
+	"insert-date": () => insertSlash("date"),
+	"insert-template": () => insertSlash("template"),
 	"code-block": () => setBlock({ type: "code" }),
 	quote: () => setBlock({ type: "blockquote" }),
 	"task-list": () => edit(toggleTaskList),
@@ -2771,7 +2925,15 @@ const commands: Record<Command, () => void> = {
 	"format-code": () => (session.isText ? session.textView?.beautify() : tools.formatCode()),
 	"format-all-code": () => (session.isText ? session.textView?.beautify() : tools.formatAllCode()),
 	"quick-open": () => void quickOpen.show(),
+	"split-view": toggleSplitView,
+	"split-other": () => {
+		const other = splitView.other();
+		if (other === null) return;
+		activateTab(other);
+		returnToDocument();
+	},
 	"find-in-files": () => void findInFiles.show(selectedText()),
+	"replace-in-files": () => void findInFiles.show(selectedText(), true),
 	"search-everywhere": () => void searchEverywhere.show(),
 	"command-palette": () => void commandPalette.show(),
 	"confluence-open": () => void confluenceDialog.show(),
@@ -2871,6 +3033,10 @@ for (const document of startup.documents) openDocument(document);
 // A restored window's active tab is not always its last.
 // (`activateTab` does nothing for the tab that is active already.)
 if (startup.active !== undefined && tabs.has(startup.active)) activateTab(startup.active);
+if (startup.split !== undefined) {
+	splitView.restore(startup.split);
+	returnToDocument();
+}
 // The app's first start: whom to set it up for, once (skipped, nothing changes).
 if (startup.firstRun && settings.role === "") rolePicker.show("");
 
@@ -2900,10 +3066,16 @@ bridge.onSessionRequest(() => {
 			dirty,
 			name: tab.session.name,
 			...(dirty ? { text: tab.session.styledMarkdown(), format: tab.session.format } : {}),
-			scroll: tab.session === session ? tab.desk.scrollTop : tab.scroll,
+			scroll: tab.desk.hidden ? tab.scroll : tab.desk.scrollTop,
 		};
 	}
-	return { order: tabStrip.order(), active: session.id, tabs: result };
+	const split = splitView.state();
+	return {
+		order: tabStrip.order(),
+		active: session.id,
+		...(split === null ? {} : { split }),
+		tabs: result,
+	};
 });
 // The connections decide whether Confluence and Jira have panes; then they are filled.
 void refreshAccounts();
@@ -2918,9 +3090,11 @@ const ribbon = createAppRibbon(ribbonHost, ribbonTrailing, {
 	settings: () => settings,
 	updateSettings,
 	canEdit,
+	canReplace: () => (session.isText ? session.textView?.readOnly() === false : canEdit()),
 	inSource,
 	inCodeBlock: () => session.isText || tools.inCodeBlock(),
 	focusMode: () => app.hasAttribute("data-focus"),
+	splitView: () => splitView.state() !== null,
 	warn,
 	edit,
 	editTable,
@@ -2962,7 +3136,7 @@ bridge.onDocumentMoved((tabId, path) => {
 	tabs.get(tabId)?.session.movedTo(path);
 	refreshFiles();
 });
-bridge.onRelink((tabId, before, rename) => tabs.get(tabId)?.session.relink(before, rename));
+bridge.onRelink((tabId, before, moves) => tabs.get(tabId)?.session.relink(before, moves));
 bridge.onActivateTab(activateTab);
 bridge.onExternalChange((tabId) => void tabs.get(tabId)?.session.handleExternalChange());
 // The window is closing and the user chose to save this tab first.
@@ -2978,7 +3152,9 @@ bridge.onWorkspaceChange(() => {
 bridge.onTabMoved((id) => discardTab(id));
 bridge.onTabMenu((id, action) => {
 	if (action === "move") moveTab(id);
-	else void closeTab(id);
+	else if (action === "beside") {
+		if (!splitView.open(id)) toggleSplitView();
+	} else void closeTab(id);
 });
 // Files may have been added or renamed elsewhere.
 window.addEventListener("focus", () => {
@@ -3498,6 +3674,13 @@ createAttachmentCard({
 	manage: (name) => showAttachments(name),
 });
 
+/** A link into the document, as its table of contents has: its heading comes to the top. */
+function followHeadingLink(url: string): void {
+	const index = headingAt(headingsOf(session.editor.getDocument()), url);
+	const heading = canvas.querySelectorAll<HTMLElement>("h1, h2, h3, h4, h5, h6")[index];
+	heading?.scrollIntoView({ block: "start", behavior: "smooth" });
+}
+
 // Ctrl+click (or any click while read only) follows a link instead of editing it.
 deskArea.addEventListener(
 	"click",
@@ -3514,7 +3697,8 @@ deskArea.addEventListener(
 			return;
 		}
 		const href = link.getAttribute("href");
-		if (href !== null && href !== "") bridge.openLink(href);
+		if (href?.startsWith("#")) followHeadingLink(href);
+		else if (href !== null && href !== "") bridge.openLink(href);
 	},
 	true,
 );

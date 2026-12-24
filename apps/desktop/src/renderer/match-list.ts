@@ -6,14 +6,31 @@ import { fileType } from "./file-types.js";
 import { icon } from "./icons.js";
 import { markedText } from "./marked.js";
 
-export function matchRow(match: FindMatch, id: string, selected: boolean): HTMLElement {
+/** `replacement`, when given, is shown after the match, which it is to replace. */
+export function matchRow(
+	match: FindMatch,
+	id: string,
+	selected: boolean,
+	replacement: string | null = null,
+): HTMLElement {
 	const start = match.column - match.offset;
 	const lead = match.text.length - match.text.trimStart().length;
+	const line = markedText(
+		match.text.trim(),
+		[[start - lead, start - lead + match.length]],
+		"fif-line",
+	);
+	if (replacement !== null) {
+		line.classList.add("is-replacing");
+		line
+			.querySelector("mark")
+			?.after(el("ins", { text: replacement.replace(/\n/g, "↵").replace(/\t/g, "⇥") }));
+	}
 	const item = el("li", {
 		class: "fif-item",
 		attrs: { role: "option", id, "aria-selected": String(selected) },
 		children: [
-			markedText(match.text.trim(), [[start - lead, start - lead + match.length]], "fif-line"),
+			line,
 			el("span", {
 				class: "fif-where",
 				attrs: { title: match.relative },

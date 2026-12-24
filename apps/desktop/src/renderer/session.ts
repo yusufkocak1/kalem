@@ -1,7 +1,7 @@
 import type { Root } from "@kalem-editor/core";
 import { parse, serialize } from "@kalem-editor/core";
 import type { Caret, ClipboardPayload, EditResult, PasteInput } from "@kalem-editor/editor";
-import { Editor } from "@kalem-editor/editor";
+import { detectPasteSource, Editor } from "@kalem-editor/editor";
 import { autosavePlugin } from "@kalem-editor/plugin-autosave";
 import { codeHighlightPlugin } from "@kalem-editor/plugin-code-highlight";
 import type { FindReplacePlugin } from "@kalem-editor/plugin-find-replace";
@@ -43,6 +43,7 @@ import { DEFAULT_FORMAT, formatLabel, willConvertToUtf8 } from "../shared/encodi
 import type { Lang, Strings } from "../shared/i18n.js";
 import { format, lossLabel } from "../shared/i18n.js";
 import { IMAGE_EXTENSIONS, isEmbeddedImage, parseDataUrl, toDataUrl } from "../shared/images.js";
+import { literalMath, plainMath } from "../shared/inline-math.js";
 import type { Rename } from "../shared/moved-links.js";
 import { relinkMarkdown } from "../shared/moved-links.js";
 import {
@@ -62,6 +63,7 @@ import {
 	isPlain,
 	renderStyledHtml,
 } from "../shared/table-style.js";
+import { headingsOf, type TocHeading, withFreshToc } from "../shared/toc.js";
 import type { AtomPicker, PickerConnections } from "./atom-picker.js";
 import { createAtomPicker, pickerSlashItems } from "./atom-picker.js";
 import { decorateLocked } from "./confluence-locked.js";
@@ -69,6 +71,7 @@ import { insertImageBlock, insertLink, insertTable } from "./edits.js";
 import type { Notices } from "./notices.js";
 import type { Previews } from "./previews.js";
 import { insertReplyFragment } from "./reply-insert.js";
+import { insertSlashItems, type SlashActions } from "./slash-items.js";
 import { TableStyles } from "./table-styles.js";
 import type { TextView } from "./text-view.js";
 import { createTextView } from "./text-view.js";
@@ -104,6 +107,8 @@ export interface SessionOptions {
 	onEditorChange(): void;
 	/** A new editor's selection bubble: the app adds its own buttons to it. */
 	decorateBubble?(bubble: HTMLElement): void;
+	/** What the `/` menu's items start. */
+	readonly slash: SlashActions;
 	/** Saving found a newer version of the page on Confluence: the user may merge the two. */
 	onConfluenceMerge?(): void;
 }
@@ -120,6 +125,8 @@ export interface ConfluenceMergePlan {
 
 const MAX_UPLOAD_SIZE = 32 * 1024 * 1024;
 const AUTOSAVE_DELAY = 1500;
+/** The table of contents follows the headings once typing pauses. */
+const TOC_DELAY = 800;
 
 export function ipcErrorMessage(error: unknown): string {
 	const message = error instanceof Error ? error.message : String(error);
@@ -185,6 +192,8 @@ export class Session {
 	constructor(options: SessionOptions) {
 		this.#o = options;
 		this.#name = options.t.untitled;
+		// An input method's word is not written over; its end is a change, which waits anew.
+		options.canvas.addEventListener("compositionstart", () => clearTimeout(this.#tocTimer));
 	}
 
 	/** The document's headings, as the headings pane lists them; none for a text file. */
@@ -348,8 +357,11 @@ export class Session {
 	#text(): string {
 		if (this.#textView !== null) return this.#textView.value();
 		const editor = this.editor;
-		if (this.#tables.isEmpty) return editor.getValue();
-		return serialize(injectTableStyles(editor.getDocument(), this.#tables.styleOf));
+		return plainMath(
+			this.#tables.isEmpty
+				? editor.getValue()
+				: serialize(injectTableStyles(editor.getDocument(), this.#tables.styleOf)),
+		);
 	}
 
 	tableStyle(id: string): TableStyle {
@@ -560,6 +572,7 @@ export class Session {
 			this.#mount(extracted.markdown);
 			this.#tables.reset(this.editor.getDocument(), extracted.styles);
 			this.#tables.decorate(this.editor);
+			this.#headings = headingsOf(this.editor.getDocument());
 			this.#o.previews.decorate(this.#o.canvas);
 			decorateLocked(this.#o.canvas, this.#o.t);
 		}
@@ -642,7 +655,11 @@ export class Session {
 		});
 
 		const find = findReplacePlugin();
-		const source = sourceModePlugin({ onModeChange: () => this.#o.onEditorChange() });
+		const source = sourceModePlugin({
+			onModeChange: () => this.#o.onEditorChange(),
+			toSource: plainMath,
+			fromSource: literalMath,
+		});
 		const images = imageUploadPlugin({
 			accept: Object.keys(IMAGE_EXTENSIONS),
 			maxSize: MAX_UPLOAD_SIZE,
@@ -679,6 +696,7 @@ export class Session {
 					glyph: "▦",
 					apply: (doc, caret) => insertTable(doc, caret, 3, 3),
 				},
+				...insertSlashItems(t, language, this.#o.slash),
 			],
 		});
 		const bubble = this.#ui.bubbleToolbar?.element;
@@ -748,6 +766,7 @@ export class Session {
 
 	#unmount(): void {
 		clearTimeout(this.#autosaveTimer);
+		clearTimeout(this.#tocTimer);
 		this.#textView?.destroy();
 		this.#textView = null;
 		this.#o.canvas.removeAttribute("data-text-file");
@@ -773,10 +792,13 @@ export class Session {
 			const style = block.type === "table" ? styleOf(block) : undefined;
 			return style !== undefined && !isPlain(style);
 		});
-		if (!styled) return payload;
+		if (!styled) {
+			const { markdown } = payload;
+			return markdown === undefined ? payload : { ...payload, markdown: plainMath(markdown) };
+		}
 		return {
 			text: payload.text,
-			markdown: serialize(injectTableStyles(fragment, styleOf)).replace(/\n$/, ""),
+			markdown: plainMath(serialize(injectTableStyles(fragment, styleOf))).replace(/\n$/, ""),
 			html: renderStyledHtml(fragment, styleOf),
 		};
 	}
@@ -789,7 +811,13 @@ export class Session {
 	#pasteTables(fragment: Root, input: PasteInput, plain: boolean): Root {
 		const markdown =
 			input.markdown !== undefined && input.markdown !== "" ? input.markdown : input.text;
-		if (plain || !hasTableDirective(markdown)) return fragment;
+		if (plain) return fragment;
+		if (!hasTableDirective(markdown)) {
+			// Its formulas as they were written; the parser would take escapes out of them.
+			const source = detectPasteSource(input);
+			const literal = source === "markdown" || input.markdown ? literalMath(markdown) : markdown;
+			return literal === markdown ? fragment : parse(literal);
+		}
 		const extracted = extractTableStyles(markdown);
 		this.#tables.expectPaste(extracted.styles);
 		// The paste's change arrives synchronously; a paste that changes nothing must not leave them behind.
@@ -804,8 +832,26 @@ export class Session {
 		this.#tables.decorate(editor);
 		this.#o.previews.decorate(this.#o.canvas);
 		decorateLocked(this.#o.canvas, this.#o.t);
-		this.#refreshDirty(this.#tables.isEmpty ? value : this.#text());
+		this.#refreshDirty(this.#tables.isEmpty ? plainMath(value) : this.#text());
+		clearTimeout(this.#tocTimer);
+		this.#tocTimer = setTimeout(() => this.#refreshToc(), TOC_DELAY);
 		this.#o.onEditorChange();
+	}
+
+	#headings: readonly TocHeading[] = [];
+	#tocTimer: ReturnType<typeof setTimeout> | undefined;
+
+	/** A table of contents that listed the headings as they were lists them as they are. */
+	#refreshToc(): void {
+		clearTimeout(this.#tocTimer);
+		const editor = this.#editor;
+		if (editor === null || this.#textView !== null || editor.isReadOnly()) return;
+		if (this.#source?.isSource() === true) return;
+		const doc = editor.getDocument();
+		const before = this.#headings;
+		this.#headings = headingsOf(doc);
+		const fresh = withFreshToc(doc, before);
+		if (fresh !== null) editor.applyEdit({ doc: fresh, caret: null });
 	}
 
 	#refreshDirty(text: string): void {
@@ -853,6 +899,7 @@ export class Session {
 		const editor = this.editor;
 
 		if (this.#source?.isSource() === true) this.#source.exit();
+		this.#refreshToc();
 		if ((this.#images?.pendingUploads().length ?? 0) > 0) {
 			notices.show({ id: "save", kind: "warning", text: t.uploadPending });
 			return false;
@@ -1307,10 +1354,10 @@ export class Session {
 	}
 
 	/** The unsaved text's links to a renamed file follow it, as one edit. */
-	relink(before: string, rename: Rename): void {
+	relink(before: string, moves: readonly Rename[]): void {
 		if (this.#textView !== null || this.readOnly) return;
 		if (this.#source?.isSource() === true) this.#source.exit();
-		const { text, count } = relinkMarkdown(this.#text(), before, rename);
+		const { text, count } = relinkMarkdown(this.#text(), before, moves);
 		if (count > 0) this.replaceText(text);
 	}
 

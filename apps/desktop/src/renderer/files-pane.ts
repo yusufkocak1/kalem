@@ -23,6 +23,8 @@ export interface FilesPaneOptions {
 	activePath(): string | null;
 	/** `query` is set when the file was picked from search results. */
 	open(path: string, query?: string): void;
+	/** Beside the document that is active. */
+	openBeside(path: string): void;
 	/** Tells the user that a file operation failed. */
 	notify(text: string): void;
 	/** Tells the user that something went well. */
@@ -299,6 +301,11 @@ export function createFilesPane(options: FilesPaneOptions): FilesPane {
 		row.isRoot ? !closedRoots.has(row.path) : expanded.has(row.path);
 
 	function setOpen(row: Row, open: boolean): void {
+		setExpanded(row, open);
+		renderTree();
+	}
+
+	function setExpanded(row: Row, open: boolean): void {
 		if (row.isRoot) {
 			if (open) closedRoots.delete(row.path);
 			else closedRoots.add(row.path);
@@ -307,7 +314,6 @@ export function createFilesPane(options: FilesPaneOptions): FilesPane {
 			else expanded.delete(row.path);
 			saveExpanded();
 		}
-		renderTree();
 	}
 
 	/** The rows to show: closed folders hide what is below them. */
@@ -629,6 +635,156 @@ export function createFilesPane(options: FilesPaneOptions): FilesPane {
 		}
 	}
 
+	/** What was open below a renamed or moved folder stays open. */
+	function followExpanded(from: string, to: string): void {
+		for (const open of [...expanded]) {
+			if (open === from || open.startsWith(`${from}/`) || open.startsWith(`${from}\\`)) {
+				expanded.delete(open);
+				expanded.add(to + open.slice(from.length));
+			}
+		}
+		saveExpanded();
+	}
+
+	/** Moves an entry into `folder`; without one the user picks it. */
+	async function move(path: string, folder: string | null): Promise<void> {
+		try {
+			const to = await bridge.moveInWorkspace(path, folder);
+			if (to === null) return;
+			followExpanded(path, to);
+			if (folder !== null && !closedRoots.delete(folder)) expanded.add(folder);
+			saveExpanded();
+			selected = to;
+			await refresh();
+			focusRow(to);
+		} catch (error) {
+			failed(error);
+		}
+	}
+
+	// --- Dragging to another folder ---
+
+	let dragged: Row | null = null;
+	let dropFolder: string | null = null;
+	let openTimer: ReturnType<typeof setTimeout> | undefined;
+
+	const rowAt = (target: EventTarget | null): Row | undefined => {
+		const path = (target as Element | null)?.closest<HTMLElement>(".files-item[data-path]")?.dataset
+			.path;
+		return path === undefined ? undefined : rows.find((row) => row.path === path);
+	};
+
+	/** The folder a drop there moves into; `null` where it would change nothing or cannot be. */
+	function dropTarget(target: EventTarget | null): string | null {
+		if (dragged === null) return null;
+		const row = rowAt(target);
+		const folder =
+			row === undefined ? dragged.root.path : row.folder ? row.path : (row.parent ?? row.root.path);
+		const own = dragged.parent ?? dragged.root.path;
+		const below = folder.startsWith(`${dragged.path}/`) || folder.startsWith(`${dragged.path}\\`);
+		return folder === own || folder === dragged.path || below ? null : folder;
+	}
+
+	function markDrop(folder: string | null): void {
+		if (folder === dropFolder) return;
+		dropFolder = folder;
+		clearTimeout(openTimer);
+		list.classList.toggle("is-drop", folder !== null && !rows.some((row) => row.path === folder));
+		for (const item of list.querySelectorAll<HTMLElement>(".files-item[data-path]"))
+			item.classList.toggle("is-drop", item.dataset.path === folder);
+		const row = rows.find((candidate) => candidate.path === folder);
+		if (row === undefined || isOpen(row)) return;
+		// Held over a closed folder, it opens. Its rows are put in beside the dragged one, which must stay.
+		openTimer = setTimeout(() => {
+			const item = list.querySelector<HTMLElement>(
+				`.files-item[data-path="${CSS.escape(row.path)}"]`,
+			);
+			if (item === null || dragged === null) return;
+			setExpanded(row, true);
+			rows = visibleRows();
+			const added = rows.slice(rows.findIndex((each) => each.path === row.path) + 1);
+			const end = added.findIndex((each) => each.level <= row.level);
+			const below = end === -1 ? added : added.slice(0, end);
+			item.after(
+				...below.map((each) => rowElement(each, each.path === options.activePath(), false)),
+			);
+			item.setAttribute("aria-expanded", "true");
+			item.querySelector(".files-icon")?.replaceChildren(icon("folderOpen"));
+		}, 700);
+	}
+
+	const ghost = el("div", { class: "files-ghost", attrs: { "aria-hidden": "true" } });
+
+	/** Near the list's top or bottom edge, it scrolls. */
+	function scrollAtEdge(y: number): void {
+		const box = list.getBoundingClientRect();
+		if (y < box.top + 24) list.scrollTop -= 8;
+		else if (y > box.bottom - 24) list.scrollTop += 8;
+	}
+
+	list.addEventListener("pointerdown", (down) => {
+		const row = rowAt(down.target);
+		if (down.button !== 0 || row === undefined || row.isRoot || editing !== null) return;
+		if (list.getAttribute("role") !== "tree") return;
+		let at = { x: down.clientX, y: down.clientY };
+		let frame = 0;
+		const follow = (): void => {
+			scrollAtEdge(at.y);
+			const under = document.elementFromPoint(at.x, at.y);
+			markDrop(under !== null && list.contains(under) ? dropTarget(under) : null);
+			frame = requestAnimationFrame(follow);
+		};
+		const moved = (event: PointerEvent): void => {
+			at = { x: event.clientX, y: event.clientY };
+			if (dragged === null) {
+				if (Math.hypot(at.x - down.clientX, at.y - down.clientY) < 6) return;
+				dragged = row;
+				ghost.textContent = row.name;
+				document.body.append(ghost);
+				document.body.classList.add("files-dragging");
+				follow();
+			}
+			ghost.style.left = `${at.x + 12}px`;
+			ghost.style.top = `${at.y + 12}px`;
+		};
+		const end = (drop: boolean): void => {
+			window.removeEventListener("pointermove", moved);
+			window.removeEventListener("pointerup", up);
+			window.removeEventListener("pointercancel", cancel);
+			window.removeEventListener("blur", cancel);
+			window.removeEventListener("keydown", onKey, true);
+			if (dragged === null) return;
+			cancelAnimationFrame(frame);
+			const folder = drop ? dropFolder : null;
+			dragged = null;
+			markDrop(null);
+			ghost.remove();
+			document.body.classList.remove("files-dragging");
+			// The release is not a click on the row under it.
+			const noClick = (event: Event): void => {
+				event.preventDefault();
+				event.stopPropagation();
+			};
+			window.addEventListener("click", noClick, { capture: true, once: true });
+			setTimeout(() => window.removeEventListener("click", noClick, { capture: true }));
+			if (folder !== null) void move(row.path, folder);
+			else if (stale) void refresh();
+		};
+		const up = (): void => end(true);
+		const cancel = (): void => end(false);
+		const onKey = (event: KeyboardEvent): void => {
+			if (event.key !== "Escape" || dragged === null) return;
+			event.preventDefault();
+			event.stopPropagation();
+			end(false);
+		};
+		window.addEventListener("pointermove", moved);
+		window.addEventListener("pointerup", up);
+		window.addEventListener("pointercancel", cancel);
+		window.addEventListener("blur", cancel);
+		window.addEventListener("keydown", onKey, true);
+	});
+
 	function startRename(row: Row): void {
 		if (row.isRoot) return;
 		editing = { kind: "rename", path: row.path };
@@ -639,18 +795,7 @@ export function createFilesPane(options: FilesPaneOptions): FilesPane {
 		try {
 			const path = await bridge.renameInWorkspace(row.path, name);
 			editing = null;
-			// What was open below a renamed folder stays open.
-			for (const open of [...expanded]) {
-				if (
-					open === row.path ||
-					open.startsWith(`${row.path}/`) ||
-					open.startsWith(`${row.path}\\`)
-				) {
-					expanded.delete(open);
-					expanded.add(path + open.slice(row.path.length));
-				}
-			}
-			saveExpanded();
+			followExpanded(row.path, path);
 			selected = path;
 			await refresh();
 			focusRow(path);
@@ -695,6 +840,11 @@ export function createFilesPane(options: FilesPaneOptions): FilesPane {
 		if (!row.folder) {
 			items.push({ label: t.filesOpen, run: () => options.open(row.path), shortcut: "Enter" });
 			items.push({
+				label: t.filesOpenBeside,
+				run: () => options.openBeside(row.path),
+				shortcut: "Ctrl+Enter",
+			});
+			items.push({
 				label: t.filesOpenWithSystem,
 				run: () => void bridge.openWithSystem(row.path).catch(failed),
 			});
@@ -708,6 +858,7 @@ export function createFilesPane(options: FilesPaneOptions): FilesPane {
 			items.push(
 				null,
 				{ label: t.filesRename, run: () => startRename(row), shortcut: "F2" },
+				{ label: t.filesMoveTo, run: () => void move(row.path, null) },
 				{ label: t.filesDelete, run: () => void trash(row), shortcut: "Del", danger: true },
 			);
 		}
@@ -868,7 +1019,8 @@ export function createFilesPane(options: FilesPaneOptions): FilesPane {
 				if (row.folder) {
 					setOpen(row, !isOpen(row));
 					focusRow(row.path);
-				} else options.open(row.path);
+				} else if (event.ctrlKey || event.metaKey) options.openBeside(row.path);
+				else options.open(row.path);
 				break;
 			case "F2":
 				if (row === undefined) return;
@@ -1061,8 +1213,8 @@ export function createFilesPane(options: FilesPaneOptions): FilesPane {
 	async function refresh(): Promise<void> {
 		current = await bridge.getWorkspace();
 		options.listed?.(current);
-		// Folders change under an open menu or a name being typed (a save, the watcher): not now.
-		if (!menu.hidden || editing !== null) {
+		// Folders change under an open menu, a name being typed or a drag (a save, the watcher): not now.
+		if (!menu.hidden || editing !== null || dragged !== null) {
 			stale = true;
 			return;
 		}

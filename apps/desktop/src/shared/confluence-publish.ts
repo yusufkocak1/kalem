@@ -9,6 +9,7 @@
 import type { Heading, Image, Link, Root } from "@kalem-editor/core";
 import { parse, serialize, visit } from "@kalem-editor/core";
 import { linkedAttachment } from "./confluence-common.js";
+import { literalMath, plainMath } from "./inline-math.js";
 
 /** A file of the document that goes to the page as an attachment. */
 export interface PublishedFile {
@@ -78,7 +79,7 @@ export interface PublishPlan {
  * their own; the same file named twice is attached once.
  */
 export function publishPlan(markdown: string): PublishPlan {
-	const root = parse(markdown);
+	const root = parse(literalMath(markdown));
 	const taken = new Set<string>();
 	const byUrl = new Map<string, PublishedFile>();
 	let pasted = 0;
@@ -109,7 +110,7 @@ export function publishPlan(markdown: string): PublishPlan {
 		// The page names the attachment; a space is written as `%20`, as Kalem's own pages do.
 		if (file !== null) target.url = file.name.replace(/ /g, "%20");
 	});
-	return { markdown: serialize(root), files: [...byUrl.values()] };
+	return { markdown: plainMath(serialize(root)), files: [...byUrl.values()] };
 }
 
 /** The text of a heading, without its formatting. */
@@ -131,7 +132,7 @@ export function proposedTitle(
 	markdown: string,
 	fallback: string,
 ): { readonly title: string; readonly fromHeading: boolean; readonly rest: string } {
-	const root: Root = parse(markdown);
+	const root: Root = parse(literalMath(markdown));
 	const first = root.children[0];
 	if (first?.type === "heading" && first.depth === 1) {
 		const title = headingText(first);
@@ -139,7 +140,7 @@ export function proposedTitle(
 			return {
 				title,
 				fromHeading: true,
-				rest: serialize({ ...root, children: root.children.slice(1) }),
+				rest: plainMath(serialize({ ...root, children: root.children.slice(1) })),
 			};
 		}
 	}

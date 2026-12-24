@@ -44,6 +44,8 @@ export interface RibbonTab {
 }
 
 export interface RibbonOptions {
+	/** A button's shortcut as it is now: the user may have changed it. */
+	shortcutOf(id: string, initial: string | undefined): string | undefined;
 	readonly label: string;
 	readonly fileButton: { readonly label: string; open(x: number, y: number): void };
 	readonly quickAccess: { readonly label: string; readonly buttons: readonly RibbonButton[] };
@@ -97,9 +99,11 @@ function keepSelection(element: HTMLElement): void {
 	element.addEventListener("mousedown", (event) => event.preventDefault());
 }
 
+const titleOf = (label: string, shortcut: string | undefined): string =>
+	shortcut === undefined ? label : `${label} (${shortcut})`;
+
 export function createButton(button: RibbonButton): HTMLButtonElement {
-	const title =
-		button.shortcut === undefined ? button.label : `${button.label} (${button.shortcut})`;
+	const title = titleOf(button.label, button.shortcut);
 	const element = el("button", {
 		class: button.showLabel === true ? "ribbon-button ribbon-button-labeled" : "ribbon-button",
 		attrs: { type: "button", "data-command": button.id, title },
@@ -122,6 +126,8 @@ function refresh({ element, button }: BuiltButton): void {
 
 export function createRibbon(container: HTMLElement, options: RibbonOptions): Ribbon {
 	const buttons: BuiltButton[] = [];
+	/** The shortcuts the buttons' tips show, where they are not the first ones. */
+	const shown = new Map<string, string | undefined>();
 	const widgets: RibbonWidget[] = [];
 
 	function addButton(button: RibbonButton): HTMLButtonElement {
@@ -461,7 +467,10 @@ export function createRibbon(container: HTMLElement, options: RibbonOptions): Ri
 		arrange();
 		if (simplify !== null && options.simplify !== undefined) {
 			const label = simple ? options.simplify.fullLabel : options.simplify.simpleLabel;
-			simplify.title = `${label} (${options.simplify.shortcut})`;
+			simplify.title = titleOf(
+				label,
+				options.shortcutOf("ribbon-simple", options.simplify.shortcut),
+			);
 			simplify.setAttribute("aria-label", label);
 			simplify.setAttribute("aria-pressed", String(simple));
 		}
@@ -476,7 +485,16 @@ export function createRibbon(container: HTMLElement, options: RibbonOptions): Ri
 			if (built !== undefined) built.tab.hidden = !visible;
 			if (!visible && selected === definition.id) selectTab(options.tabs[0]?.id ?? "");
 		}
-		for (const built of buttons) refresh(built);
+		for (const built of buttons) {
+			refresh(built);
+			const { id, label, shortcut } = built.button;
+			const keys = options.shortcutOf(id, shortcut);
+			if (keys !== (shown.has(id) ? shown.get(id) : shortcut)) {
+				for (const { element, button } of buttons)
+					if (button.id === id) element.title = titleOf(label, keys);
+				shown.set(id, keys);
+			}
+		}
 		for (const widget of widgets) widget.update?.();
 	}
 
@@ -516,7 +534,7 @@ export function createRibbon(container: HTMLElement, options: RibbonOptions): Ri
 export interface StyleOption {
 	readonly id: string;
 	readonly label: string;
-	readonly shortcut?: string;
+	shortcut?(): string | undefined;
 	active(): boolean;
 	apply(): void;
 }
@@ -527,7 +545,7 @@ export function createStyleGallery(
 	enabled: () => boolean,
 ): RibbonWidget {
 	const buttons = styles.map((style) => {
-		const title = style.shortcut === undefined ? style.label : `${style.label} (${style.shortcut})`;
+		const title = titleOf(style.label, style.shortcut?.());
 		const button = el("button", {
 			class: `ribbon-style ribbon-style-${style.id}`,
 			text: style.label,
@@ -550,6 +568,7 @@ export function createStyleGallery(
 			for (const { button, style } of buttons) {
 				button.setAttribute("aria-pressed", String(style.active()));
 				button.disabled = !on;
+				button.title = titleOf(style.label, style.shortcut?.());
 			}
 		},
 	};

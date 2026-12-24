@@ -380,6 +380,18 @@ export async function createCodeEditor(options: CodeEditorOptions): Promise<Text
 			return replace(from, to, text);
 		},
 		replaceAll: (text) => replace(0, view.state.doc.length, text),
+		change(changes) {
+			if (view.state.readOnly) return false;
+			view.dispatch({
+				changes: changes.map(({ from, to, text }) => ({
+					from,
+					to,
+					insert: view.state.toText(text),
+				})),
+				userEvent: "input.replace",
+			});
+			return true;
+		},
 		caret() {
 			const { head } = view.state.selection.main;
 			const line = view.state.doc.lineAt(head);

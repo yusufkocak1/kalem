@@ -75,4 +75,20 @@ describe("buildHtmlDocument with footnotes", () => {
 		);
 		expect(html).not.toContain("[^n]");
 	});
+
+	it("draws the formulas in lines and leaves the ones that cannot be", () => {
+		const html = buildHtmlDocument({
+			markdown: "Bir $a_1 * b_1$ ve $\\bozuk$ ile $5.\n",
+			title: "t",
+			lang: "tr",
+			css: "",
+			formula: (source) => (source === "a_1 * b_1" ? "<math>çizim</math>" : null),
+		});
+		expect(html).toContain("<p>Bir <math>çizim</math> ve $\\bozuk$ ile $5.</p>");
+	});
+
+	it("gives headings the addresses a table of contents links to", () => {
+		expect(build("- [İki Söz](#iki-söz)\n\n## İki Söz\n")).toContain('<h2 id="i̇ki-söz">');
+		expect(build("## Bir\n")).toContain("<h2>Bir</h2>");
+	});
 });

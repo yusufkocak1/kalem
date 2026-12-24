@@ -41,6 +41,20 @@ describe("parseSession", () => {
 		]);
 	});
 
+	it("keeps two tabs side by side while both are there", () => {
+		const tabs = [
+			{ id: A, path: "/a.md" },
+			{ id: B, path: "/b.md" },
+		];
+		const split = (value: unknown) =>
+			parseSession({ windows: [{ tabs, split: value }] }).windows[0]?.split;
+		expect(split({ left: B, right: A, share: 0.3 })).toEqual({ left: B, right: A, share: 0.3 });
+		expect(split({ left: B, right: A })?.share).toBe(0.5);
+		expect(split({ left: A, right: A })).toBeUndefined();
+		expect(split({ left: A, right: C })).toBeUndefined();
+		expect(split("x")).toBeUndefined();
+	});
+
 	it("drops an active tab that is not among the tabs", () => {
 		const session = parseSession({ windows: [{ active: C, tabs: [{ id: A, path: "/a.md" }] }] });
 		expect(session.windows[0]?.active).toBeNull();

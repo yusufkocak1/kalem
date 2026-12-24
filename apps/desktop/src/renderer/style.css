@@ -1418,6 +1418,11 @@ button {
 	align-content: start;
 }
 
+/* A name asks for no room by itself, only for the least width a deep row gives it. */
+.files-list[role="tree"] .files-name {
+	width: 0;
+}
+
 .files-item {
 	position: relative;
 	display: flex;
@@ -1440,6 +1445,35 @@ button {
 
 .files-item.selected {
 	background: color-mix(in srgb, var(--app-accent) 10%, transparent);
+}
+
+.files-ghost {
+	position: fixed;
+	z-index: 1000;
+	max-width: 260px;
+	padding: 4px 10px;
+	border: 1px solid var(--app-border);
+	border-radius: var(--app-radius);
+	background: var(--app-raised);
+	box-shadow: var(--app-shadow);
+	color: var(--app-text);
+	font-size: var(--app-font-sm);
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+	pointer-events: none;
+}
+
+.files-dragging,
+.files-dragging * {
+	cursor: grabbing !important;
+	user-select: none;
+}
+
+.files-item.is-drop,
+.files-list.is-drop {
+	background: color-mix(in srgb, var(--app-accent) 16%, transparent);
+	box-shadow: inset 0 0 0 1px var(--app-accent);
 }
 
 .files-item:focus-visible {
@@ -1924,6 +1958,135 @@ button {
 	min-height: 0;
 }
 
+/* --- Two documents side by side (split-view.ts) -------------------------- */
+
+.desk-area[data-split] {
+	display: grid;
+	grid-template-rows: auto minmax(0, 1fr);
+	grid-template-columns: var(--split-columns);
+}
+
+.desk-area[data-split] > .desk {
+	grid-row: 2;
+	container-type: inline-size;
+	padding-inline: 14px;
+}
+
+.desk-area[data-split] > .desk:has(> .page.text-page) {
+	padding: 0;
+}
+
+.desk-area[data-split] > :is(.desk, .split-head)[data-side="left"] {
+	grid-column: 1;
+}
+
+.desk-area[data-split] > :is(.desk, .split-head)[data-side="right"] {
+	grid-column: 3;
+}
+
+.split-head {
+	display: flex;
+	grid-row: 1;
+	gap: 6px;
+	align-items: center;
+	min-width: 0;
+	padding: 3px 6px 3px 12px;
+	border-bottom: 1px solid var(--app-border);
+	background: var(--app-surface);
+	color: var(--app-muted);
+	font-size: var(--app-font-sm);
+	cursor: default;
+}
+
+.split-head[data-active] {
+	color: var(--app-text);
+	box-shadow: inset 0 2px 0 var(--app-accent);
+}
+
+.split-head-name {
+	flex: 1;
+	min-width: 0;
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+
+.split-head[data-dirty] .split-head-name::before {
+	content: "● ";
+	color: var(--app-warning);
+}
+
+.split-divider {
+	grid-row: 1 / -1;
+	grid-column: 2;
+	border-inline: 2px solid transparent;
+	background: var(--app-border);
+	background-clip: padding-box;
+	cursor: col-resize;
+	touch-action: none;
+}
+
+.split-divider:is(:hover, :focus-visible, .resizing) {
+	background-color: var(--app-accent);
+	outline: none;
+}
+
+.split-drop {
+	position: absolute;
+	inset: 6px;
+	z-index: 20;
+	border: 2px dashed var(--app-accent);
+	border-radius: var(--app-radius);
+	background: color-mix(in srgb, var(--app-accent) 12%, transparent);
+	pointer-events: none;
+}
+
+.split-drop[data-side="left"] {
+	right: 50%;
+}
+
+.split-drop[data-side="right"] {
+	left: 50%;
+}
+
+/* The heads name the documents; the map is beside the active one's scrollbar. */
+.desk-area[data-split] > .path-bar {
+	display: none;
+}
+
+.desk-area[data-split] > .doc-map {
+	grid-row: 2 / 3;
+	grid-column: 1 / 2;
+}
+
+.desk-area[data-split][data-active-side="right"] > .doc-map {
+	grid-column: 3 / 4;
+}
+
+/* One document in focus mode, and in a window with no room for two. */
+.app[data-focus] .desk-area[data-split] {
+	display: flex;
+}
+
+.app[data-focus] .desk-area[data-split] > :is(.split-head, .split-divider, .desk[data-idle]) {
+	display: none;
+}
+
+@container (max-width: 520px) {
+	.desk-area[data-split] {
+		display: flex;
+		flex-direction: column;
+	}
+
+	.desk-area[data-split] > :is(.split-divider, .desk[data-idle], .split-head:not([data-active])) {
+		display: none;
+	}
+}
+
+.doc-tab[data-beside] {
+	box-shadow: inset 0 2px 0 color-mix(in srgb, var(--app-accent) 45%, transparent);
+}
+
 /* --- Where the document is, above its page (path-bar.ts) ---------------- */
 
 .path-bar {
@@ -2205,7 +2368,7 @@ button {
 	}
 
 	/* The block handle's gutter, too: the handle may sit over the page's margin. */
-	.desk-column .page #editor.kalem-ui {
+	.desk-column .page :is(#editor, [data-canvas]).kalem-ui {
 		padding-inline-start: 1.75rem;
 	}
 }
@@ -2246,7 +2409,7 @@ button {
 	font-size: calc(16px * var(--zoom, 1));
 }
 
-.page #editor {
+.page :is(#editor, [data-canvas]) {
 	--kalem-size: var(--doc-size, 1em);
 	/* Text the assistant deleted is drawn in this size, beside a heading too (edit-review.ts). */
 	--review-body-size: var(--kalem-size, 1em);
@@ -2255,21 +2418,21 @@ button {
 	--kalem-space: var(--doc-space, 1em);
 }
 
-.app[data-doc-font] .page #editor,
+.app[data-doc-font] .page :is(#editor, [data-canvas]),
 .typography-preview[data-doc-font] {
 	--kalem-font: var(--doc-font);
 }
 
-.page #editor :is(h1, h2, h3, h4, h5, h6) {
+.page :is(#editor, [data-canvas]) :is(h1, h2, h3, h4, h5, h6) {
 	margin-top: var(--doc-heading-space, calc(var(--kalem-space) * 1.8));
 }
 
 /* The first block has nothing above it, a heading neither. */
-.page #editor > :first-child {
+.page :is(#editor, [data-canvas]) > :first-child {
 	margin-top: 0;
 }
 
-.page #editor li {
+.page :is(#editor, [data-canvas]) li {
 	margin-bottom: var(--doc-list-space, 0.25em);
 }
 
@@ -2336,8 +2499,8 @@ button {
 }
 
 /* In a .txt file a single line break is a line, not a space as in Markdown. */
-#editor[data-plain-text] > p,
-#editor[data-plain-text] li {
+:is(#editor, [data-canvas])[data-plain-text] > p,
+:is(#editor, [data-canvas])[data-plain-text] li {
 	white-space: pre-wrap;
 }
 
@@ -2347,29 +2510,29 @@ button {
  * table was squeezed into the page with its words broken ("Ad|ım"). A table
  * wider than the page now keeps its words and scrolls sideways in its box.
  */
-#editor > table th[style*="width"],
-#editor > table td[style*="width"] {
+:is(#editor, [data-canvas]) > table th[style*="width"],
+:is(#editor, [data-canvas]) > table td[style*="width"] {
 	overflow-wrap: anywhere;
 }
 
 /* Colored tables: solid header, tinted alternating rows. */
-#editor > table[data-table-color] th {
+:is(#editor, [data-canvas]) > table[data-table-color] th {
 	border-color: var(--table-color);
 	background: var(--table-color);
 	color: #fff;
 }
 
-#editor > table[data-table-color] td {
+:is(#editor, [data-canvas]) > table[data-table-color] td {
 	border-color: color-mix(in srgb, var(--table-color) 45%, var(--kalem-border));
 }
 
-#editor > table[data-table-color] tr:nth-child(odd) td {
+:is(#editor, [data-canvas]) > table[data-table-color] tr:nth-child(odd) td {
 	background: color-mix(in srgb, var(--table-color) 11%, transparent);
 }
 
 /* The pointer is on a column border that can be dragged. */
-#editor[data-column-grip],
-#editor[data-column-grip] * {
+:is(#editor, [data-canvas])[data-column-grip],
+:is(#editor, [data-canvas])[data-column-grip] * {
 	cursor: col-resize;
 }
 
@@ -2813,11 +2976,16 @@ button {
 		display: none !important;
 	}
 
+	.desk-area[data-split] > :is(.split-head, .split-divider, .desk[data-idle]) {
+		display: none;
+	}
+
 	.app,
 	.body,
 	.body-main,
 	.body-row,
 	.desk-area,
+	.desk-area[data-split],
 	.desk {
 		display: block;
 		height: auto;
@@ -4250,6 +4418,134 @@ pre[data-preview="error"]::after {
 	}
 }
 
+/* --- Shortcuts in Settings (shortcut-settings.ts) ------------------------- */
+
+.shortcut-bar {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 8px;
+	margin: 8px 0;
+}
+
+.shortcut-search {
+	flex: 1 1 220px;
+}
+
+.shortcut-group > h5 {
+	margin: 16px 0 4px;
+	color: var(--app-muted);
+	font-size: var(--app-font-sm);
+	font-weight: 600;
+}
+
+.shortcut-row {
+	border-bottom: 1px solid var(--app-border);
+}
+
+.shortcut-line {
+	display: flex;
+	align-items: center;
+	gap: 8px;
+	min-height: 36px;
+}
+
+.shortcut-name {
+	flex: 1;
+	min-width: 0;
+}
+
+.shortcut-keys {
+	min-width: 132px;
+	font-variant-numeric: tabular-nums;
+}
+
+.shortcut-keys[data-none] {
+	color: var(--app-muted);
+}
+
+.shortcut-keys[data-recording] {
+	border-color: var(--app-accent);
+	color: var(--app-accent);
+}
+
+.shortcut-reset {
+	border-color: transparent;
+	background: none;
+	color: var(--app-muted);
+}
+
+.shortcut-note {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	justify-content: flex-end;
+	gap: 8px;
+	margin: 0 0 8px;
+	color: var(--app-error);
+}
+
+/* --- Formulas in a line (inline-math.ts) --------------------------------- */
+
+/* The LaTeX is there, clipped and clear; the drawing takes the text's colour. */
+.inline-math[data-state="ready"]:not([data-open]) {
+	position: relative;
+	display: inline-block;
+	width: var(--math-width);
+	height: var(--math-height);
+	max-width: 100%;
+	overflow: hidden;
+	line-height: 1;
+	vertical-align: var(--math-depth);
+	white-space: nowrap;
+	-webkit-text-fill-color: transparent;
+}
+
+.inline-math[data-state="ready"]:not([data-open])::before {
+	position: absolute;
+	inset: 0;
+	background: currentColor;
+	content: "";
+	mask: var(--math) no-repeat left center / 100% 100%;
+	pointer-events: none;
+	print-color-adjust: exact;
+}
+
+.inline-math[data-open] {
+	position: relative;
+	border-radius: var(--app-radius-sm);
+	background: color-mix(in srgb, var(--app-accent) 10%, transparent);
+	font-family: var(--kalem-font-mono, monospace);
+	font-size: 0.92em;
+}
+
+.inline-math[data-open][data-state="ready"]::after {
+	position: absolute;
+	top: calc(100% + 6px);
+	left: 0;
+	z-index: 5;
+	box-sizing: content-box;
+	width: calc(var(--math-width) * 1.25);
+	height: calc(var(--math-height) * 1.25);
+	padding: 8px 12px;
+	border: 1px solid #d9d9d9;
+	border-radius: var(--app-radius);
+	background: #fff var(--math) no-repeat center / calc(100% - 24px) calc(100% - 16px);
+	box-shadow: var(--app-shadow);
+	content: "";
+	pointer-events: none;
+}
+
+.inline-math[data-state="error"] {
+	text-decoration: underline wavy var(--app-error);
+	text-underline-offset: 3px;
+}
+
+@media (prefers-color-scheme: dark) {
+	.inline-math[data-open][data-state="ready"]::after {
+		filter: invert(0.9) hue-rotate(180deg);
+	}
+}
+
 /* --- Confluence pane --------------------------------------------------- */
 
 .confluence-pane-space {
@@ -4846,7 +5142,7 @@ pre[data-confluence-locked]::before {
 }
 
 /* Kept inline atoms: mentions, page links, dates, inline macros. */
-#editor a[href^="#confluence-keep-"] {
+:is(#editor, [data-canvas]) a[href^="#confluence-keep-"] {
 	padding: 0 0.3em;
 	border-radius: 0.3em;
 	background: color-mix(in srgb, var(--kalem-accent) 12%, transparent);
@@ -4855,7 +5151,7 @@ pre[data-confluence-locked]::before {
 	white-space: nowrap;
 }
 
-#editor a[href^="#confluence-keep-"]::before {
+:is(#editor, [data-canvas]) a[href^="#confluence-keep-"]::before {
 	content: "";
 	display: inline-block;
 	width: 0.8em;
@@ -4869,19 +5165,19 @@ pre[data-confluence-locked]::before {
 }
 
 /* A kept atom opens with a click: it reads as something to follow. */
-#editor a[href^="#confluence-keep-"] {
+:is(#editor, [data-canvas]) a[href^="#confluence-keep-"] {
 	cursor: pointer;
 	transition: background-color 0.12s;
 }
 
-#editor a[href^="#confluence-keep-"]:hover {
+:is(#editor, [data-canvas]) a[href^="#confluence-keep-"]:hover {
 	background: color-mix(in srgb, var(--kalem-accent) 22%, transparent);
 	text-decoration: underline;
 	text-underline-offset: 0.15em;
 }
 
 /* A mention added while writing reads "@Name"; it needs no lock. */
-#editor a[href^="#confluence-keep-mention-"]::before {
+:is(#editor, [data-canvas]) a[href^="#confluence-keep-mention-"]::before {
 	content: none;
 }
 
@@ -5083,7 +5379,7 @@ pre[data-confluence-kind="layout"]::before {
 	font-size: calc(13px * var(--zoom, 1));
 }
 
-.page.text-page > #editor,
+.page.text-page > :is(#editor, [data-canvas]),
 .page.text-page > [data-text-file] {
 	display: flex;
 	flex: 1;
@@ -5150,8 +5446,25 @@ pre[data-confluence-kind="layout"]::before {
 	margin-left: 8px;
 }
 
-.text-view-find-input {
+.text-view-find-input,
+.text-view-replace-input {
 	width: 260px;
+}
+
+.text-view-find {
+	flex-direction: column;
+	align-items: stretch;
+}
+
+.text-view-find-row,
+.text-view-replace {
+	display: flex;
+	align-items: center;
+	gap: 4px;
+}
+
+.text-view-find-input[aria-invalid="true"] {
+	border-color: var(--app-error);
 }
 
 .text-view-find-count {
@@ -10247,7 +10560,8 @@ dialog[open]::backdrop {
 	height: 16px;
 }
 
-.fif-input {
+.fif-input,
+.fif-replace-input {
 	flex: 1;
 	min-width: 0;
 	padding: 9px 4px;
@@ -10258,6 +10572,50 @@ dialog[open]::backdrop {
 	font-family: ui-monospace, "Cascadia Code", Consolas, monospace;
 	font-size: var(--app-font-base);
 	outline: none;
+}
+
+.fif-toggle .icon {
+	display: block;
+	width: 15px;
+	height: 15px;
+}
+
+.fif-replace {
+	display: flex;
+	align-items: center;
+	gap: 6px;
+	margin: 6px 14px 0 0;
+}
+
+.fif-replace .fif-field {
+	flex: 1;
+	margin-right: 4px;
+}
+
+.fif-done {
+	display: flex;
+	align-items: center;
+	gap: 10px;
+	margin: 8px 14px 0;
+	color: var(--app-muted);
+	font-size: var(--app-font-sm);
+}
+
+.fif-done > span {
+	flex: 1;
+	min-width: 0;
+}
+
+.fif-line.is-replacing mark {
+	background: var(--app-error-bg);
+	color: var(--app-error);
+	text-decoration: line-through;
+}
+
+.fif-line ins {
+	border-radius: var(--app-radius-sm);
+	background: color-mix(in srgb, var(--app-accent) 18%, transparent);
+	text-decoration: none;
 }
 
 .fif-toggle {

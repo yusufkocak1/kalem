@@ -48,6 +48,8 @@ import {
 	popupContextMenu,
 	popupFileMenu,
 	popupTabMenu,
+	runShortcut,
+	shortcutOf,
 	welcomeDocument,
 } from "./menu.js";
 import { networkLog } from "./network-log.js";
@@ -61,7 +63,7 @@ import type { StoredSession } from "./session-store.js";
 import { SessionStore } from "./session-store.js";
 import { MAX_WORKSPACES, SettingsStore } from "./settings.js";
 import { setNoAnswerText, timeLimited } from "./time-limit.js";
-import { TrayIcon } from "./tray.js";
+import { QUICK_NOTE_SHORTCUT, TrayIcon } from "./tray.js";
 import { Updater } from "./updater.js";
 import type { AppWindow } from "./windows.js";
 import { errorMessage, WindowManager } from "./windows.js";
@@ -210,6 +212,7 @@ function start(): void {
 	const tray = new TrayIcon({
 		strings: () => t,
 		quickNote: () => void quickNote(),
+		quickNoteShortcut: () => shortcutOf("item:quick-note", store.settings, QUICK_NOTE_SHORTCUT),
 		newWindow: () => void windows.open(),
 		show: showWindow,
 		quit: () => app.quit(),
@@ -296,7 +299,8 @@ function start(): void {
 		strings: () => t,
 		language: () => language,
 		onRecentFilesChanged: () => refreshMenu(),
-		showContextMenu: (contents, params) => popupContextMenu(t, contents, params),
+		showContextMenu: (contents, params) => popupContextMenu(t, store.settings, contents, params),
+		runShortcut: (input, window) => runShortcut(input, store.settings, window),
 		openOther: (path, win, launch) => openOther(path, win, launch),
 		reopen: async (saved) => {
 			await drafts.idle();
@@ -680,7 +684,11 @@ function start(): void {
 			);
 			const opened = documents.filter((document): document is TabDocument => document !== null);
 			if (opened.length === 0) continue;
-			windows.open(opened, { bounds: saved.bounds, active: saved.active });
+			windows.open(opened, {
+				bounds: saved.bounds,
+				active: saved.active,
+				...(saved.split === undefined ? {} : { split: saved.split }),
+			});
 		}
 		return used;
 	}

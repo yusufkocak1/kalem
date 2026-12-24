@@ -5,8 +5,9 @@
  */
 import type { FSWatcher } from "node:fs";
 import { watch } from "node:fs";
-import { mkdir, rename, stat, writeFile } from "node:fs/promises";
-import { dirname, join, sep } from "node:path";
+import { cp, mkdir, rename, rm, stat, writeFile } from "node:fs/promises";
+import { basename, dirname, join, sep } from "node:path";
+import { assetsFolderName } from "../shared/images.js";
 import { pathKey } from "./path-key.js";
 
 export type WorkspaceFileProblem = "invalid-name" | "exists" | "outside" | "missing";
@@ -91,6 +92,69 @@ export async function renameEntry(
 	if (!sameFile && (await exists(target))) throw new WorkspaceFileError("exists", target);
 	await rename(path, target);
 	return target;
+}
+
+/** One thing moved: where it was and where it is. */
+export interface Moved {
+	readonly from: string;
+	readonly to: string;
+}
+
+/**
+ * What moving `path` into `folder` moves: it, and a document's own folder of
+ * pictures with it. Throws when it cannot be moved there.
+ */
+export async function plannedMoves(
+	path: string,
+	folder: string,
+	roots: readonly string[],
+): Promise<Moved[]> {
+	const isRoot = roots.some((root) => pathKey(root) === pathKey(path));
+	if (isRoot || !isInside(path, roots)) throw new WorkspaceFileError("outside", path);
+	// Into itself, or out of the open folders.
+	if (!isInside(folder, roots) || isInside(folder, [path]))
+		throw new WorkspaceFileError("outside", folder);
+	if (!(await exists(path))) throw new WorkspaceFileError("missing", path);
+	if (!(await exists(folder))) throw new WorkspaceFileError("missing", folder);
+	const to = join(folder, basename(path));
+	if (pathKey(to) === pathKey(path)) return [];
+	if (await exists(to)) throw new WorkspaceFileError("exists", to);
+	const moves: Moved[] = [{ from: path, to }];
+	const pictures = assetsFolderName(basename(path));
+	const own = join(dirname(path), pictures);
+	const isFolder = async (each: string): Promise<boolean> =>
+		(await stat(each).catch(() => null))?.isDirectory() === true;
+	if (!(await isFolder(path)) && (await isFolder(own)) && !(await exists(join(folder, pictures))))
+		moves.push({ from: own, to: join(folder, pictures) });
+	return moves;
+}
+
+/** Does the moves, all of them or none. */
+export async function moveEntries(moves: readonly Moved[]): Promise<void> {
+	for (const [i, { from, to }] of moves.entries()) {
+		try {
+			await moveOne(from, to);
+		} catch (error) {
+			for (const done of moves.slice(0, i).reverse()) await moveOne(done.to, done.from);
+			throw error;
+		}
+	}
+}
+
+async function moveOne(from: string, to: string): Promise<void> {
+	try {
+		await rename(from, to);
+	} catch (error) {
+		if ((error as NodeJS.ErrnoException).code !== "EXDEV") throw error;
+		// Another drive: copied whole first, then taken away.
+		try {
+			await cp(from, to, { recursive: true, force: false, errorOnExist: true });
+		} catch (copyError) {
+			await rm(to, { recursive: true, force: true });
+			throw copyError;
+		}
+		await rm(from, { recursive: true });
+	}
 }
 
 /** The new path of `path` once `from` was renamed to `to`; `null` when it is not under `from`. */

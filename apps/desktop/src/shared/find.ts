@@ -32,6 +32,25 @@ export interface FindResult {
 	readonly error: string | null;
 }
 
+/** One match, as `FindMatch` tells where it is. */
+export type ReplaceTarget = Pick<FindMatch, "path" | "line" | "column">;
+
+/** A file a replacement left as it was, with why. */
+export interface KeptFile {
+	readonly relative: string;
+	readonly why: "unsaved" | "encoding" | "changed" | "failed";
+}
+
+export interface ReplaceResult {
+	/** How many matches were replaced; for the way back, 0. */
+	readonly matches: number;
+	/** How many files were written. */
+	readonly files: number;
+	readonly kept: readonly KeptFile[];
+	/** The user said no. */
+	readonly cancelled: boolean;
+}
+
 export interface FilePreview {
 	/** The line number of `lines[0]`. */
 	readonly first: number;
@@ -82,7 +101,11 @@ function isWordAt(line: string, column: number, length: number): boolean {
 export type LineMatcher = (line: string) => Span[];
 
 /** How a line is searched for `query`; a message when the regular expression is not one. */
-export function lineMatcher(query: FindQuery, lang: string): LineMatcher | string {
+export function lineMatcher(
+	query: FindQuery,
+	lang: string,
+	most = MAX_PER_LINE,
+): LineMatcher | string {
 	if (query.text === "") return () => [];
 	const keep = (line: string, span: Span): boolean =>
 		!query.wholeWords || isWordAt(line, span.column, span.length);
@@ -104,7 +127,7 @@ export function lineMatcher(query: FindQuery, lang: string): LineMatcher | strin
 				}
 				const span = { column: found.index, length: found[0].length };
 				if (keep(line, span)) spans.push(span);
-				if (spans.length >= MAX_PER_LINE) break;
+				if (spans.length >= most) break;
 			}
 			return spans;
 		};
@@ -117,7 +140,7 @@ export function lineMatcher(query: FindQuery, lang: string): LineMatcher | strin
 		for (let at = hay.indexOf(needle); at !== -1; at = hay.indexOf(needle, at + needle.length)) {
 			const span = { column: at, length: needle.length };
 			if (keep(line, span)) spans.push(span);
-			if (spans.length >= MAX_PER_LINE) break;
+			if (spans.length >= most) break;
 		}
 		return spans;
 	};

@@ -45,6 +45,9 @@ const PLACEHOLDER = /^<[^<>]{1,80}>$/;
 /** The places to fill in, in a server's values. */
 const PLACEHOLDERS = /<[^<>\n]{1,80}>/g;
 
+/** Whether a value of this name is one that is not written to a file. */
+export const looksSecret = (name: string): boolean => SECRET.test(name);
+
 const hidden = (name: string, value: string): string =>
 	value === "" || PLACEHOLDER.test(value) ? value : `<${name}>`;
 

@@ -2,6 +2,7 @@ import { el } from "./dom.js";
 import { fileType } from "./file-types.js";
 import type { IconName } from "./icons.js";
 import { icon } from "./icons.js";
+import { TAB_DRAG } from "./split-view.js";
 
 export interface TabStripOptions {
 	readonly label: string;
@@ -28,6 +29,8 @@ export interface TabStrip {
 	remove(id: string): void;
 	update(id: string, info: TabInfo): void;
 	select(id: string): void;
+	/** The document shown beside the active one is marked. */
+	beside(id: string | null): void;
 	/** Tab ids in display order. */
 	order(): string[];
 	/**
@@ -174,7 +177,7 @@ export function createTabStrip(options: TabStripOptions): TabStrip {
 				options.onContextMenu(id, event.clientX, event.clientY);
 			});
 			tab.addEventListener("dragstart", (event) => {
-				event.dataTransfer?.setData("application/x-kalem-tab", id);
+				event.dataTransfer?.setData(TAB_DRAG, id);
 				if (event.dataTransfer !== null) event.dataTransfer.effectAllowed = "move";
 			});
 			tab.addEventListener("dragend", (event) => {
@@ -234,6 +237,10 @@ export function createTabStrip(options: TabStripOptions): TabStrip {
 				tab.tabIndex = active ? 0 : -1;
 				if (active) tab.scrollIntoView({ block: "nearest", inline: "nearest" });
 			}
+		},
+
+		beside(id) {
+			for (const [tabId, { tab }] of tabs) tab.toggleAttribute("data-beside", tabId === id);
 		},
 
 		order: () => [...tabs.keys()],

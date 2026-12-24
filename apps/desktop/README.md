@@ -202,8 +202,9 @@ verir.
     klasörü açar ya da içine girer, `←` kapatır ya da üst klasöre çıkar,
     `Enter` açar, `F2` yeniden adlandırır, `Delete` siler, `Shift+F10` (ya
     da menü tuşu) sağ tık menüsünü açar.
-  - **Sağ tık menüsü:** Aç, Sistem Uygulamasıyla Aç, Yeni Dosya…, Yeni
-    Klasör…, Yeniden Adlandır…, Sil, Yolu Kopyala, Göreli Yolu Kopyala,
+  - **Sağ tık menüsü:** Aç, Yanda Aç (`Ctrl+Enter`), Sistem Uygulamasıyla
+    Aç, Yeni Dosya…, Yeni Klasör…, Yeniden Adlandır…, Taşı…, Sil, Yolu
+    Kopyala, Göreli Yolu Kopyala,
     Klasörde Göster (kök klasörde Klasörü Kapat). Yeni dosya/klasör ve
     yeniden adlandırma ağaçta yerinde yazılır (`Enter` onaylar, `Esc`
     vazgeçer); yeni dosya hemen açılır. Açık bir dosya ya da içinde açık
@@ -216,6 +217,13 @@ verir.
     Kutusu'na** taşır. Bu işlemler yalnızca bölmede görünen klasörlerin
     içinde yapılabilir. Yeni dosya, yeni klasör, daralt ve yenile düğmeleri
     bölmenin üzerine gelince görünür.
+  - **Sürükleyerek taşıma:** bir dosya ya da klasör ağaçta başka bir
+    klasörün üzerine bırakılır (kapalı klasör üzerinde beklenince açılır,
+    `Esc` vazgeçer); ağacın dışındaki bir klasör için **Taşı…**. Belgenin
+    `.assets` klasörü de gider, açık sekmeler yeni yola kaydeder. Taşınana
+    bağlantı veren ya da taşınınca kendi bağlantısı bozulacak belgeler varsa
+    Kalem önce sorar: **Taşı ve Bağlantıları Güncelle**, **Yalnızca Taşı**,
+    **Vazgeç**. Hedefte aynı adda bir dosya varsa üzerine yazılmaz.
   - **Kendiliğinden yenilenir:** açık klasörlerde başka bir programın
     eklediği, sildiği ya da yeniden adlandırdığı dosyalar ağaca kendiliğinden
     yansır.
@@ -238,7 +246,11 @@ verir.
     değiştirdiği dosyayı yeniden yükleme ve **Farklı Kaydet** (aynı uzantı
     önerilir, başka ad da yazılabilir) belgelerdeki gibi çalışır.
   - **Bul** (`Ctrl+F` ya da sekmenin araç çubuğundaki büyüteç): `Enter`/`F3`
-    sonraki, `Shift+Enter` önceki eşleşme.
+    sonraki, `Shift+Enter` önceki eşleşme. `Aa`, `W` ve `.*` Dosyalarda
+    Bul'daki gibidir (`Alt+C`, `Alt+W`, `Alt+X`).
+  - **Değiştir** (`Ctrl+H`): `Enter` seçili eşleşmeyi değiştirip sonrakine
+    geçer, `Ctrl+Enter` hepsini değiştirir; hepsi tek `Ctrl+Z` ile geri
+    gelir. Düzenli ifadede `$1`, `$&`, `$<ad>`, `\n` ve `\t` kullanılabilir.
   - **Biçimlendir** (sekmenin araç çubuğu, **Kod** sekmesindeki **Kodu
     Biçimlendir** ya da `Shift+Alt+F`): JSON, XML (SVG, plist… dâhil), HTML
     ve YAML dosyası iki boşluk girintiyle düzenlenir. Tür uzantıdan, uzantı
@@ -268,6 +280,14 @@ verir.
   `.gitignore`'un dışarıda bıraktıkları aranmaz; ripgrep kuruluysa önce o
   daraltır, dosya metinleri değişmedikçe bellekte tutulur. Dizin ve önbellek
   asistanın klasör araçlarıyla ortaktır.
+- **Dosyalarda Değiştir** (`Ctrl+Shift+R`, **Düzen → Dosyalarda Değiştir…**
+  ya da Dosyalarda Bul'daki ⇄ düğmesi): aynı pencerede yeni metin de yazılır,
+  her satır eski ve yeni hâliyle görünür. **Değiştir** seçili eşleşmeyi,
+  **Tümünü Değiştir** (`Ctrl+Enter`, onay sorar) hepsini yazar. Dosyanın
+  kodlaması ve satır sonları korunur. Kaydedilmemiş değişikliği olan, UTF-8 ya
+  da UTF-16 olmayan ve arama sonrasında değişen dosyalara dokunulmaz, adları
+  söylenir. **Geri Al** son değiştirmeyi geri alır; o arada başka biçimde
+  değişen dosyayı bırakır.
 - **Her Yerde Ara** (iki kez `Shift`, **Düzen → Her Yerde Ara…**): tek kutuda
   **Tümü / Dosyalar / Başlıklar / Eylemler / Metin** sekmeleri; `Tab` sekme
   değiştirir, açıkken yeniden iki kez `Shift` **Tümü**'ne döner. Dosya adları
@@ -361,6 +381,16 @@ verir.
   Pencereye Taşı**, **Görünüm** menüsündeki aynı komut ya da sekmeyi
   pencerenin dışına sürükleyip bırakmak. Kaydedilmemiş değişiklikler de
   taşınır; geri alma geçmişi taşınmaz.
+- **İki belge yan yana** (`Ctrl+Shift+Y`, **Görünüm → İki Belge Yan Yana**,
+  şeritte **Görünüm** sekmesi): etkin belgenin yanına bir önce kullanılan
+  sekme gelir, tek belge varsa yeni bir belge açılır. Sekmeye sağ tık →
+  **Yanda Göster**, Dosyalar bölmesinde **Yanda Aç** (`Ctrl+Enter`) ya da
+  sekmeyi sayfanın sağ/sol yarısına bırakmak da aynı işi yapar. Tıklanan taraf
+  etkin olur: şerit, durum çubuğu, başlıklar ve asistan onu izler; `F6` diğer
+  tarafa geçer. Ortadaki çizgi genişliği paylaştırır (çift tık eşitler). Bir
+  tarafın çarpısı yalnızca o tarafı kapatır, sekme açık kalır. Uygulama
+  kapanıp açılınca iki taraf yine gelir. Dar pencerede yalnızca etkin belge
+  görünür.
 - Dosyanın kodlaması ve satır sonu korunur: UTF-8 (BOM'lu/BOM'suz),
   UTF-16, CRLF/LF. UTF-8 olmayan eski dosyalar (Windows-1254/1252) bozuk
   karaktere dönüşmeden okunur ve kaydederken UTF-8'e çevrilir.
@@ -825,6 +855,15 @@ verir.
   "kagit"). Her kategoride **Varsayılanlara Dön** düğmesi vardır. Menülerdeki
   ve şeritteki hızlı ayarlar (tema, dil, sayfa düzeni…) yerinde durur;
   oradan yapılan değişiklik açık pencerede hemen görünür.
+- **Kısayolları değiştirme** (Ayarlar → **Kısayollar**): menülerdeki bütün
+  komutlar aranabilir bir listededir. Kısayola tıklayıp yeni tuşlara basılır;
+  tuşlar başka bir komuttaysa Kalem söyler ve **Burada kullan** ile alır.
+  Geri silme tuşu kısayolu kaldırır, **Varsayılan** eskisine döndürür. Kopyala,
+  yapıştır, geri al gibi metin tuşları değişmez.
+- **Ayarları taşıma** (Ayarlar → Genel): ayarlar bir dosyaya yazılır, başka
+  bilgisayarda o dosyadan alınır. Almadan önce nelerin değişeceği ve dosyanın
+  getirdiği MCP sunucuları gösterilir. Parolalar, anahtarlar, asistanın belleği
+  ve izinleri, proxy ve bu bilgisayardaki yollar dosyaya yazılmaz.
 
 **Diyagramlar**
 
@@ -1633,6 +1672,22 @@ verir.
 
 **Düzenleme**
 
+- **`/` menüsü:** boş satırda ya da bir boşluktan sonra `/` yazınca açılır.
+  Blok türlerinin yanında **Ekle** başlığında görsel, dosya eki, diyagram
+  (çizim ya da Mermaid), satır içi formül, formül bloğu, içindekiler, bugünün
+  tarihi ve şablon vardır. Hepsi **Ekle** menüsünde ve komut paletinde de
+  durur.
+- **Satır içi formül:** `$E=mc^2$` yazılınca imleç formülden çıktığında
+  çizilir; imleç içine girince LaTeX'i görünür, altında çizimi durur. Dosyada
+  yazıldığı gibi kalır. `$5 ile $10` gibi tutarlar formül sayılmaz. HTML ve
+  PDF'e çizilmiş olarak, Word ve Confluence'a LaTeX metni olarak gider. Sohbet
+  yanıtlarındaki formüller de çizilir.
+- **İçindekiler** (**Ekle → İçindekiler**): başlıkların bağlantılı listesini
+  ekler, belgenin ilk başlığını ve üç düzeyden derinini almaz. Başlıklar
+  değişince kendiliğinden güncellenir; elle değiştirilen listeye dokunulmaz,
+  komut yeniden verilince o da güncellenir. `Ctrl+tıklama` başlığa götürür.
+  Bağlantılar GitHub'da, HTML ve Word çıktısında da çalışır; Confluence'ta
+  bunun yerine `toc` makrosu kullanılmalıdır.
 - Şerit: Giriş / Ekle / Görünüm sekmeleri, stil galerisi, hızlı erişim.
   - **Dar pencerede tek satır:** şerit hiçbir zaman ikinci satıra kırılmaz.
     Önce düğmelerin yazıları düşer (ipucunda ve ekran okuyucuda kalır),
@@ -1845,16 +1900,17 @@ Ayarlar'da listelenmez ve asistanın araçları değiştiremez.
   ancak liste **üstteyse** birleşir (madde olur).
 - Yazı rengi seçimi tek bir paragrafın/hücrenin içinde olmalıdır. Dosyaya
   elle yazılmış renkler (`red`, `#123456`, `rgb(…)`) korunur ve gösterilir.
-- Matematik yalnızca kod bloğu olarak yazılır (` ```math `); satır içi
-  `$…$` ve `$$…$$` söz dizimi tanınmaz. Word'e dışa aktarmada diyagram ve
+- Matematik satır içinde `$…$`, ayrı blokta ` ```math ` olarak yazılır;
+  `$$…$$` söz dizimi tanınmaz. Word'e dışa aktarmada diyagram ve
   formüller kod bloğu olarak kalır.
 - Kod biçimlendirme JSON, JSONC, XML (SVG, RSS, plist… dâhil), HTML ve
   YAML içindir; JSON5, CSS, JavaScript ve öteki diller biçimlendirilmez.
   YAML'da katlanmış (`>`) metnin satırları birleşebilir (anlamı değişmez).
-- Metin sekmesi tam bir kod editörü değildir: renklendirme ve Ctrl+tıkla
-  gitme vardır, değiştir (replace) yoktur. `.txt` için "birlikte aç"
-  ilişkilendirmesi kurulmaz.
-- Yeniden adlandırmada yalnızca açık klasörlerdeki Markdown belgelerinin
+- Metin sekmesi tam bir kod editörü değildir: renklendirme, Ctrl+tıkla gitme
+  ve değiştirme vardır; hata denetimi ve yeniden düzenleme yoktur. `.txt` için
+  "birlikte aç" ilişkilendirmesi kurulmaz.
+- Yan yana iki farklı belge açılır; aynı belge iki tarafta birden açılmaz.
+- Yeniden adlandırma ve taşımada yalnızca açık klasörlerdeki Markdown belgelerinin
   bağlantıları güncellenir; başka programda yapılan yeniden adlandırma ve
   UTF-8 olmayan belgeler kapsam dışıdır.
 - Paket kaydedilirken yalnızca metinde bağlantısı olan dosyalar pakete girer;

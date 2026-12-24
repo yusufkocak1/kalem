@@ -11,6 +11,7 @@ import { parse } from "@kalem-editor/core";
 import type { IParagraphOptions, ParagraphChild } from "docx";
 import {
 	AlignmentType,
+	Bookmark,
 	BorderStyle,
 	Document,
 	ExternalHyperlink,
@@ -18,6 +19,7 @@ import {
 	FootnoteReferenceRun,
 	HeadingLevel,
 	ImageRun,
+	InternalHyperlink,
 	LevelFormat,
 	Packer,
 	PageNumber,
@@ -42,6 +44,8 @@ import {
 import type { ImageInfo } from "../shared/image-size.js";
 import type { TableStyle } from "../shared/table-style.js";
 import { extractTableStyles, mix, TABLE_COLOR_VALUES } from "../shared/table-style.js";
+import type { TocHeading } from "../shared/toc.js";
+import { headingAt, headingsOf } from "../shared/toc.js";
 
 export interface DocxImage {
 	readonly data: Uint8Array;
@@ -222,7 +226,23 @@ class Converter {
 		}
 	}
 
+	/** Links into the document go to its headings' bookmarks. */
+	collectHeadings(doc: Root): void {
+		this.#headings = headingsOf(doc);
+	}
+
+	#headings: readonly TocHeading[] = [];
+	#headingCount = 0;
+
+	/** A heading's text, with the bookmark the links to it need, when there are any. */
+	#bookmarked(children: ParagraphChild[]): ParagraphChild[] {
+		if (this.#headings.length === 0) return children;
+		return [new Bookmark({ id: bookmarkOf(this.#headingCount++), children })];
+	}
+
 	#link(url: string, children: ParagraphChild[]): ParagraphChild {
+		const heading = url.startsWith("#") ? headingAt(this.#headings, url) : -1;
+		if (heading !== -1) return new InternalHyperlink({ anchor: bookmarkOf(heading), children });
 		return new ExternalHyperlink({ link: url, children });
 	}
 
@@ -295,7 +315,7 @@ class Converter {
 					new Paragraph({
 						...this.#paragraphOptions(ctx),
 						heading: levels[node.depth - 1] ?? HeadingLevel.HEADING_6,
-						children: await this.inline(node.children),
+						children: this.#bookmarked(await this.inline(node.children)),
 					}),
 				];
 			}
@@ -452,12 +472,15 @@ function numberingLevels(format: (typeof LevelFormat)[keyof typeof LevelFormat],
 	}));
 }
 
+const bookmarkOf = (index: number): string => `kalem_h${index + 1}`;
+
 /** Builds a Word document from Kalem's Markdown, table style comments included. */
 export async function markdownToDocx(markdown: string, options: DocxOptions): Promise<Uint8Array> {
 	const extracted = extractTableStyles(markdown);
 	const root: Root = parse(extracted.markdown);
 	const converter = new Converter(options, extracted.styles, collectFootnotes(root));
 	converter.collectDefinitions(root.children);
+	if (extracted.markdown.includes("](#")) converter.collectHeadings(root);
 	const children = await converter.blocks(root.children, { quote: 0, indent: 0 });
 	const footnotes = await converter.footnotes();
 

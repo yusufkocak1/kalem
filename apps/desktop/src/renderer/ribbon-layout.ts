@@ -6,6 +6,7 @@ import { MAX_ZOOM, MIN_ZOOM } from "../shared/bridge.js";
 import type { Lang, Strings } from "../shared/i18n.js";
 import { format } from "../shared/i18n.js";
 import { isPaneShown } from "../shared/panes.js";
+import { shownShortcut } from "../shared/shortcuts.js";
 import type { SortDirection } from "../shared/table.js";
 import {
 	alignColumn,
@@ -46,9 +47,13 @@ export interface RibbonContext {
 	settings(): Settings;
 	updateSettings(patch: Partial<Settings>): void;
 	canEdit(): boolean;
+	/** Whether the tab's text can be replaced in: a document's, or a text file's. */
+	canReplace(): boolean;
 	inSource(): boolean;
 	inCodeBlock(): boolean;
 	focusMode(): boolean;
+	/** Two documents are side by side. */
+	splitView(): boolean;
 	warn(text: string): void;
 	edit(change: (doc: Root, caret: Caret) => EditResult | null): void;
 	editTable(change: (context: TableContext) => TableEdit): void;
@@ -62,7 +67,16 @@ export function createAppRibbon(
 ): Ribbon {
 	const { t } = ctx;
 
-	const MOD = ctx.platform === "darwin" ? "Cmd" : "Ctrl";
+	const mac = ctx.platform === "darwin";
+	const MOD = mac ? "Cmd" : "Ctrl";
+
+	/** A button's id is its command's, or that of the menu's item. */
+	function shortcutOf(id: string, initial: string | undefined): string | undefined {
+		const { shortcuts } = ctx.settings();
+		const own = shortcuts[`command:${id}`] ?? shortcuts[`item:${id}`];
+		if (own === undefined) return initial;
+		return own === "" ? undefined : shownShortcut(own, mac);
+	}
 
 	function currentBlock(): Root["children"][number] | undefined {
 		const caret = ctx.session().editor.getCaret();
@@ -126,14 +140,14 @@ export function createAppRibbon(
 			{
 				id: "normal",
 				label: t.styleNormal,
-				shortcut: `${MOD}+Alt+0`,
+				shortcut: () => shortcutOf("paragraph", `${MOD}+Alt+0`),
 				active: styleActive("paragraph"),
 				apply: ctx.commands.paragraph,
 			},
 			...([1, 2, 3] as const).map((depth) => ({
 				id: `heading-${depth}`,
 				label: format(t.heading, depth),
-				shortcut: `${MOD}+Alt+${depth}`,
+				shortcut: () => shortcutOf(`heading-${depth}`, `${MOD}+Alt+${depth}`),
 				active: styleActive("heading", depth),
 				apply: ctx.commands[`heading-${depth}`],
 			})),
@@ -436,7 +450,10 @@ export function createAppRibbon(
 							run: ctx.commands.find,
 							enabled: () => !ctx.inSource(),
 						},
-						command("replace", t.replace, "replace", { shortcut: `${MOD}+H` }),
+						command("replace", t.replace, "replace", {
+							shortcut: `${MOD}+H`,
+							enabled: ctx.canReplace,
+						}),
 					],
 				},
 			],
@@ -451,6 +468,8 @@ export function createAppRibbon(
 						command("image", t.image, "image", { showLabel: true }),
 						command("attach-file", t.attachFile, "attach", { showLabel: true }),
 						command("diagram", t.diagram, "diagram", { showLabel: true }),
+						command("formula", t.formulaInline, "formula"),
+						command("toc", t.toc, "navigation"),
 						{
 							id: "confluence-attachments",
 							label: t.confluenceAttachments,
@@ -567,6 +586,16 @@ export function createAppRibbon(
 							() => ctx.session().editor.isReadOnly(),
 							ctx.commands["read-only"],
 						),
+						{
+							...toggle(
+								"split-view",
+								t.splitView,
+								"split",
+								() => ctx.splitView(),
+								ctx.commands["split-view"],
+							),
+							shortcut: `${MOD}+Shift+Y`,
+						},
 						{
 							...toggle("focus", t.focusMode, "focus", () => ctx.focusMode(), ctx.commands.focus),
 							shortcut: `${MOD}+Shift+Alt+F`,
@@ -790,6 +819,7 @@ export function createAppRibbon(
 	}
 
 	return createRibbon(host, {
+		shortcutOf,
 		label: t.ribbon,
 		fileButton: { label: t.file, open: (x, y) => ctx.bridge.showFileMenu(x, y) },
 		quickAccess: {

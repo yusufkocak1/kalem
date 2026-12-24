@@ -26,7 +26,7 @@ describe("links to a renamed file", () => {
 		// The index is from before the rename.
 		await indexes.get(root);
 		await rename(join(root, "b.md"), join(root, "yeni.md"));
-		const move = renameOf(join(root, "b.md"), join(root, "yeni.md"));
+		const move = [renameOf(join(root, "b.md"), join(root, "yeni.md"))];
 		const files = await filesLinkingTo([root], indexes, move);
 		expect(files.map((file) => file.path)).toEqual([join(root, "a.md"), join(root, "alt/c.md")]);
 		for (const file of files) await relinkFile(file, move);
@@ -43,7 +43,7 @@ describe("links to a renamed file", () => {
 			"eski/d.md": "[c](../eski/c.md)\n",
 		});
 		await rename(join(root, "eski"), join(root, "yeni"));
-		const move = renameOf(join(root, "eski"), join(root, "yeni"));
+		const move = [renameOf(join(root, "eski"), join(root, "yeni"))];
 		const files = await filesLinkingTo([root], new WorkspaceIndexes(), move);
 		expect(files.map((file) => file.path)).toEqual([join(root, "a.md"), join(root, "yeni/d.md")]);
 		for (const file of files) await relinkFile(file, move);
@@ -55,7 +55,7 @@ describe("links to a renamed file", () => {
 		// `ş` in windows-1254.
 		const bytes = Uint8Array.from([...Buffer.from("[b](b.md) "), 0xfe]);
 		const root = await folder({ "a.md": bytes });
-		const move = renameOf(join(root, "b.md"), join(root, "c.md"));
+		const move = [renameOf(join(root, "b.md"), join(root, "c.md"))];
 		const files = await filesLinkingTo([root], new WorkspaceIndexes(), move);
 		expect(files).toHaveLength(1);
 		await expect(relinkFile(files[0] as (typeof files)[0], move)).rejects.toThrow();

@@ -53,6 +53,7 @@ import { createMemoryEditor } from "./memory-settings.js";
 import { createModeEditor } from "./mode-settings.js";
 import { installFolds } from "./settings-fold.js";
 import { installHints } from "./settings-hints.js";
+import { createShortcutSettings } from "./shortcut-settings.js";
 import { bindingChoices, createTeamEditor } from "./team-settings.js";
 import { sourceLabel } from "./template-picker.js";
 import { createToolSettings } from "./tool-settings.js";
@@ -81,6 +82,7 @@ export interface SettingsDialogOptions {
 	profiles?(): ProfilesState;
 	/** The app's version, shown small at the bottom. */
 	readonly version: string;
+	readonly mac: boolean;
 	/** The version was clicked seven times in a row: the hidden debug mode. */
 	unlockDebug(): void;
 	/**
@@ -1016,6 +1018,73 @@ export function createSettingsDialog(options: SettingsDialogOptions): SettingsDi
 		if (mcpBlock.contains(document.activeElement)) return;
 		drawMcp();
 	});
+
+	const shortcuts = createShortcutSettings({
+		t,
+		bridge,
+		settings: options.settings,
+		update,
+		mac: options.mac,
+	});
+	item(
+		"shortcuts",
+		"#shortcuts",
+		[t.settingsPageShortcuts, t.shortcutHint, ...settingDef("shortcuts").keywords].join(" "),
+		shortcuts.element,
+		["shortcuts"],
+	);
+	refreshers.push(() => void shortcuts.refresh());
+
+	const transferNote = el("p", { class: "confluence-hint", attrs: { role: "status", hidden: "" } });
+	function transferButton(label: string, run: () => Promise<string | null>): HTMLButtonElement {
+		const button = el("button", { class: "button", text: label, attrs: { type: "button" } });
+		button.addEventListener("click", () => {
+			button.disabled = true;
+			void run()
+				.catch(options.errorText)
+				.then((text) => {
+					transferNote.hidden = text === null;
+					transferNote.textContent = text ?? "";
+				})
+				.finally(() => {
+					button.disabled = false;
+				});
+		});
+		return button;
+	}
+	item(
+		"general",
+		"#transfer",
+		[
+			t.settingsTransfer,
+			t.settingsExport,
+			t.settingsImport,
+			"export",
+			"import",
+			"yedek",
+			"backup",
+		].join(" "),
+		el("div", {
+			class: "settings-block",
+			attrs: { "data-block": "transfer" },
+			children: [
+				el("p", { class: "confluence-hint", text: t.settingsTransferHint }),
+				el("div", {
+					class: "shortcut-bar",
+					children: [
+						transferButton(t.settingsExport, async () => {
+							const path = await bridge.settingsExport();
+							return path === null ? null : format(t.settingsExported, path);
+						}),
+						transferButton(t.settingsImport, async () =>
+							(await bridge.settingsImport()) ? t.settingsImported : null,
+						),
+					],
+				}),
+				transferNote,
+			],
+		}),
+	);
 
 	const extensionsSection = createExtensionsSection({
 		t,

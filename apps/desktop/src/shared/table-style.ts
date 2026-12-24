@@ -2,6 +2,7 @@ import type { Root, Table } from "@kalem-editor/core";
 import { parse } from "@kalem-editor/core";
 import type { RenderElement, RenderNode } from "@kalem-editor/viewer";
 import { buildPlan, stringifyPlan } from "@kalem-editor/viewer";
+import { literalMath } from "./inline-math.js";
 
 export const TABLE_COLORS = ["gray", "blue", "teal", "green", "orange", "red", "purple"] as const;
 export type TableColor = (typeof TABLE_COLORS)[number];
@@ -131,9 +132,11 @@ export interface ExtractedStyles {
 
 /**
  * Takes the directives out of the text before the editor sees it; otherwise
- * each one would show up as a raw HTML block above its table.
+ * each one would show up as a raw HTML block above its table. The formulas
+ * in it are made plain text to the parser (`literalMath`).
  */
-export function extractTableStyles(markdown: string): ExtractedStyles {
+export function extractTableStyles(text: string): ExtractedStyles {
+	const markdown = literalMath(text);
 	const blocks = parse(markdown).children;
 	const styles: TableStyle[] = [];
 	const cuts: [number, number][] = [];

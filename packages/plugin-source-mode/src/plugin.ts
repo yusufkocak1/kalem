@@ -62,6 +62,14 @@ export interface SourceModeOptions {
 	shortcut?: boolean;
 	/** Kip değiştiğinde — araç çubuğundaki düğmeyi güncellemek için. */
 	onModeChange?: (source: boolean) => void;
+	/**
+	 * Belgeden üretilen metni kaynak kutusuna konmadan önce, kutudan okunan
+	 * metni ayrıştırılmadan önce değiştirir. Kendi söz dizimini (`$…$` gibi)
+	 * ayrıştırıcıdan kaçışlarla geçiren uygulama, kullanıcıya kaçışsız
+	 * hâlini gösterebiliyor.
+	 */
+	toSource?: (markdown: string) => string;
+	fromSource?: (source: string) => string;
 }
 
 export interface SourceModePlugin extends Plugin {
@@ -77,6 +85,7 @@ export interface SourceModePlugin extends Plugin {
 
 export function sourceModePlugin(options: SourceModeOptions = {}): SourceModePlugin {
 	const p = options.classPrefix ?? "kalem-";
+	const yaz = (doc: Root): string => options.toSource?.(serialize(doc)) ?? serialize(doc);
 
 	let ctx: PluginContext | null = null;
 	let view: SourceView | null = null;
@@ -91,7 +100,7 @@ export function sourceModePlugin(options: SourceModeOptions = {}): SourceModePlu
 	function blokBaslari(doc: Root, metin: string): number[] {
 		return doc.children.map((_, i) => {
 			if (i === 0) return 0;
-			const once = serialize({ ...doc, children: doc.children.slice(0, i) }).trimEnd().length;
+			const once = yaz({ ...doc, children: doc.children.slice(0, i) }).trimEnd().length;
 			// Aradaki boş satırlar atlanıyor: blok, ilk dolu karakterinden başlıyor.
 			let at = Math.min(once, metin.length);
 			while (at < metin.length && /\s/.test(metin[at] as string)) at++;
@@ -124,7 +133,7 @@ export function sourceModePlugin(options: SourceModeOptions = {}): SourceModePlu
 	function gir(): void {
 		if (ctx === null || view === null || kaynakta()) return;
 		const doc = ctx.getDocument();
-		const metin = serialize(doc);
+		const metin = yaz(doc);
 		const yer = ustBlok();
 		girisMetni = metin;
 		const baslar = yer === null ? [] : blokBaslari(doc, metin);
@@ -144,7 +153,7 @@ export function sourceModePlugin(options: SourceModeOptions = {}): SourceModePlu
 
 		// Metin değişmediyse belgeye dokunulmuyor (dosya başındaki not).
 		if (metin !== onceki && !ctx.isReadOnly()) {
-			const doc = assignIds(parse(metin));
+			const doc = assignIds(parse(options.fromSource?.(metin) ?? metin));
 			// `caret: null` = imlece dokunma. Odak henüz editöre dönmedi ve
 			// imleci taşımak, dönmeden önce seçimi bozardı.
 			ctx.applyEdit({ doc, caret: null });
@@ -159,10 +168,10 @@ export function sourceModePlugin(options: SourceModeOptions = {}): SourceModePlu
 	function yerlestir(metin: string, ofset: number, delta: number): HTMLElement | null {
 		if (ctx === null) return null;
 		const doc = ctx.getDocument();
-		const baslar = blokBaslari(doc, serialize(doc));
+		const kaynak = yaz(doc);
+		const baslar = blokBaslari(doc, kaynak);
 		// Kaynak düzenlendiyse ofsetler kayabilir: oransal olarak eşleniyor.
-		const toplam = serialize(doc).length;
-		const hedef = metin.length === 0 ? 0 : Math.round((ofset / metin.length) * toplam);
+		const hedef = metin.length === 0 ? 0 : Math.round((ofset / metin.length) * kaynak.length);
 		let index = 0;
 		for (let i = 0; i < baslar.length; i++) if ((baslar[i] as number) <= hedef) index = i;
 		const eleman = blokElemani(doc, index);

@@ -1,4 +1,7 @@
-export type PreviewKind = "mermaid" | "math";
+import { dressMath } from "./inline-math.js";
+
+/** `inline` is a formula in a line of text; the others are code blocks. */
+export type PreviewKind = "mermaid" | "math" | "inline";
 
 const KINDS: Readonly<Record<string, PreviewKind>> = {
 	mermaid: "mermaid",
@@ -21,6 +24,8 @@ export interface Rendered {
 	readonly image: string;
 	readonly width: number;
 	readonly height: number;
+	/** How far a formula in a line goes under the line's baseline. */
+	readonly depth?: number;
 }
 
 type Outcome =
@@ -28,7 +33,7 @@ type Outcome =
 	| { readonly ok: false; readonly error: string };
 
 const SVG_NS = "http://www.w3.org/2000/svg";
-const MATH_FONT_SIZE = 18;
+export const MATH_FONT_SIZE = 18;
 /** Rendering waits for typing to pause this long. */
 const RENDER_DELAY = 400;
 
@@ -78,24 +83,38 @@ async function renderMermaid(source: string): Promise<Rendered> {
 	return { html: svg, ...fixedSize(svg) };
 }
 
-async function renderMath(source: string): Promise<Rendered> {
+async function renderMath(source: string, inline = false): Promise<Rendered> {
 	const { default: katex } = await import("katex");
 	const mathml = katex.renderToString(source, {
-		displayMode: true,
+		displayMode: !inline,
 		output: "mathml",
 		throwOnError: true,
 	});
 
 	// Measured in the page, then drawn into an SVG through a foreignObject.
 	const content = document.createElement("div");
-	content.style.cssText = `display:inline-block;font-size:${MATH_FONT_SIZE}px;color:#1a1a1a`;
+	// The line's own font and height are said: in the image the page's are not there.
+	content.style.cssText = `display:inline-block;font:${MATH_FONT_SIZE}px/1.5 sans-serif;color:#1a1a1a`;
 	content.innerHTML = mathml;
 	const probe = document.createElement("div");
-	probe.style.cssText = "position:absolute;left:-10000px;top:0";
-	probe.append(content);
+	probe.style.cssText = "position:absolute;left:-10000px;top:0;white-space:nowrap";
+	const baseline = document.createElement("span");
+	baseline.style.cssText = "display:inline-block";
+	probe.append(content, baseline);
 	document.body.append(probe);
 	const box = content.getBoundingClientRect();
+	const line = baseline.getBoundingClientRect().bottom;
+	// A formula in a line is as tall as its own box, not as the line it is measured in.
+	const own = inline ? (content.querySelector("math")?.getBoundingClientRect() ?? box) : box;
 	probe.remove();
+	if (inline) {
+		const width = Math.ceil(own.width) + 2;
+		const height = Math.ceil(own.height) + 4;
+		const markup = new XMLSerializer().serializeToString(content);
+		const top = 2 - (own.top - box.top);
+		const image = `<svg xmlns="${SVG_NS}" width="${width}" height="${height}" viewBox="0 0 ${width} ${height}"><foreignObject x="1" y="${top}" width="${width + 4}" height="${Math.ceil(box.height) + 4}">${markup}</foreignObject></svg>`;
+		return { html: mathml, image, width, height, depth: Math.max(0, own.bottom - line) + 2 };
+	}
 	const width = Math.ceil(box.width) + 16;
 	const height = Math.ceil(box.height) + 16;
 
@@ -126,7 +145,7 @@ export class Previews {
 	}
 
 	/** Rendered now if cached; otherwise queued for rendering and `undefined`. */
-	#peek(kind: PreviewKind, source: string): Outcome | undefined {
+	peek(kind: PreviewKind, source: string): Outcome | undefined {
 		const key = this.#key(kind, source);
 		const cached = this.#cache.get(key);
 		if (cached !== undefined) return cached instanceof Promise ? undefined : cached;
@@ -153,7 +172,10 @@ export class Previews {
 
 	async #render(kind: PreviewKind, source: string): Promise<Outcome> {
 		try {
-			const value = kind === "mermaid" ? await renderMermaid(source) : await renderMath(source);
+			const value =
+				kind === "mermaid"
+					? await renderMermaid(source)
+					: await renderMath(source, kind === "inline");
 			return { ok: true, value };
 		} catch (error) {
 			const message = error instanceof Error ? error.message : String(error);
@@ -170,8 +192,9 @@ export class Previews {
 		return outcome;
 	}
 
-	/** Puts the previews on the code blocks under `root`; runs after every change. */
+	/** Puts the previews on the code blocks and formulas under `root`; runs after every change. */
 	decorate(root: HTMLElement): void {
+		dressMath(root, this);
 		for (const code of root.querySelectorAll<HTMLElement>("pre > code[class*='language-']")) {
 			const pre = code.parentElement as HTMLElement;
 			const lang = /language-(\S+)/.exec(code.className)?.[1];
@@ -180,7 +203,7 @@ export class Previews {
 				if (pre.hasAttribute("data-preview")) clear(pre);
 				continue;
 			}
-			const outcome = this.#peek(kind, code.textContent?.replace(/\n$/, "") ?? "");
+			const outcome = this.peek(kind, code.textContent?.replace(/\n$/, "") ?? "");
 			if (outcome === undefined) continue;
 			if (outcome.ok) show(pre, outcome.value);
 			else showError(pre, outcome.error);

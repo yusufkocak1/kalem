@@ -7,9 +7,12 @@
  */
 import { beautify, detectLanguage } from "../shared/beautify.js";
 import { codeLanguage } from "../shared/code-files.js";
+import type { FindQuery } from "../shared/find.js";
 import type { Strings } from "../shared/i18n.js";
 import { format } from "../shared/i18n.js";
 import { extension } from "../shared/paths.js";
+import type { TextChange, TextSpan } from "../shared/replace.js";
+import { everyMatch, lineReplacer, replacements, spansIn } from "../shared/replace.js";
 import { el } from "./dom.js";
 import { icon } from "./icons.js";
 import { createTextBox } from "./text-box.js";
@@ -49,8 +52,8 @@ export interface TextView {
 	caret(): { readonly line: number; readonly column: number };
 	/** Whether there is somewhere to go back or forward to. */
 	setTravel(back: boolean, forward: boolean): void;
-	/** Opens the find bar, with `query` when given. */
-	openFind(query?: string): void;
+	/** Opens the find bar, with `query` when given; `replacing` shows the row to replace with. */
+	openFind(query?: string, replacing?: boolean): void;
 	/** Selects `length` characters at `line` (from 1) and `column`, scrolled into the middle. */
 	reveal(line: number, column: number, length: number): void;
 	/** Formats the text as JSON, XML, HTML or YAML, as one undoable edit. */
@@ -66,7 +69,12 @@ export interface TextView {
 	destroy(): void;
 }
 
+const MAX_FOUND = 10_000;
+
 let wrapLines = false;
+/** How the find bar searches, the same in every file until the window closes. */
+const how = { matchCase: false, wholeWords: false, regex: false };
+type How = keyof typeof how;
 
 function button(name: Parameters<typeof icon>[0], label: string): HTMLButtonElement {
 	return el("button", {
@@ -139,14 +147,64 @@ export function createTextView(options: TextViewOptions): TextView {
 		class: "field small text-view-find-input",
 		attrs: { type: "search", placeholder: t.textFindPlaceholder, "aria-label": t.textFind },
 	});
-	const findCount = el("span", { class: "text-view-find-count" });
+	const findCount = el("span", { class: "text-view-find-count", attrs: { "aria-live": "polite" } });
+	const toggle = (name: How, text: string, label: string): HTMLButtonElement => {
+		const made = el("button", {
+			class: "fif-toggle",
+			text,
+			attrs: { type: "button", title: label, "aria-label": label, "data-toggle": name },
+		});
+		made.addEventListener("mousedown", (event) => event.preventDefault());
+		made.addEventListener("click", () => flip(name));
+		return made;
+	};
+	const toggles: Readonly<Record<How, HTMLButtonElement>> = {
+		matchCase: toggle("matchCase", "Aa", t.findMatchCase),
+		wholeWords: toggle("wholeWords", "W", t.findWholeWords),
+		regex: toggle("regex", ".*", t.findRegex),
+	};
+	const replaceToggle = button("replace", `${t.replace} (${options.mac ? "Cmd" : "Ctrl"}+H)`);
+	const replaceInput = el("input", {
+		class: "field small text-view-replace-input",
+		attrs: {
+			type: "text",
+			placeholder: t.textReplacePlaceholder,
+			"aria-label": t.textReplacePlaceholder,
+			spellcheck: "false",
+		},
+	});
+	const replaceButton = (label: string): HTMLButtonElement =>
+		el("button", { class: "button small", text: label, attrs: { type: "button" } });
+	const replaceOneButton = replaceButton(t.replace);
+	const replaceAllButton = replaceButton(t.replaceAll);
+	const replaceRow = el("div", {
+		class: "text-view-replace",
+		attrs: { hidden: "" },
+		children: [replaceInput, replaceOneButton, replaceAllButton],
+	});
 	const findPrevious = button("arrowUp", t.textFindPrevious);
 	const findNext = button("arrowDown", t.textFindNext);
 	const findClose = button("close", t.textFindClose);
 	const findBar = el("div", {
 		class: "text-view-find",
 		attrs: { hidden: "", role: "search" },
-		children: [findInput, findCount, findPrevious, findNext, findClose],
+		children: [
+			el("div", {
+				class: "text-view-find-row",
+				children: [
+					findInput,
+					toggles.matchCase,
+					toggles.wholeWords,
+					toggles.regex,
+					findCount,
+					findPrevious,
+					findNext,
+					replaceToggle,
+					findClose,
+				],
+			}),
+			replaceRow,
+		],
 	});
 
 	const element = el("div", {
@@ -224,25 +282,22 @@ export function createTextView(options: TextViewOptions): TextView {
 
 	// --- Find ---
 
-	let matches: number[] = [];
+	let matches: readonly TextSpan[] = [];
 	let current = -1;
 
-	/** Where the text has the query, ignoring case when that keeps the positions. */
-	function findAll(text: string, query: string): number[] {
-		if (query === "") return [];
-		const lower = text.toLocaleLowerCase(options.lang);
-		const exact = lower.length !== text.length;
-		const hay = exact ? text : lower;
-		const needle = exact ? query : query.toLocaleLowerCase(options.lang);
-		const found: number[] = [];
-		for (
-			let i = hay.indexOf(needle);
-			i !== -1 && found.length < 10_000;
-			i = hay.indexOf(needle, i + 1)
-		) {
-			found.push(i);
-		}
-		return found;
+	function query(): FindQuery {
+		return { text: findInput.value, ...how, mask: "" };
+	}
+
+	function flip(name: How): void {
+		how[name] = !how[name];
+		paintToggles();
+		runFind(false);
+	}
+
+	function paintToggles(): void {
+		for (const name of Object.keys(toggles) as How[])
+			toggles[name].setAttribute("aria-pressed", String(how[name]));
 	}
 
 	function reveal(line: number, column: number, length: number): void {
@@ -258,32 +313,45 @@ export function createTextView(options: TextViewOptions): TextView {
 	}
 
 	function select(index: number): void {
-		const start = matches[index];
-		if (start === undefined) return;
+		const found = matches[index];
+		if (found === undefined) return;
 		current = index;
-		surface.reveal(start, start + findInput.value.length);
-		findCount.textContent = format(t.textMatches, index + 1, matches.length);
+		surface.reveal(found.from, found.to);
+		showCount();
 		reportCaret();
+	}
+
+	function showCount(): void {
+		findCount.textContent = format(
+			t.textMatches,
+			Math.min(current + 1, matches.length),
+			matches.length,
+		);
 	}
 
 	/** Looks again; `quiet` only refreshes the count, keeping the selection where it is. */
 	function runFind(step: boolean, quiet = false): void {
-		matches = findAll(surface.value(), findInput.value);
+		const matcher = everyMatch(query(), options.lang);
+		const wrong = typeof matcher === "string";
+		matches = wrong ? [] : spansIn(surface.value(), matcher, MAX_FOUND);
+		findInput.setAttribute("aria-invalid", String(wrong));
+		findCount.title = wrong ? format(t.findBadRegex, matcher) : "";
+		const locked = surface.readOnly();
+		replaceToggle.hidden = locked;
+		if (locked) replaceRow.hidden = true;
+		replaceOneButton.disabled = matches.length === 0;
+		replaceAllButton.disabled = matches.length === 0;
 		if (matches.length === 0) {
 			current = -1;
 			findCount.textContent = findInput.value === "" ? "" : t.textNoMatches;
 			return;
 		}
 		if (quiet) {
-			findCount.textContent = format(
-				t.textMatches,
-				Math.min(current + 1, matches.length),
-				matches.length,
-			);
+			showCount();
 			return;
 		}
 		const from = surface.selection().from + (step ? 1 : 0);
-		const next = matches.findIndex((at) => at >= from);
+		const next = matches.findIndex((found) => found.from >= from);
 		select(next === -1 ? 0 : next);
 	}
 
@@ -293,11 +361,52 @@ export function createTextView(options: TextViewOptions): TextView {
 		select((current + by + matches.length) % matches.length);
 	}
 
-	function openFind(query?: string): void {
+	/** Changes the text and puts the focus back where the user types the replacement. */
+	function change(changes: readonly TextChange[]): boolean {
+		const focused = document.activeElement;
+		const done = surface.change(changes);
+		if (focused instanceof HTMLElement && element.contains(focused)) focused.focus();
+		return done;
+	}
+
+	/** Replaces the match that is selected and goes to the next; selects one first when none is. */
+	function replaceCurrent(): void {
+		const matcher = everyMatch(query(), options.lang);
+		if (typeof matcher === "string" || surface.readOnly()) return;
+		const { from, to } = surface.selection();
+		const chosen = matches.find((found) => found.from === from && found.to === to);
+		if (chosen === undefined) {
+			runFind(false);
+			return;
+		}
+		const all = replacements(surface.value(), matcher, lineReplacer(query(), replaceInput.value));
+		const one = all.find((each) => each.from === from);
+		if (one === undefined || !change([one])) return;
+		surface.select(from + one.text.length, from + one.text.length);
+		runFind(false);
+	}
+
+	function replaceEvery(): void {
+		const matcher = everyMatch(query(), options.lang);
+		if (typeof matcher === "string" || surface.readOnly()) return;
+		const all = replacements(surface.value(), matcher, lineReplacer(query(), replaceInput.value));
+		if (all.length === 0 || !change(all)) return;
+		runFind(false, true);
+		findCount.textContent = format(t.textReplaced, all.length);
+	}
+
+	function showReplace(on: boolean): void {
+		replaceRow.hidden = !on || surface.readOnly();
+		replaceToggle.setAttribute("aria-pressed", String(!replaceRow.hidden));
+	}
+
+	function openFind(text?: string, replacing = replaceRow.hidden === false): void {
 		findBar.hidden = false;
+		paintToggles();
+		showReplace(replacing);
 		const { from, to } = surface.selection();
 		const selected = surface.value().slice(from, to);
-		if (query !== undefined) findInput.value = query;
+		if (text !== undefined) findInput.value = text;
 		else if (selected !== "" && !selected.includes("\n")) findInput.value = selected;
 		findInput.focus();
 		findInput.select();
@@ -311,14 +420,33 @@ export function createTextView(options: TextViewOptions): TextView {
 
 	findButton.addEventListener("click", () => openFind());
 	findInput.addEventListener("input", () => runFind(false));
-	findInput.addEventListener("keydown", (event) => {
-		if (event.key === "Enter" || event.key === "F3") {
+	replaceToggle.addEventListener("click", () => {
+		showReplace(replaceRow.hidden !== false);
+		(replaceRow.hidden ? findInput : replaceInput).focus();
+	});
+	replaceOneButton.addEventListener("click", replaceCurrent);
+	replaceAllButton.addEventListener("click", replaceEvery);
+	const alternates: Readonly<Record<string, How>> = {
+		KeyC: "matchCase",
+		KeyW: "wholeWords",
+		KeyX: "regex",
+	};
+	findBar.addEventListener("keydown", (event) => {
+		const name = event.altKey && !event.ctrlKey ? alternates[event.code] : undefined;
+		if (name !== undefined) {
 			event.preventDefault();
-			move(event.shiftKey ? -1 : 1);
+			flip(name);
 		} else if (event.key === "Escape") {
 			event.preventDefault();
 			event.stopPropagation();
 			closeFind();
+		} else if (event.key === "Enter" && event.target === findInput) {
+			event.preventDefault();
+			move(event.shiftKey ? -1 : 1);
+		} else if (event.key === "Enter" && event.target === replaceInput) {
+			event.preventDefault();
+			if (event.ctrlKey || event.metaKey) replaceEvery();
+			else replaceCurrent();
 		}
 	});
 	element.addEventListener("keydown", (event) => {
@@ -369,6 +497,7 @@ export function createTextView(options: TextViewOptions): TextView {
 		setReadOnly(readOnly) {
 			surface.setReadOnly(readOnly);
 			beautifyButton.disabled = readOnly;
+			if (!findBar.hidden) runFind(false, true);
 		},
 		setLineNumbers(on) {
 			if (on === numbered) return;

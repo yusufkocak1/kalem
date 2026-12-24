@@ -42,6 +42,9 @@ describe("publishing a local document", () => {
 			fromHeading: true,
 			rest: "Metin.\n",
 		});
+		expect(proposedTitle("# A\n\nBir $a_1 * b_1$ iki.\n", "x.md").rest).toBe(
+			"Bir $a_1 * b_1$ iki.\n",
+		);
 		expect(proposedTitle("Metin.\n\n# Sonra\n", "analiz notu.md")).toMatchObject({
 			title: "analiz notu",
 			fromHeading: false,

@@ -9,6 +9,8 @@ export const QUICK_NOTE_SHORTCUT = "CommandOrControl+Shift+Alt+N";
 export interface TrayOptions {
 	strings(): Strings;
 	quickNote(): void;
+	/** The quick note's shortcut; empty when the user took it away. */
+	quickNoteShortcut(): string;
 	newWindow(): void;
 	/** Brings an existing window forward, or opens one. */
 	show(): void;
@@ -19,6 +21,7 @@ export interface TrayOptions {
 export class TrayIcon {
 	readonly #options: TrayOptions;
 	#tray: ElectronTray | null = null;
+	#registered = "";
 
 	constructor(options: TrayOptions) {
 		this.#options = options;
@@ -30,11 +33,13 @@ export class TrayIcon {
 
 	apply(enabled: boolean): void {
 		if (enabled === this.enabled) {
-			if (enabled) this.#updateMenu();
+			if (!enabled) return;
+			this.#updateMenu();
+			this.#register(this.#options.quickNoteShortcut());
 			return;
 		}
 		if (!enabled) {
-			globalShortcut.unregister(QUICK_NOTE_SHORTCUT);
+			this.#register("");
 			this.#tray?.destroy();
 			this.#tray = null;
 			return;
@@ -47,9 +52,17 @@ export class TrayIcon {
 		this.#tray.setToolTip(this.#options.strings().appName);
 		this.#tray.on("click", () => this.#options.show());
 		this.#updateMenu();
+		this.#register(this.#options.quickNoteShortcut());
+	}
+
+	/** Takes the shortcut system-wide, in place of the one before; empty for none. */
+	#register(shortcut: string): void {
+		if (shortcut === this.#registered) return;
+		if (this.#registered !== "") globalShortcut.unregister(this.#registered);
+		this.#registered = shortcut;
 		// Another app may own the shortcut; the tray menu still offers the note.
-		if (!globalShortcut.isRegistered(QUICK_NOTE_SHORTCUT)) {
-			globalShortcut.register(QUICK_NOTE_SHORTCUT, () => this.#options.quickNote());
+		if (shortcut !== "" && !globalShortcut.isRegistered(shortcut)) {
+			globalShortcut.register(shortcut, () => this.#options.quickNote());
 		}
 	}
 
@@ -59,7 +72,9 @@ export class TrayIcon {
 			Menu.buildFromTemplate([
 				{
 					label: t.quickNote,
-					accelerator: QUICK_NOTE_SHORTCUT,
+					...(this.#options.quickNoteShortcut() === ""
+						? {}
+						: { accelerator: this.#options.quickNoteShortcut() }),
 					registerAccelerator: false,
 					click: () => this.#options.quickNote(),
 				},

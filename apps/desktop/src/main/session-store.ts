@@ -1,5 +1,6 @@
 import { mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs";
 import { dirname } from "node:path";
+import type { SplitState } from "../shared/bridge.js";
 import type { WindowBounds } from "./settings.js";
 
 /**
@@ -21,6 +22,7 @@ export interface SessionTabEntry {
 export interface SessionWindow {
 	readonly bounds: WindowBounds | null;
 	readonly active: string | null;
+	readonly split?: SplitState;
 	readonly tabs: readonly SessionTabEntry[];
 }
 
@@ -73,6 +75,13 @@ function parseTab(raw: unknown): SessionTabEntry | null {
 	return { id, draft, path, page, scroll: Math.max(0, number(value.scroll) ?? 0) };
 }
 
+export function parseSplit(raw: unknown, known: (id: string) => boolean): SplitState | undefined {
+	const { left, right, share } = record(raw);
+	if (typeof left !== "string" || typeof right !== "string" || left === right) return undefined;
+	if (!known(left) || !known(right)) return undefined;
+	return { left, right, share: number(share) ?? 0.5 };
+}
+
 /** The file may be from another version or hand-edited: every field is checked. */
 export function parseSession(raw: unknown): StoredSession {
 	const windows = Array.isArray(record(raw).windows) ? (record(raw).windows as unknown[]) : [];
@@ -91,7 +100,15 @@ export function parseSession(raw: unknown): StoredSession {
 			if (tabs.length === 0) return [];
 			const active =
 				typeof value.active === "string" && seen.has(value.active) ? value.active : null;
-			return [{ bounds: parseBounds(value.bounds), active, tabs }];
+			const split = parseSplit(value.split, (id) => seen.has(id));
+			return [
+				{
+					bounds: parseBounds(value.bounds),
+					active,
+					...(split === undefined ? {} : { split }),
+					tabs,
+				},
+			];
 		}),
 	};
 }

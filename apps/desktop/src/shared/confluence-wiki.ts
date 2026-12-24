@@ -20,6 +20,7 @@ import {
 	toConfluenceLanguage,
 } from "./confluence-common.js";
 import { decodeEntities } from "./confluence-markup.js";
+import { plainMath } from "./inline-math.js";
 import { extractTableStyles } from "./table-style.js";
 
 // --- Import: inline ---------------------------------------------------------
@@ -551,7 +552,7 @@ function parseBlocks(source: readonly string[]): Block[] {
 /** Converts Confluence wiki markup to Markdown. */
 export function wikiToMarkdown(source: string): string {
 	const lines = source.trimStart().replace(/\r\n?/g, "\n").split("\n");
-	return serialize({ type: "root", children: parseBlocks(lines) });
+	return plainMath(serialize({ type: "root", children: parseBlocks(lines) }));
 }
 
 // --- Export -----------------------------------------------------------------
