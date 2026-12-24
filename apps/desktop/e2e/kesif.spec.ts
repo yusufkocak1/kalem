@@ -3,11 +3,13 @@
  * each kept from coming back. The library's findings are tested in the
  * repository's own browser tests (`e2e/` at its root).
  */
+
 import { writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import type { ElectronApplication } from "@playwright/test";
 import { expect, test } from "@playwright/test";
 import { PNG_1X1 } from "../src/main/sample-docx.test-helper.js";
+import { expectCode } from "./code.js";
 import { fakeClaude } from "./fake-claude.js";
 import { clickMenu, launch, stubOpenDialog, tempDir } from "./launch.js";
 
@@ -85,7 +87,7 @@ test("K-14: formatting a broken JSON file says the file is not valid JSON", asyn
 	await clickMenu(app, "File", "Open…");
 	await page.locator(".text-view-format").click();
 	await expect(page.locator(".notice")).toContainText("This file is not valid JSON");
-	await expect(page.locator(".text-view-area")).toHaveValue('{"ad": "kalem", "eksik": }');
+	await expectCode(page, '{"ad": "kalem", "eksik": }');
 	expect(errors).toEqual([]);
 	await app.close();
 });

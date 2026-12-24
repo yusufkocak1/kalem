@@ -22,6 +22,7 @@ import { attachmentName, linkedAttachment } from "../shared/confluence-common.js
 import type { Diagram } from "../shared/diagram.js";
 import { DIAGRAM_SUFFIX, serializeDiagram } from "../shared/diagram.js";
 import { keptProposals, placeProposals } from "../shared/edit-review.js";
+import type { FindMatch } from "../shared/find.js";
 import { format, stringsFor } from "../shared/i18n.js";
 import { noteKey } from "../shared/local-notes.js";
 import { paletteCss, systemAccentCss } from "../shared/palette.js";
@@ -100,6 +101,7 @@ import { ipcErrorMessage, Session } from "./session.js";
 import { createSettingsDialog } from "./settings-dialog.js";
 import type { StartAction } from "./start-page.js";
 import { createStartPage } from "./start-page.js";
+import { createSymbolList } from "./symbol-list.js";
 import { enableColumnResize } from "./table-styles.js";
 import { createTabStrip } from "./tabs.js";
 import { createTemplatePicker } from "./template-picker.js";
@@ -486,6 +488,8 @@ const commandPalette = createCommandPalette({
 
 /** The selected text, in a text file's box or the document; empty when nothing is. */
 function selectedText(): string {
+	const chosen = session.textView?.selectedText() ?? null;
+	if (chosen !== null) return chosen;
 	const active = document.activeElement;
 	if (active instanceof HTMLTextAreaElement && canvas.contains(active)) {
 		return active.value.slice(active.selectionStart, active.selectionEnd);
@@ -510,6 +514,82 @@ async function openAtMatch(
 		if (session.isText) session.textView?.reveal(line, column, length);
 		else findInDocument(text);
 	});
+}
+
+interface CodePlace {
+	readonly path: string;
+	readonly line: number;
+	readonly column: number;
+}
+
+/** The places names were followed from, and those come back from, the last one last. */
+const trail: Record<"back" | "forward", CodePlace[]> = { back: [], forward: [] };
+const MAX_TRAIL = 100;
+
+const symbolList = createSymbolList({
+	t,
+	lang: startup.language,
+	preview: (path, line) => bridge.previewFile(path, line),
+	open: (match) => goToName(match),
+});
+
+function placeNow(): CodePlace | null {
+	const view = session.textView;
+	if (view === null || session.path === null) return null;
+	const { line, column } = view.caret();
+	return { path: session.path, line, column: column - 1 };
+}
+
+function showTrail(): void {
+	for (const tab of tabs.values()) {
+		tab.session.textView?.setTravel(trail.back.length > 0, trail.forward.length > 0);
+	}
+}
+
+function goToName(match: FindMatch): void {
+	const from = placeNow();
+	if (from !== null) trail.back = [...trail.back, from].slice(-MAX_TRAIL);
+	trail.forward = [];
+	void openPlace(match, match.length);
+}
+
+function travel(direction: "back" | "forward"): void {
+	const to = trail[direction].pop();
+	if (to === undefined) return;
+	const from = placeNow();
+	if (from !== null) trail[direction === "back" ? "forward" : "back"].push(from);
+	void openPlace(to, 0);
+}
+
+async function openPlace({ path, line, column }: CodePlace, length: number): Promise<void> {
+	if (session.path !== path) await bridge.openPath(path);
+	whenShown(path, () => {
+		session.textView?.reveal(line, column, length);
+		showTrail();
+	});
+}
+
+/** Goes where a name in code is declared, or used; more places than one are listed to choose from. */
+async function followName(tab: Session, offset: number): Promise<void> {
+	const { path, textView: view, notices } = tab;
+	if (path === null || view === null) return;
+	const say = (text: string): void => notices.show({ id: "code", kind: "info", text });
+	const wait = setTimeout(() => say(t.codeSearching), 400);
+	try {
+		const result = await bridge.followSymbol({ path, text: view.value(), offset });
+		clearTimeout(wait);
+		notices.dismiss("code");
+		if (session !== tab || result === null) return;
+		const [first, ...more] = result.matches;
+		if (first === undefined) {
+			const nothing = result.kind === "usages" ? t.codeNoUsages : t.codeNoDeclaration;
+			say(format(result.searched ? nothing : t.codeNotInFolder, result.name));
+		} else if (more.length === 0) goToName(first);
+		else symbolList.show(result);
+	} catch (error) {
+		clearTimeout(wait);
+		notices.show({ id: "code", kind: "error", text: ipcErrorMessage(error) });
+	}
 }
 
 /** Runs `action` once `path` is the active document: it arrives through `onDocument`, a little later. */
@@ -1910,6 +1990,9 @@ function createTab(id: string): Tab {
 		previews,
 		settings: () => settings,
 		connections: () => accounts,
+		mac: startup.platform === "darwin",
+		onFollow: (offset) => void followName(tabSession, offset),
+		onTravel: travel,
 		onStateChange: () => {
 			review.changed();
 			const saved = wasDirty && !tabSession.dirty && tabSession.path !== null;
@@ -2564,6 +2647,7 @@ function history(action: "undo" | "redo"): void {
 	// Text fields (source view, find box, a text file's box) keep their own native history.
 	if (session.isText && !isTextFieldFocused()) session.focus();
 	if (isTextFieldFocused()) document.execCommand(action);
+	else if (session.textView !== null) session.textView[action]();
 	else if (action === "undo") session.editor.undo();
 	else session.editor.redo();
 }

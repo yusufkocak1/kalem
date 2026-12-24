@@ -184,6 +184,7 @@ const bridge: KalemBridge = {
 	closeFolder: (path) => ipcRenderer.send(CHANNEL.closeFolder, path),
 	searchWorkspace: (query) => ipcRenderer.invoke(CHANNEL.searchWorkspace, query),
 	findInFiles: (query) => ipcRenderer.invoke(CHANNEL.findInFiles, query),
+	followSymbol: (query) => ipcRenderer.invoke(CHANNEL.followSymbol, query),
 	previewFile: (path, line) => ipcRenderer.invoke(CHANNEL.previewFile, path, line),
 	workspaceFiles: () => ipcRenderer.invoke(CHANNEL.workspaceFiles),
 	workspaceHeadings: () => ipcRenderer.invoke(CHANNEL.workspaceHeadings),
