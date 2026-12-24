@@ -1418,6 +1418,11 @@ button {
 	align-content: start;
 }
 
+/* A name asks for no room by itself, only for the least width a deep row gives it. */
+.files-list[role="tree"] .files-name {
+	width: 0;
+}
+
 .files-item {
 	position: relative;
 	display: flex;

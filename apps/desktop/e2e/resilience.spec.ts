@@ -34,15 +34,25 @@ const row = (page: Page, name: string) =>
 
 test("files deep in a project are in the Files pane and in Quick Open", async () => {
 	const file = "services/order/src/main/java/com/acme/order/domain/model/OrderLine.java";
-	const folder = await folderOf({ [file]: "class OrderLine {}\n", "oku.md": "# Oku\n" });
+	const folder = await folderOf({
+		[file]: "class OrderLine {}\n",
+		"oku.md": "# Oku\n",
+		[`${"uzun-ad-".repeat(8)}.md`]: "# Uzun\n",
+	});
 	const { app, page, errors } = await launch({ args: [join(folder, "oku.md")] });
 	await openFolder(app, folder);
 	await showPane(page, "files");
+	// A long name near the top is cut short, the tree does not scroll for it.
+	const list = page.locator(".files-list");
+	const scrolls = () => list.evaluate((el) => el.scrollWidth - el.clientWidth);
+	await expect(row(page, `${"uzun-ad-".repeat(8)}.md`)).toBeVisible();
+	expect(await scrolls()).toBe(0);
 	for (const name of file.split("/").slice(0, -1)) await row(page, name).last().click();
 	await expect(row(page, "OrderLine.java")).toBeVisible();
 	// Its name can be scrolled to in a narrow pane.
 	const name = page.locator(".files-name", { hasText: "OrderLine.java" });
 	expect((await name.boundingBox())?.width).toBeGreaterThan(80);
+	expect(await scrolls()).toBeGreaterThan(0);
 	await name.scrollIntoViewIfNeeded();
 	await shot(page, "derin-dosya");
 
