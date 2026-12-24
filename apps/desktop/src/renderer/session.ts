@@ -192,6 +192,8 @@ export class Session {
 	constructor(options: SessionOptions) {
 		this.#o = options;
 		this.#name = options.t.untitled;
+		// An input method's word is not written over; its end is a change, which waits anew.
+		options.canvas.addEventListener("compositionstart", () => clearTimeout(this.#tocTimer));
 	}
 
 	/** The document's headings, as the headings pane lists them; none for a text file. */

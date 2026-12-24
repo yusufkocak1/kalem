@@ -50,7 +50,7 @@ import { settingDef } from "../shared/settings-schema.js";
 import { shownShortcut } from "../shared/shortcuts.js";
 import { withColumnWidth } from "../shared/table-style.js";
 import { changeCase, collapseSpaces, nextCase } from "../shared/text-case.js";
-import { headingsOf } from "../shared/toc.js";
+import { headingAt, headingsOf } from "../shared/toc.js";
 import { typographyVars } from "../shared/typography.js";
 import { createAssistantPane } from "./assistant-pane.js";
 import { createAttachmentCard } from "./attachment-card.js";
@@ -3675,16 +3675,10 @@ createAttachmentCard({
 });
 
 /** A link into the document, as its table of contents has: its heading comes to the top. */
-function goToHeading(address: string): void {
-	let slug = address;
-	try {
-		slug = decodeURIComponent(address);
-	} catch {
-		// Not encoded: as it is written.
-	}
-	const index = headingsOf(session.editor.getDocument()).findIndex((each) => each.slug === slug);
+function followHeadingLink(url: string): void {
+	const index = headingAt(headingsOf(session.editor.getDocument()), url);
 	const heading = canvas.querySelectorAll<HTMLElement>("h1, h2, h3, h4, h5, h6")[index];
-	if (index !== -1) heading?.scrollIntoView({ block: "start", behavior: "smooth" });
+	heading?.scrollIntoView({ block: "start", behavior: "smooth" });
 }
 
 // Ctrl+click (or any click while read only) follows a link instead of editing it.
@@ -3703,7 +3697,7 @@ deskArea.addEventListener(
 			return;
 		}
 		const href = link.getAttribute("href");
-		if (href?.startsWith("#")) goToHeading(href.slice(1));
+		if (href?.startsWith("#")) followHeadingLink(href);
 		else if (href !== null && href !== "") bridge.openLink(href);
 	},
 	true,

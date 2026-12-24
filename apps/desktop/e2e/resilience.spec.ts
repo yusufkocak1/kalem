@@ -115,6 +115,8 @@ test("links follow a renamed file: on disk, in an open tab and in unsaved text",
 	const asked = await recordMessageBoxes(app, 0);
 	await showPane(page, "files");
 	await row(page, "b.md").click();
+	// The click brings its tab; the keys stay with the tree.
+	await expect(page.locator(".doc-tab[aria-selected=true]")).toContainText("b");
 	await page.keyboard.press("F2");
 	await page.locator(".files-rename").fill("yeni ad.md");
 	await page.keyboard.press("Enter");

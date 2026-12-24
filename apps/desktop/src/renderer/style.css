@@ -10560,7 +10560,8 @@ dialog[open]::backdrop {
 	height: 16px;
 }
 
-.fif-input {
+.fif-input,
+.fif-replace-input {
 	flex: 1;
 	min-width: 0;
 	padding: 9px 4px;

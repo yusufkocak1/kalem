@@ -141,7 +141,7 @@ export function createFindInFiles(options: FindInFilesOptions): FindInFiles {
 		children: [icon("replace")],
 	});
 	const replaceInput = el("input", {
-		class: "fif-input",
+		class: "fif-replace-input",
 		attrs: {
 			type: "text",
 			placeholder: t.textReplacePlaceholder,

@@ -305,7 +305,10 @@ export function findReplacePlugin(options: FindReplaceOptions = {}): FindReplace
 		},
 
 		open: (mode = "find") => ac(mode),
-		close: kapat,
+		// Kapalıyken odağa dokunmuyor: gömen uygulama sekme değiştirirken çağırıyor.
+		close: () => {
+			if (panel?.isOpen() === true) kapat();
+		},
 		matches: () => matches,
 		currentIndex: () => current,
 	};

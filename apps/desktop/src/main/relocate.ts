@@ -11,6 +11,7 @@ import {
 	safeExtension,
 	uniqueFileName,
 } from "../shared/images.js";
+import { literalMath, plainMath } from "../shared/inline-math.js";
 import { isLocalUrl, splitUrl } from "../shared/local-urls.js";
 import { copyDiagramInto } from "./diagram-files.js";
 import { pathKey } from "./path-key.js";
@@ -68,7 +69,7 @@ export async function relocateLinks(
 	const target = dirname(to);
 	if (pathKey(source) === pathKey(target)) return { text: markdown, changed: false };
 
-	const root = parse(markdown);
+	const root = parse(literalMath(markdown));
 	const copies = new Map<string, string>();
 	let changed = false;
 
@@ -99,7 +100,7 @@ export async function relocateLinks(
 		node.url = url + parts.suffix;
 		changed = true;
 	}
-	return changed ? { text: serialize(root), changed } : { text: markdown, changed };
+	return changed ? { text: plainMath(serialize(root)), changed } : { text: markdown, changed };
 }
 
 /** Copies a file into `folder` under a free, safe name and returns that name. */

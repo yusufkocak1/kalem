@@ -43,6 +43,13 @@ describe("markdownToDocx", () => {
 		expect(document).toContain("<w:hyperlink");
 	});
 
+	it("links a table of contents to its headings", async () => {
+		const { document } = await parts("- [İki Söz](#iki-söz)\n\n## Bir\n\n## İki Söz\n");
+		expect(document).toMatch(/<w:hyperlink [^>]*w:anchor="kalem_h2"/);
+		expect(document).toMatch(/<w:bookmarkStart w:name="kalem_h2"[^>]*\/>.*İki Söz/s);
+		expect((await parts("## Bir\n")).document).not.toContain("bookmarkStart");
+	});
+
 	it("numbers lists, restarts each ordered list and marks tasks", async () => {
 		const { document, numbering } = await parts(
 			"1. bir\n2. iki\n   - alt\n\nara\n\n5. beş\n\n- [x] bitti\n- [ ] kaldı\n",

@@ -140,6 +140,16 @@ describe("relocateLinks", () => {
 		expect(await readdir(join(root, "new", "copy.assets"))).toEqual(["a-b.png"]);
 	});
 
+	it("leaves the formulas as they were written", async () => {
+		const result = await relocateLinks(
+			"![a](notes.assets/a%20b.png)\n\nBir $a_1 * b_1 = \\{x\\}$ iki.\n",
+			join(root, "old", "notes.md"),
+			join(root, "new", "copy.md"),
+			"copy.assets",
+		);
+		expect(result.text).toBe("![a](copy.assets/a-b.png)\n\nBir $a_1 * b_1 = \\{x\\}$ iki.\n");
+	});
+
 	it("moves a diagram with its data file and keeps it a diagram", async () => {
 		await writeFile(join(root, "old", "notes.assets", "Akış.diagram.png"), PNG_1X1);
 		await writeFile(join(root, "old", "notes.assets", "Akış.diagram.json"), "{}");

@@ -76,6 +76,10 @@ test("the / menu inserts a table of contents that follows the headings, a formul
 	await page.keyboard.press("End");
 	await page.keyboard.type(" ve Sınır");
 	await expect(page.locator('#editor a[href="#kapsam-ve-sınır"]')).toBeVisible();
+	// Typing goes on where it was.
+	await page.keyboard.type("lar");
+	await expect(page.locator("#editor h2")).toHaveText("Kapsam ve Sınırlar");
+	await expect(page.locator('#editor a[href="#kapsam-ve-sınırlar"]')).toBeVisible();
 	await shot(page, "icindekiler");
 
 	await page.locator("#editor p", { hasText: "Son" }).click();

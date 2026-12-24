@@ -1,12 +1,24 @@
 import type { Root } from "@kalem-editor/core";
 import { parse, serialize } from "@kalem-editor/core";
 import { describe, expect, it } from "vitest";
-import { headingsOf, tocIndex, tocOf, withFreshToc } from "./toc.js";
+import { headingAt, headingsOf, tocIndex, tocOf, withFreshToc } from "./toc.js";
 
 const toc = (markdown: string): string => {
 	const list = tocOf(headingsOf(parse(markdown)));
 	return list === null ? "" : serialize({ type: "root", children: [list] });
 };
+
+describe("headingAt", () => {
+	const headings = headingsOf(parse("# Bir\n\n## İki Söz\n\n## Üç\n"));
+
+	it("finds the heading of a link, encoded or not", () => {
+		expect(headingAt(headings, "#üç")).toBe(2);
+		expect(headingAt(headings, "#%C3%BC%C3%A7")).toBe(2);
+		expect(headingAt(headings, "#iki-söz")).toBe(1);
+		expect(headingAt(headings, "#yok")).toBe(-1);
+		expect(headingAt(headings, "#%E0%A4%A")).toBe(-1);
+	});
+});
 
 describe("headingsOf", () => {
 	it("gives each heading the address GitHub does", () => {

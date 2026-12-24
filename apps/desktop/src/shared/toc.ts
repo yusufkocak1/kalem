@@ -75,6 +75,21 @@ export function headingsOf(doc: Root): TocHeading[] {
 	return found;
 }
 
+/** Which heading a link's address (`#kapsam`, encoded or not) goes to; -1 for none. */
+export function headingAt(headings: readonly TocHeading[], url: string): number {
+	let address = url.replace(/^#/, "");
+	try {
+		address = decodeURIComponent(address);
+	} catch {
+		// Not encoded: as it is written.
+	}
+	const exact = headings.findIndex(({ slug }) => slug === address);
+	if (exact !== -1) return exact;
+	// "İ" in lower case has a dot of its own, which nobody writes.
+	const plain = (slug: string): string => slug.replace(/\u0307/g, "").normalize("NFC");
+	return headings.findIndex(({ slug }) => plain(slug) === plain(address));
+}
+
 /** The headings a table lists: not the document's own title, and three levels at most. */
 function listed(headings: readonly TocHeading[]): TocHeading[] {
 	const named = headings.filter(({ text }) => text !== "");

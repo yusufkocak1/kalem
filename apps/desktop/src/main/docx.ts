@@ -44,7 +44,8 @@ import {
 import type { ImageInfo } from "../shared/image-size.js";
 import type { TableStyle } from "../shared/table-style.js";
 import { extractTableStyles, mix, TABLE_COLOR_VALUES } from "../shared/table-style.js";
-import { headingsOf } from "../shared/toc.js";
+import type { TocHeading } from "../shared/toc.js";
+import { headingAt, headingsOf } from "../shared/toc.js";
 
 export interface DocxImage {
 	readonly data: Uint8Array;
@@ -227,24 +228,21 @@ class Converter {
 
 	/** Links into the document go to its headings' bookmarks. */
 	collectHeadings(doc: Root): void {
-		for (const [index, { slug }] of headingsOf(doc).entries())
-			this.#addresses.set(slug, bookmarkOf(index));
+		this.#headings = headingsOf(doc);
 	}
 
-	readonly #addresses = new Map<string, string>();
+	#headings: readonly TocHeading[] = [];
 	#headingCount = 0;
 
 	/** A heading's text, with the bookmark the links to it need, when there are any. */
 	#bookmarked(children: ParagraphChild[]): ParagraphChild[] {
-		if (this.#addresses.size === 0) return children;
+		if (this.#headings.length === 0) return children;
 		return [new Bookmark({ id: bookmarkOf(this.#headingCount++), children })];
 	}
 
 	#link(url: string, children: ParagraphChild[]): ParagraphChild {
-		const anchor = url.startsWith("#")
-			? this.#addresses.get(decodeAddress(url.slice(1)))
-			: undefined;
-		if (anchor !== undefined) return new InternalHyperlink({ anchor, children });
+		const heading = url.startsWith("#") ? headingAt(this.#headings, url) : -1;
+		if (heading !== -1) return new InternalHyperlink({ anchor: bookmarkOf(heading), children });
 		return new ExternalHyperlink({ link: url, children });
 	}
 
@@ -475,14 +473,6 @@ function numberingLevels(format: (typeof LevelFormat)[keyof typeof LevelFormat],
 }
 
 const bookmarkOf = (index: number): string => `kalem_h${index + 1}`;
-
-function decodeAddress(address: string): string {
-	try {
-		return decodeURIComponent(address);
-	} catch {
-		return address;
-	}
-}
 
 /** Builds a Word document from Kalem's Markdown, table style comments included. */
 export async function markdownToDocx(markdown: string, options: DocxOptions): Promise<Uint8Array> {
