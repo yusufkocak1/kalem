@@ -41,6 +41,7 @@ import { registerAssistantIpc } from "./assistant-ipc.js";
 import { AssistantToolServer } from "./assistant-mcp.js";
 import type { AssistantStore } from "./assistant-store.js";
 import type { ExtensionSettingsAccess } from "./assistant-tools.js";
+import { followSymbol, workspaceProject } from "./code-navigation.js";
 import type { ConfluenceClient } from "./confluence-client.js";
 import { confluenceClient, connectConfluence, registerConfluenceIpc } from "./confluence-ipc.js";
 import type { ConfluenceStore } from "./confluence-store.js";
@@ -860,6 +861,24 @@ export function registerIpc(ctx: IpcContext): AssistantService {
 		findRuns.set(win, run);
 		const { roots } = workspaceRoots(win);
 		return findInFiles(roots, ctx.indexes, query, ctx.language(), () => findRuns.get(win) !== run);
+	});
+
+	/** Each window's latest followed name: an older one still looked for stops. */
+	const followRuns = new WeakMap<AppWindow, number>();
+
+	ipcMain.handle(CHANNEL.followSymbol, async (event, raw: unknown) => {
+		const win = senderOf(event);
+		const { path, text, offset } = (raw ?? {}) as Record<string, unknown>;
+		if (typeof path !== "string" || typeof text !== "string" || !Number.isInteger(offset)) {
+			return null;
+		}
+		const run = (followRuns.get(win) ?? 0) + 1;
+		followRuns.set(win, run);
+		return followSymbol(
+			{ path, text, offset: offset as number },
+			workspaceProject(workspaceRoots(win).roots, ctx.indexes, path),
+			() => followRuns.get(win) !== run,
+		);
 	});
 
 	ipcMain.handle(CHANNEL.previewFile, (event, path: unknown, line: unknown) => {

@@ -2,11 +2,9 @@ import type { FilePreview, FindMatch, FindQuery, FindResult } from "../shared/fi
 import { lineMatcher } from "../shared/find.js";
 import type { Strings } from "../shared/i18n.js";
 import { format } from "../shared/i18n.js";
-import { fileName } from "../shared/paths.js";
 import { el } from "./dom.js";
-import { fileType } from "./file-types.js";
 import { icon } from "./icons.js";
-import { markedText } from "./marked.js";
+import { createMatchPreview, matchRow } from "./match-list.js";
 
 export interface FindInFilesOptions {
 	readonly t: Strings;
@@ -63,11 +61,6 @@ function readKept(): Kept {
 	}
 }
 
-function folderOf(relative: string): string {
-	const slash = relative.lastIndexOf("/");
-	return slash === -1 ? "" : relative.slice(0, slash);
-}
-
 /** IntelliJ's Find in Files: every match in the open folders, a preview of the code under them. */
 export function createFindInFiles(options: FindInFilesOptions): FindInFiles {
 	const { t } = options;
@@ -120,9 +113,7 @@ export function createFindInFiles(options: FindInFilesOptions): FindInFiles {
 		attrs: { role: "listbox", id: "fif-list", "aria-label": t.findInFilesTitle },
 	});
 	const message = el("p", { class: "fif-message" });
-	const previewTitle = el("div", { class: "fif-preview-title" });
-	const previewCode = el("div", { class: "fif-preview-code" });
-	const preview = el("section", { class: "fif-preview", children: [previewTitle, previewCode] });
+	const preview = createMatchPreview(options.preview);
 	const dialog = el("dialog", {
 		class: "find-in-files",
 		attrs: { "aria-label": t.findInFilesTitle },
@@ -153,7 +144,7 @@ export function createFindInFiles(options: FindInFilesOptions): FindInFiles {
 				],
 			}),
 			el("div", { class: "fif-results", children: [message, list] }),
-			preview,
+			preview.element,
 			el("p", { class: "fif-hints", text: t.findHints }),
 		],
 	});
@@ -174,7 +165,6 @@ export function createFindInFiles(options: FindInFilesOptions): FindInFiles {
 	let run = 0;
 	let searchTimer: ReturnType<typeof setTimeout> | undefined;
 	let previewTimer: ReturnType<typeof setTimeout> | undefined;
-	const previews = new Map<string, Promise<FilePreview | null>>();
 
 	function query(): FindQuery {
 		return {
@@ -238,7 +228,7 @@ export function createFindInFiles(options: FindInFilesOptions): FindInFiles {
 		summary.textContent = t.findSearching;
 		const result = await options.find(asked);
 		if (mine !== run) return;
-		previews.clear();
+		preview.clear();
 		matches = result.matches;
 		selected = 0;
 		if (result.error !== null) {
@@ -256,25 +246,7 @@ export function createFindInFiles(options: FindInFilesOptions): FindInFiles {
 	}
 
 	function row(match: FindMatch, index: number): HTMLElement {
-		const start = match.column - match.offset;
-		const lead = match.text.length - match.text.trimStart().length;
-		const text = match.text.trim();
-		const item = el("li", {
-			class: "fif-item",
-			attrs: { role: "option", id: `fif-${index}`, "aria-selected": String(index === selected) },
-			children: [
-				markedText(text, [[start - lead, start - lead + match.length]], "fif-line"),
-				el("span", {
-					class: "fif-where",
-					attrs: { title: match.relative },
-					children: [
-						el("span", { class: "fif-file", text: fileName(match.relative) }),
-						el("span", { class: "fif-number", text: String(match.line) }),
-					],
-				}),
-			],
-		});
-		item.addEventListener("mousedown", (event) => event.preventDefault());
+		const item = matchRow(match, `fif-${index}`, index === selected);
 		item.addEventListener("click", () => select(index));
 		item.addEventListener("dblclick", () => choose(index));
 		return item;
@@ -299,60 +271,11 @@ export function createFindInFiles(options: FindInFilesOptions): FindInFiles {
 		previewTimer = setTimeout(showPreview, PREVIEW_DELAY);
 	}
 
-	function previewOf(match: FindMatch): Promise<FilePreview | null> {
-		const key = `${match.path}\n${match.line}`;
-		let found = previews.get(key);
-		if (found === undefined) {
-			found = options.preview(match.path, match.line).catch(() => null);
-			previews.set(key, found);
-		}
-		return found;
-	}
-
-	async function showPreview(): Promise<void> {
-		const match = matches[selected];
-		if (match === undefined) {
-			preview.hidden = true;
-			return;
-		}
-		const found = await previewOf(match);
-		if (matches[selected] !== match) return;
-		preview.hidden = found === null;
-		if (found === null) return;
-		const type = fileType(match.path);
-		previewTitle.replaceChildren(
-			el("span", { class: `files-icon tone-${type.tone}`, children: [icon(type.icon)] }),
-			el("strong", { text: fileName(match.relative) }),
-			el("span", { class: "fif-preview-folder", text: folderOf(match.relative) }),
-		);
+	function showPreview(): void {
 		const matcher = lineMatcher(query(), options.lang);
-		let current: HTMLElement | null = null;
-		const lines = found.lines.map((text, i) => {
-			const number = found.first + i;
-			const spans = typeof matcher === "string" ? [] : matcher(text);
-			const line = el("div", {
-				class: "fif-code-line",
-				children: [
-					el("span", { class: "fif-gutter", text: String(number) }),
-					markedText(
-						text,
-						spans.map((span) => [span.column, span.column + span.length] as const),
-						"fif-code",
-					),
-				],
-			});
-			if (number === match.line) {
-				line.classList.add("is-current");
-				current = line;
-			}
-			return line;
-		});
-		previewCode.replaceChildren(...lines);
-		const target = current as HTMLElement | null;
-		if (target !== null) {
-			previewCode.scrollTop =
-				target.offsetTop - previewCode.clientHeight / 2 + target.offsetHeight / 2;
-		}
+		void preview.show(matches[selected], (text) =>
+			typeof matcher === "string" ? [] : matcher(text),
+		);
 	}
 
 	function choose(index: number): void {
@@ -422,7 +345,6 @@ export function createFindInFiles(options: FindInFilesOptions): FindInFiles {
 	});
 
 	paintToggles();
-	preview.hidden = true;
 	showMessage("");
 
 	return {

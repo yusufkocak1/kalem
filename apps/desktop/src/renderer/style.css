@@ -5168,6 +5168,77 @@ pre[data-confluence-kind="layout"]::before {
 	white-space: pre-wrap;
 }
 
+/* The code editor. The extra class wins over the styles CodeMirror adds itself. */
+.text-view > .code-editor.cm-editor {
+	flex: 1;
+	min-width: 0;
+	min-height: 0;
+	background: transparent;
+	color: var(--app-text);
+}
+
+.text-view > .code-editor.cm-editor.cm-focused {
+	outline: none;
+}
+
+.text-view > .code-editor.cm-editor .cm-scroller {
+	font-family: "Cascadia Mono", Consolas, "Courier New", monospace;
+	line-height: 1.55;
+}
+
+.text-view > .code-editor.cm-editor .cm-content {
+	padding: 8px 0;
+	caret-color: var(--app-text);
+}
+
+.text-view > .code-editor.cm-editor .cm-line {
+	padding: 0 10px;
+}
+
+.text-view > .code-editor.cm-editor .cm-gutters {
+	border-right: 1px solid color-mix(in srgb, var(--app-text) 12%, var(--app-page));
+	background: color-mix(in srgb, var(--app-text) 6%, var(--app-page));
+	color: color-mix(in srgb, var(--app-text) 48%, var(--app-page));
+}
+
+.text-view > .code-editor.cm-editor .cm-activeLineGutter {
+	background: color-mix(in srgb, var(--app-text) 12%, var(--app-page));
+	color: var(--app-text);
+}
+
+.text-view > .code-editor.cm-editor .cm-activeLine {
+	background: color-mix(in srgb, var(--app-text) 4%, transparent);
+}
+
+.text-view > .code-editor.cm-editor .cm-cursor {
+	border-left-color: var(--app-text);
+}
+
+.text-view > .code-editor.cm-editor .cm-selectionLayer .cm-selectionBackground {
+	background: color-mix(in srgb, var(--app-accent) 28%, transparent);
+}
+
+.text-view > .code-editor.cm-editor .cm-matchingBracket {
+	background: color-mix(in srgb, var(--app-accent) 24%, transparent);
+}
+
+.text-view > .code-editor.cm-editor .cm-nonmatchingBracket {
+	background: color-mix(in srgb, var(--app-error) 24%, transparent);
+}
+
+.text-view > .code-editor.cm-editor .cm-foldPlaceholder {
+	border-color: var(--app-border);
+	background: var(--app-hover);
+	color: var(--app-muted);
+}
+
+.code-link,
+.code-link > * {
+	color: var(--app-accent-ink);
+	text-decoration: underline;
+	cursor: pointer;
+}
+
 /* --- Jira -------------------------------------------------------------------- */
 
 .jira-dialog {
@@ -10032,7 +10103,8 @@ dialog[open]::backdrop {
 }
 
 .search-everywhere mark,
-.find-in-files mark {
+.find-in-files mark,
+.symbol-list mark {
 	border-radius: var(--app-radius-sm);
 	background: color-mix(in srgb, var(--app-accent) 26%, transparent);
 	color: inherit;
@@ -10057,7 +10129,8 @@ dialog[open]::backdrop {
 
 /* --- Find in Files (Ctrl+Shift+F) ------------------------------------------- */
 
-.find-in-files {
+.find-in-files,
+.symbol-list {
 	display: none;
 	width: min(980px, calc(100vw - 32px));
 	height: min(720px, calc(100vh - 64px));
@@ -10071,12 +10144,14 @@ dialog[open]::backdrop {
 	overflow: hidden;
 }
 
-.find-in-files[open] {
+.find-in-files[open],
+.symbol-list[open] {
 	display: flex;
 	flex-direction: column;
 }
 
-.find-in-files::backdrop {
+.find-in-files::backdrop,
+.symbol-list::backdrop {
 	background: var(--app-backdrop);
 }
 

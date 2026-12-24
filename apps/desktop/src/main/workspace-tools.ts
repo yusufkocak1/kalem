@@ -280,6 +280,63 @@ export async function ripgrepFiles(
 /** Characters of file text kept in memory for searches, across all folders. */
 const TEXT_CACHE_LIMIT = 64 * 1024 * 1024;
 
+/**
+ * The folder's files with one of the extensions that have `word` in them,
+ * told by ripgrep or, without it, by Git. `null` when neither can tell: the
+ * files are then all read.
+ */
+export async function wordFiles(
+	index: FolderIndex,
+	word: string,
+	extensions: readonly string[],
+): Promise<Set<string> | null> {
+	// Outside ASCII a legacy encoding has other bytes for the same letters.
+	if (!/^[\x21-\x7e]+$/.test(word)) return null;
+	const names = extensions.map((each) => `*.${each}`);
+	ripgrep ??= output("rg", ["--version"], index.root).then((found) => found?.code === 0);
+	const found = (await ripgrep)
+		? await output(
+				"rg",
+				[
+					"--files-with-matches",
+					"--case-sensitive",
+					"--fixed-strings",
+					"--hidden",
+					"--no-messages",
+					"--max-filesize",
+					"1M",
+					...names.flatMap((name) => ["--iglob", name]),
+					"--glob",
+					"!.git",
+					...(index.git ? [] : [...SKIPPED_FOLDERS].flatMap((name) => ["--glob", `!${name}`])),
+					"--regexp",
+					word,
+					".",
+				],
+				index.root,
+			)
+		: index.git
+			? await output(
+					"git",
+					[
+						"-c",
+						"core.quotepath=off",
+						...["grep", "--files-with-matches", "--untracked", "--fixed-strings", "-I"],
+						...["-e", word, "--"],
+						...names.map((name) => `:(icase)${name}`),
+					],
+					index.root,
+				)
+			: null;
+	if (found === null || found.code > 1) return null;
+	return new Set(
+		found.stdout
+			.split(/\r?\n/)
+			.filter((line) => line !== "")
+			.map((line) => line.replace(/\\/g, "/").replace(/^\.\//, "")),
+	);
+}
+
 /** The indexes of the folders chats use, and their files' text, kept between questions. */
 export class WorkspaceIndexes {
 	readonly #indexes = new Map<string, Promise<FolderIndex>>();

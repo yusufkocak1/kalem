@@ -1,5 +1,6 @@
 import type { ChatSummary, StoredChat } from "./chats.js";
 import type { ClaudeEvent, PromptImage } from "./claude.js";
+import type { SymbolQuery, SymbolResult } from "./code-navigation.js";
 import type { ConfluenceFormat } from "./confluence.js";
 import type { AtomDetails } from "./confluence-atoms.js";
 import type { JiraServer, MentionUser } from "./confluence-insert.js";
@@ -1321,6 +1322,8 @@ export interface KalemBridge {
 	searchWorkspace(query: string): Promise<SearchResult>;
 	/** Find in Files over the open folders; a newer call stops the one before it. */
 	findInFiles(query: FindQuery): Promise<FindResult>;
+	/** Where a name in code is declared, or used; `null` when there is no name to follow. */
+	followSymbol(query: SymbolQuery): Promise<SymbolResult | null>;
 	/** Lines around `line` of a file in the open folders; `null` outside them. */
 	previewFile(path: string, line: number): Promise<FilePreview | null>;
 	/** The open folders' files from the shared index (Git's list where there is one). */
@@ -1662,6 +1665,7 @@ export const CHANNEL = {
 	closeFolder: "kalem:close-folder",
 	searchWorkspace: "kalem:search-workspace",
 	findInFiles: "kalem:find-in-files",
+	followSymbol: "kalem:follow-symbol",
 	previewFile: "kalem:preview-file",
 	workspaceFiles: "kalem:workspace-files",
 	workspaceHeadings: "kalem:workspace-headings",

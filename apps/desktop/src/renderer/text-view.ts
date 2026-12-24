@@ -1,16 +1,19 @@
 /**
  * A text file that is not Markdown (.txt, .java, .json, .xml…), shown in a
- * tab as plain text: a text box with line numbers, find, line wrap and, for
- * JSON, XML, HTML and YAML, formatting. The text is never read as Markdown:
- * what is typed is what is saved.
+ * tab as plain text with line numbers, find, line wrap and, for JSON, XML,
+ * HTML and YAML, formatting. The text is never read as Markdown: what is
+ * typed is what is saved. Code is there at once as plain text, and in
+ * colour as soon as its editor is loaded; without it the plain text stays.
  */
 import { beautify, detectLanguage } from "../shared/beautify.js";
+import { codeLanguage } from "../shared/code-files.js";
 import type { Strings } from "../shared/i18n.js";
 import { format } from "../shared/i18n.js";
 import { extension } from "../shared/paths.js";
 import { el } from "./dom.js";
 import { icon } from "./icons.js";
-import { wrappedRows } from "./line-numbers.js";
+import { createTextBox } from "./text-box.js";
+import type { TextSurface } from "./text-surface.js";
 
 export interface TextViewOptions {
 	readonly t: Strings;
@@ -25,6 +28,11 @@ export interface TextViewOptions {
 	onChange(): void;
 	/** The caret moved; for the status bar. */
 	onCaret(line: number, column: number): void;
+	readonly mac: boolean;
+	/** The name at `offset` is to be followed to its declaration or its uses. */
+	onFollow(offset: number): void;
+	/** Back to where a name was followed from, or forward again. */
+	onTravel(direction: "back" | "forward"): void;
 	/** Something to tell the user (a formatting error, no matches…). */
 	notify(text: string, kind: "info" | "warning" | "error"): void;
 }
@@ -33,6 +41,14 @@ export interface TextView {
 	readonly element: HTMLElement;
 	value(): string;
 	focus(): void;
+	undo(): void;
+	redo(): void;
+	/** The selected text; `null` while the focus is elsewhere. */
+	selectedText(): string | null;
+	/** From 1. */
+	caret(): { readonly line: number; readonly column: number };
+	/** Whether there is somewhere to go back or forward to. */
+	setTravel(back: boolean, forward: boolean): void;
 	/** Opens the find bar, with `query` when given. */
 	openFind(query?: string): void;
 	/** Selects `length` characters at `line` (from 1) and `column`, scrolled into the middle. */
@@ -52,12 +68,6 @@ export interface TextView {
 
 let wrapLines = false;
 
-function countLines(text: string, end = text.length): number {
-	let lines = 1;
-	for (let i = text.indexOf("\n"); i !== -1 && i < end; i = text.indexOf("\n", i + 1)) lines++;
-	return lines;
-}
-
 function button(name: Parameters<typeof icon>[0], label: string): HTMLButtonElement {
 	return el("button", {
 		class: "text-view-button",
@@ -76,20 +86,31 @@ export function createTextView(options: TextViewOptions): TextView {
 	const { t } = options;
 	const formatter = formatterLanguage(options.path);
 
-	const area = el("textarea", {
-		class: "text-view-area",
-		attrs: {
-			spellcheck: "false",
-			autocomplete: "off",
-			autocapitalize: "off",
-			wrap: wrapLines ? "soft" : "off",
-			"aria-label": t.document,
+	const language = codeLanguage(options.path);
+	const shared = {
+		t,
+		onChange(): void {
+			options.onChange();
+			if (!findBar.hidden) runFind(false, true);
 		},
+		onCaret: reportCaret,
+		onFormat: runBeautify,
+	};
+	let surface: TextSurface = createTextBox({
+		...shared,
+		text: options.text,
+		lineNumbers: options.lineNumbers,
+		wrap: wrapLines,
 	});
-	area.value = options.text;
-	const gutter = el("pre", { class: "text-view-gutter", attrs: { "aria-hidden": "true" } });
 	let numbered = options.lineNumbers;
-	gutter.hidden = !numbered;
+	let gone = false;
+
+	const back = button("arrowLeft", `${t.codeBack} (${options.mac ? "Cmd+Alt" : "Alt"}+←)`);
+	const forward = button("arrowRight", `${t.codeForward} (${options.mac ? "Cmd+Alt" : "Alt"}+→)`);
+	back.hidden = true;
+	forward.hidden = true;
+	back.addEventListener("click", () => options.onTravel("back"));
+	forward.addEventListener("click", () => options.onTravel("forward"));
 
 	const beautifyButton = el("button", {
 		class: "text-view-button text-view-format",
@@ -106,6 +127,8 @@ export function createTextView(options: TextViewOptions): TextView {
 				class: "text-view-kind",
 				text: extension(options.path).toLocaleUpperCase("en"),
 			}),
+			back,
+			forward,
 			beautifyButton,
 			findButton,
 			el("label", { class: "text-view-wrap", children: [wrapToggle, t.textWrap] }),
@@ -128,67 +151,54 @@ export function createTextView(options: TextViewOptions): TextView {
 
 	const element = el("div", {
 		class: "text-view",
-		children: [toolbar, findBar, el("div", { class: "text-view-body", children: [gutter, area] })],
+		children: [toolbar, findBar, surface.element],
 	});
-
-	/** What the gutter shows now, so an edit that adds no line does not redraw it. */
-	let drawn = "";
-	let gutterTimer: ReturnType<typeof setTimeout> | undefined;
-	/**
-	 * One number a line. A wrapped line takes more than one row of the box;
-	 * its number stays on its first row and the rows under it are left
-	 * empty, so the numbers below do not slide away from their lines.
-	 */
-	function updateGutter(): void {
-		clearTimeout(gutterTimer);
-		if (!numbered) return;
-		let text: string;
-		if (wrapLines && area.clientWidth > 0) {
-			const rows = wrappedRows(area, area.value.split("\n"));
-			text = rows.map((count, i) => String(i + 1) + "\n".repeat(count - 1)).join("\n");
-		} else {
-			const count = countLines(area.value);
-			text = Array.from({ length: count }, (_, i) => i + 1).join("\n");
-		}
-		if (text === drawn) return;
-		drawn = text;
-		gutter.textContent = text;
-		gutter.scrollTop = area.scrollTop;
-	}
-
-	/** Measuring wrapped lines takes a moment in a long file: once typing pauses. */
-	function updateGutterSoon(): void {
-		clearTimeout(gutterTimer);
-		if (!wrapLines) updateGutter();
-		else gutterTimer = setTimeout(updateGutter, 80);
-	}
-
-	// A new width wraps the lines again.
-	let lastWidth = 0;
-	const resize = new ResizeObserver(() => {
-		if (area.clientWidth === lastWidth) return;
-		lastWidth = area.clientWidth;
-		if (wrapLines) updateGutter();
-	});
-	resize.observe(area);
 
 	function reportCaret(): void {
-		const at = area.selectionStart;
-		const line = countLines(area.value, at);
-		const column = at - (area.value.lastIndexOf("\n", at - 1) + 1) + 1;
+		const { line, column } = surface.caret();
 		options.onCaret(line, column);
 	}
 
-	/** Replaces the selection; the browser's own undo keeps the edit. */
-	function replaceSelection(text: string): boolean {
-		if (area.readOnly) return false;
-		area.focus();
-		return document.execCommand("insertText", false, text);
+	/** The code editor takes the plain box's place, with what was typed and selected in it. */
+	async function colour(name: string): Promise<void> {
+		const { createCodeEditor } = await import("./code-editor.js");
+		if (gone) return;
+		const plain = surface;
+		const code = await createCodeEditor({
+			...shared,
+			text: plain.value(),
+			path: options.path,
+			language: name,
+			mac: options.mac,
+			lineNumbers: numbered,
+			wrap: wrapLines,
+			readOnly: plain.readOnly(),
+			onFollow: options.onFollow,
+			onTravel: options.onTravel,
+		});
+		if (gone) {
+			code.destroy();
+			return;
+		}
+		if (code.value() !== plain.value()) code.replaceAll(plain.value());
+		code.setReadOnly(plain.readOnly());
+		code.setLineNumbers(numbered);
+		code.setWrap(wrapLines);
+		const { from, to } = plain.selection();
+		const top = plain.scrollTop();
+		const focused = plain.hasFocus();
+		plain.element.replaceWith(code.element);
+		plain.destroy();
+		surface = code;
+		if (from > 0) code.reveal(from, to);
+		else code.scrollTo(top);
+		if (focused) code.focus();
 	}
 
 	function runBeautify(): void {
-		if (area.readOnly) return;
-		const result = beautify(area.value, formatter);
+		if (surface.readOnly()) return;
+		const text = surface.value();
+		const result = beautify(text, formatter);
 		if (!result.ok) {
 			if (result.reason === "unsupported") options.notify(t.textFormatUnsupported, "warning");
 			else
@@ -198,41 +208,18 @@ export function createTextView(options: TextViewOptions): TextView {
 				);
 			return;
 		}
-		if (result.text === area.value) return;
-		const caret = Math.min(area.selectionStart, result.text.length);
-		area.focus();
-		area.select();
-		replaceSelection(result.text);
-		area.setSelectionRange(caret, caret);
-		area.scrollTop = 0;
+		if (result.text === text) return;
+		const caret = Math.min(surface.selection().from, result.text.length);
+		surface.replaceAll(result.text);
+		surface.focus();
+		surface.select(caret, caret);
+		surface.scrollTo(0);
 	}
 
-	area.addEventListener("input", () => {
-		updateGutterSoon();
-		options.onChange();
-		if (!findBar.hidden) runFind(false, true);
-	});
-	area.addEventListener("scroll", () => {
-		gutter.scrollTop = area.scrollTop;
-	});
-	for (const type of ["keyup", "click", "select", "focus"])
-		area.addEventListener(type, reportCaret);
-	area.addEventListener("keydown", (event) => {
-		const plain = !event.ctrlKey && !event.altKey && !event.metaKey;
-		// Tab writes a tab, as in any code editor.
-		if (event.key === "Tab" && plain && !event.shiftKey) {
-			event.preventDefault();
-			replaceSelection("\t");
-		} else if (event.shiftKey && event.altKey && !event.ctrlKey && event.code === "KeyF") {
-			event.preventDefault();
-			runBeautify();
-		}
-	});
 	beautifyButton.addEventListener("click", runBeautify);
 	wrapToggle.addEventListener("change", () => {
 		wrapLines = wrapToggle.checked;
-		area.setAttribute("wrap", wrapLines ? "soft" : "off");
-		updateGutter();
+		surface.setWrap(wrapLines);
 	});
 
 	// --- Find ---
@@ -258,28 +245,15 @@ export function createTextView(options: TextViewOptions): TextView {
 		return found;
 	}
 
-	function scrollToOffset(start: number): void {
-		// The text box does not scroll to a selection it has no focus for.
-		const lineHeight = Number.parseFloat(getComputedStyle(area).lineHeight) || 18;
-		area.scrollTop = Math.max(
-			0,
-			(countLines(area.value, start) - 1) * lineHeight - area.clientHeight / 2,
-		);
-	}
-
 	function reveal(line: number, column: number, length: number): void {
-		const lines = area.value.split("\n");
+		const lines = surface.value().split("\n");
 		let start = 0;
 		for (let i = 0; i < Math.min(line - 1, lines.length - 1); i++)
 			start += (lines[i] as string).length + 1;
 		const own = lines[Math.min(line - 1, lines.length - 1)] ?? "";
-		start += Math.min(column, own.length);
-		area.focus({ preventScroll: true });
-		area.setSelectionRange(
-			start,
-			Math.min(start + length, start + own.length - Math.min(column, own.length)),
-		);
-		scrollToOffset(start);
+		const at = Math.min(column, own.length);
+		surface.focus();
+		surface.reveal(start + at, start + Math.min(at + length, own.length));
 		reportCaret();
 	}
 
@@ -287,15 +261,14 @@ export function createTextView(options: TextViewOptions): TextView {
 		const start = matches[index];
 		if (start === undefined) return;
 		current = index;
-		area.setSelectionRange(start, start + findInput.value.length);
-		scrollToOffset(start);
+		surface.reveal(start, start + findInput.value.length);
 		findCount.textContent = format(t.textMatches, index + 1, matches.length);
 		reportCaret();
 	}
 
 	/** Looks again; `quiet` only refreshes the count, keeping the selection where it is. */
 	function runFind(step: boolean, quiet = false): void {
-		matches = findAll(area.value, findInput.value);
+		matches = findAll(surface.value(), findInput.value);
 		if (matches.length === 0) {
 			current = -1;
 			findCount.textContent = findInput.value === "" ? "" : t.textNoMatches;
@@ -309,7 +282,7 @@ export function createTextView(options: TextViewOptions): TextView {
 			);
 			return;
 		}
-		const from = area.selectionStart + (step ? 1 : 0);
+		const from = surface.selection().from + (step ? 1 : 0);
 		const next = matches.findIndex((at) => at >= from);
 		select(next === -1 ? 0 : next);
 	}
@@ -322,7 +295,8 @@ export function createTextView(options: TextViewOptions): TextView {
 
 	function openFind(query?: string): void {
 		findBar.hidden = false;
-		const selected = area.value.slice(area.selectionStart, area.selectionEnd);
+		const { from, to } = surface.selection();
+		const selected = surface.value().slice(from, to);
 		if (query !== undefined) findInput.value = query;
 		else if (selected !== "" && !selected.includes("\n")) findInput.value = selected;
 		findInput.focus();
@@ -332,7 +306,7 @@ export function createTextView(options: TextViewOptions): TextView {
 
 	function closeFind(): void {
 		findBar.hidden = true;
-		area.focus();
+		surface.focus();
 	}
 
 	findButton.addEventListener("click", () => openFind());
@@ -357,37 +331,53 @@ export function createTextView(options: TextViewOptions): TextView {
 	findNext.addEventListener("click", () => move(1));
 	findClose.addEventListener("click", closeFind);
 
-	updateGutter();
+	if (language !== null) {
+		// The plain text stays when the editor does not load.
+		colour(language).catch((error: unknown) => console.error(error));
+	}
 
 	return {
 		element,
-		value: () => area.value,
-		focus: () => area.focus({ preventScroll: true }),
+		value: () => surface.value(),
+		focus: () => surface.focus(),
+		undo: () => surface.undo(),
+		redo: () => surface.redo(),
+		selectedText() {
+			if (!surface.hasFocus()) return null;
+			const { from, to } = surface.selection();
+			return surface.value().slice(from, to);
+		},
+		caret: () => surface.caret(),
+		setTravel(canBack, canForward) {
+			back.hidden = !canBack && !canForward;
+			forward.hidden = back.hidden;
+			back.disabled = !canBack;
+			forward.disabled = !canForward;
+		},
 		openFind,
 		reveal,
 		beautify: runBeautify,
-		insert: replaceSelection,
-		replaceAll(text) {
-			if (area.readOnly) return false;
-			area.focus();
-			area.select();
-			return replaceSelection(text);
+		insert(text) {
+			surface.focus();
+			return surface.insert(text);
 		},
-		readOnly: () => area.readOnly,
+		replaceAll(text) {
+			surface.focus();
+			return surface.replaceAll(text);
+		},
+		readOnly: () => surface.readOnly(),
 		setReadOnly(readOnly) {
-			area.readOnly = readOnly;
+			surface.setReadOnly(readOnly);
 			beautifyButton.disabled = readOnly;
 		},
 		setLineNumbers(on) {
 			if (on === numbered) return;
 			numbered = on;
-			gutter.hidden = !on;
-			drawn = "";
-			updateGutter();
+			surface.setLineNumbers(on);
 		},
-		destroy: () => {
-			clearTimeout(gutterTimer);
-			resize.disconnect();
+		destroy() {
+			gone = true;
+			surface.destroy();
 			element.remove();
 		},
 	};

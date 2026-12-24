@@ -92,17 +92,10 @@ test("Find in Files: options, preview and opening a match at its line", async ()
 	await page.keyboard.press("ArrowDown");
 	await page.keyboard.press("Enter");
 	await expect(dialog).toBeHidden();
-	const selected = () =>
-		page.evaluate(() => {
-			const area = document.querySelector<HTMLTextAreaElement>(".desk:not([hidden]) textarea");
-			if (area === null) return null;
-			const before = area.value.slice(0, area.selectionStart);
-			return {
-				line: before.split("\n").length,
-				text: area.value.slice(area.selectionStart, area.selectionEnd),
-			};
-		});
-	await expect.poll(selected).toEqual({ line: 17, text: "resolveTkPnrFromTrophy" });
+	await expect(page.locator(".cm-activeLineGutter:visible").first()).toHaveText("17");
+	await expect
+		.poll(() => page.evaluate(() => document.getSelection()?.toString()))
+		.toBe("resolveTkPnrFromTrophy");
 	expect(errors).toEqual([]);
 	await app.close();
 });

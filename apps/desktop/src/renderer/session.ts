@@ -93,6 +93,11 @@ export interface SessionOptions {
 	connections(): PickerConnections;
 	/** Name, path, format or save status changed. */
 	onStateChange(): void;
+	readonly mac: boolean;
+	/** A name in a code file is to be followed to its declaration or its uses. */
+	onFollow(offset: number): void;
+	/** Back to where a name was followed from, or forward again. */
+	onTravel(direction: "back" | "forward"): void;
 	/** Selection or content changed. */
 	onEditorChange(): void;
 	/** A new editor's selection bubble: the app adds its own buttons to it. */
@@ -720,6 +725,9 @@ export class Session {
 			onCaret: (line, column) => {
 				wordCount.textContent = format(t.textPosition, line, column);
 			},
+			mac: this.#o.mac,
+			onFollow: (offset) => this.#o.onFollow(offset),
+			onTravel: (direction) => this.#o.onTravel(direction),
 			notify: (message, kind) => notices.show({ id: "text", kind, text: message }),
 		});
 		canvas.append(view.element);
@@ -738,6 +746,7 @@ export class Session {
 
 	#unmount(): void {
 		clearTimeout(this.#autosaveTimer);
+		this.#textView?.destroy();
 		this.#textView = null;
 		this.#o.canvas.removeAttribute("data-text-file");
 		this.#o.canvas.parentElement?.classList.remove("text-page");

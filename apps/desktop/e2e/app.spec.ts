@@ -7,6 +7,7 @@ import { markdownToDocx } from "../src/main/docx.js";
 import { createSampleDocx, PNG_1X1 } from "../src/main/sample-docx.test-helper.js";
 import type { KalemBridge } from "../src/shared/bridge.js";
 import { DEFAULT_SETTINGS } from "../src/shared/bridge.js";
+import { codeEditor, expectCode } from "./code.js";
 import type { Launched } from "./launch.js";
 import {
 	clickMenu,
@@ -1073,8 +1074,8 @@ test("opens other text files in a tab as they are, formats JSON, and several fol
 	await items.filter({ hasText: "kod" }).click();
 	await items.filter({ hasText: "Main.java" }).click();
 	await expect(tabs).toHaveCount(3);
-	await expect(area).toHaveValue("class Main {\n\tint x = 1;\n}");
-	await area.click();
+	await expectCode(page, "class Main {\n\tint x = 1;\n}");
+	await codeEditor(page).click();
 	await page.keyboard.press("Control+End");
 	await page.keyboard.press("Enter");
 	await page.keyboard.type("// son");
@@ -1089,15 +1090,15 @@ test("opens other text files in a tab as they are, formats JSON, and several fol
 
 	// JSON is formatted from the tab's toolbar (or the Code tab), as one edit that undo takes back.
 	await items.filter({ hasText: "veri.json" }).click();
-	await expect(area).toHaveValue('{"ad":"Ali","yas":3,"etiket":["a","b"]}');
+	await expectCode(page, '{"ad":"Ali","yas":3,"etiket":["a","b"]}');
 	await page.locator("#editor .text-view-format").click();
 	const formatted = '{\n  "ad": "Ali",\n  "yas": 3,\n  "etiket": [\n    "a",\n    "b"\n  ]\n}';
-	await expect(area).toHaveValue(formatted);
+	await expectCode(page, formatted);
 	await page.keyboard.press("Control+z");
-	await expect(area).toHaveValue('{"ad":"Ali","yas":3,"etiket":["a","b"]}');
+	await expectCode(page, '{"ad":"Ali","yas":3,"etiket":["a","b"]}');
 	await page.locator('.ribbon-tab:has-text("Code")').click();
 	await page.locator('[data-command="format-code"]').click();
-	await expect(area).toHaveValue(formatted);
+	await expectCode(page, formatted);
 	await page.screenshot({ path: "test-results/text-tab.png" });
 	await save(page);
 	await expect(status(page)).toHaveText("Saved");
