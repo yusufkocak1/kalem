@@ -1,8 +1,7 @@
-import { mkdir, readFile, rename, writeFile } from "node:fs/promises";
-import { dirname } from "node:path";
 import type { AssistantConfig, Connection, ProviderId } from "../shared/providers.js";
 import { isProvider, PROVIDER_INFO, PROVIDERS } from "../shared/providers.js";
 import type { SecretBox } from "./confluence-store.js";
+import { readJsonFile, writeJsonFile } from "./json-file.js";
 
 interface Stored {
 	provider: ProviderId;
@@ -29,27 +28,23 @@ export class AssistantStore {
 	async #load(): Promise<Stored> {
 		if (this.#state !== null) return this.#state;
 		const state: Stored = { provider: "claude-code", connections: {}, keys: {} };
-		try {
-			const raw = JSON.parse(await readFile(this.#file, "utf8")) as Record<string, unknown>;
-			if (isProvider(raw.provider)) state.provider = raw.provider;
-			const connections = (typeof raw.connections === "object" && raw.connections) || {};
-			for (const [id, value] of Object.entries(connections as Record<string, unknown>)) {
-				if (!isProvider(id) || typeof value !== "object" || value === null) continue;
-				const { baseUrl, model, key } = value as Record<string, unknown>;
-				state.connections[id] = {
-					baseUrl: typeof baseUrl === "string" ? baseUrl : PROVIDER_INFO[id].baseUrl,
-					model: typeof model === "string" ? model : PROVIDER_INFO[id].defaultModel,
-				};
-				if (typeof key === "string" && key !== "") {
-					try {
-						state.keys[id] = this.#box.decrypt(Buffer.from(key, "base64"));
-					} catch {
-						// Encrypted for another user or computer: asked for again.
-					}
+		const raw = (await readJsonFile(this.#file)) ?? {};
+		if (isProvider(raw.provider)) state.provider = raw.provider;
+		const connections = (typeof raw.connections === "object" && raw.connections) || {};
+		for (const [id, value] of Object.entries(connections as Record<string, unknown>)) {
+			if (!isProvider(id) || typeof value !== "object" || value === null) continue;
+			const { baseUrl, model, key } = value as Record<string, unknown>;
+			state.connections[id] = {
+				baseUrl: typeof baseUrl === "string" ? baseUrl : PROVIDER_INFO[id].baseUrl,
+				model: typeof model === "string" ? model : PROVIDER_INFO[id].defaultModel,
+			};
+			if (typeof key === "string" && key !== "") {
+				try {
+					state.keys[id] = this.#box.decrypt(Buffer.from(key, "base64"));
+				} catch {
+					// Encrypted for another user or computer: asked for again.
 				}
 			}
-		} catch {
-			// No settings yet.
 		}
 		this.#state = state;
 		// Keys stored when encryption was weaker than now allowed are kept in memory only.
@@ -69,10 +64,7 @@ export class AssistantStore {
 				...(sealed === null ? {} : { key: sealed.toString("base64") }),
 			};
 		}
-		await mkdir(dirname(this.#file), { recursive: true });
-		const temp = `${this.#file}.tmp`;
-		await writeFile(temp, JSON.stringify({ provider: state.provider, connections }, null, 2));
-		await rename(temp, this.#file);
+		await writeJsonFile(this.#file, { provider: state.provider, connections }, { space: 2 });
 	}
 
 	connection(state: Stored, id: ProviderId): Connection {

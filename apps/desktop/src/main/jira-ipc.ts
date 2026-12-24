@@ -10,7 +10,7 @@ import type { WorklogContext, WorklogEntry } from "../shared/jira-worklog.js";
 import { resolveFields } from "../shared/jira-write.js";
 import type { ConfluenceCredentials } from "./confluence-client.js";
 import { isCloudHost, pageReference } from "./confluence-client.js";
-import { atlassianFetch, confluenceClient } from "./confluence-ipc.js";
+import { atlassianFetch, CONNECT_LIMIT, confluenceClient } from "./confluence-ipc.js";
 import type { ConfluenceStore } from "./confluence-store.js";
 import { JiraClient } from "./jira-client.js";
 import { WorklogDefaultsStore } from "./jira-worklog-store.js";
@@ -23,6 +23,7 @@ export interface JiraIpcContext {
 }
 
 const jiraFetch = atlassianFetch("jira");
+const connectFetch = atlassianFetch("jira", CONNECT_LIMIT);
 
 export function jiraClient(credentials: ConfluenceCredentials): JiraClient {
 	return new JiraClient(credentials, jiraFetch);
@@ -88,7 +89,7 @@ export async function connectJira(
 	raw: unknown,
 ): Promise<JiraAccount> {
 	const credentials = loginOf(raw);
-	const client = jiraClient(credentials);
+	const client = new JiraClient(credentials, connectFetch);
 	await client.verify();
 	const username = client.bearer ? "" : credentials.username;
 	await ctx.jira.set({ ...credentials, username, site: client.site });

@@ -477,7 +477,12 @@ export function createFilesPane(options: FilesPaneOptions): FilesPane {
 		});
 		item.append(twisty, glyph);
 		if (renaming) item.append(nameBox(row.name, (name) => commitRename(row, name)));
-		else item.append(el("span", { class: "files-name", text: row.name }));
+		else {
+			const name = el("span", { class: "files-name", text: row.name });
+			// Far down, the indents would leave no room for the name: the tree then scrolls sideways.
+			if (row.level > 3) name.style.minWidth = `${Math.min(row.name.length + 1, 24)}ch`;
+			item.append(name);
+		}
 		const ofActiveProfile =
 			row.root.profile === undefined || row.root.profile === (options.profiles?.().active ?? null);
 		if (row.isRoot && current?.opened === true && ofActiveProfile) {

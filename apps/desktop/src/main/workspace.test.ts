@@ -2,7 +2,8 @@ import { mkdir, mkdtemp, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { basename, join } from "node:path";
 import { describe, expect, it } from "vitest";
-import { listWorkspace, searchWorkspace } from "./workspace.js";
+import { listWorkspace, MAX_DEPTH, MAX_ENTRIES, searchWorkspace } from "./workspace.js";
+import { mapLimit } from "./workspace-tools.js";
 
 const collator = new Intl.Collator("tr", { numeric: true, sensitivity: "base" });
 
@@ -43,6 +44,38 @@ describe("listWorkspace", () => {
 		expect(entries[0]?.folder).toBe(true);
 		expect(truncated).toBe(false);
 	});
+
+	it("lists a Java project's files, however deep its packages are", async () => {
+		const file = "services/order/src/main/java/com/acme/order/domain/model/OrderLine.java";
+		const root = await folder({ [file]: "class OrderLine {}" });
+		const { entries, truncated } = await listWorkspace(root, collator);
+		expect(entries.at(-1)).toMatchObject({
+			path: join(root, ...file.split("/")),
+			depth: 10,
+			folder: false,
+		});
+		expect(truncated).toBe(false);
+	});
+
+	it("says when folders are too deep to look into, and still shows them", async () => {
+		const deep = Array.from({ length: MAX_DEPTH + 2 }, (_, i) => `k${i}`).join("/");
+		const root = await folder({ [`${deep}/son.md`]: "" });
+		const { entries, truncated } = await listWorkspace(root, collator);
+		expect(entries).toHaveLength(MAX_DEPTH);
+		expect(entries.at(-1)).toMatchObject({ name: `k${MAX_DEPTH - 1}`, folder: true });
+		expect(truncated).toBe(true);
+	});
+
+	it("leaves out the deepest files of a folder too large to list whole", async () => {
+		const root = await folder({ "a/alt/derin.md": "", "z.md": "" });
+		const names = Array.from({ length: MAX_ENTRIES }, (_, i) => `${i}.md`);
+		await mapLimit(names, 64, (name) => writeFile(join(root, "a", name), ""));
+		const { entries, truncated } = await listWorkspace(root, collator);
+		expect(truncated).toBe(true);
+		expect(entries.at(-1)?.name).toBe("z.md");
+		expect(entries.some((entry) => entry.name === "derin.md")).toBe(false);
+		expect(entries).toHaveLength(MAX_ENTRIES);
+	}, 30_000);
 });
 
 describe("searchWorkspace", () => {

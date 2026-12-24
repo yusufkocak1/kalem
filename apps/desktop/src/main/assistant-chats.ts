@@ -1,7 +1,6 @@
-import { mkdir, readFile, rename, writeFile } from "node:fs/promises";
-import { dirname } from "node:path";
 import type { ChatSummary, StoredChat } from "../shared/chats.js";
 import { chatSummary, MAX_CHATS, parseChat } from "../shared/chats.js";
+import { readJsonFile, writeJsonFile } from "./json-file.js";
 
 /** The assistant's chats, newest first; the oldest go beyond {@link MAX_CHATS}. */
 export class ChatStore {
@@ -15,29 +14,17 @@ export class ChatStore {
 
 	async #load(): Promise<StoredChat[]> {
 		if (this.#chats !== null) return this.#chats;
-		let chats: StoredChat[] = [];
-		try {
-			const raw = JSON.parse(await readFile(this.#file, "utf8")) as { chats?: unknown };
-			chats = (Array.isArray(raw.chats) ? raw.chats : [])
-				.map(parseChat)
-				.filter((chat): chat is StoredChat => chat !== null);
-		} catch {
-			// No chats yet.
-		}
+		const stored = (await readJsonFile(this.#file))?.chats;
+		const chats = (Array.isArray(stored) ? stored : [])
+			.map(parseChat)
+			.filter((chat): chat is StoredChat => chat !== null);
 		this.#chats = chats.sort((a, b) => b.updated - a.updated).slice(0, MAX_CHATS);
 		return this.#chats;
 	}
 
 	/** Writes one after another, so an older state never lands last. */
 	#save(chats: StoredChat[]): Promise<void> {
-		this.#writing = this.#writing
-			.catch(() => {})
-			.then(async () => {
-				await mkdir(dirname(this.#file), { recursive: true });
-				const temp = `${this.#file}.tmp`;
-				await writeFile(temp, JSON.stringify({ chats }));
-				await rename(temp, this.#file);
-			});
+		this.#writing = this.#writing.catch(() => {}).then(() => writeJsonFile(this.#file, { chats }));
 		return this.#writing;
 	}
 

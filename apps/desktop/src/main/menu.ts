@@ -27,6 +27,7 @@ export interface MenuContext {
 	print(doc: AppWindow): void;
 	showAbout(): void;
 	checkForUpdates(): void;
+	reportProblem(): void;
 	quickNote(): void;
 	readonly extensionCommands: readonly {
 		readonly extension: string;
@@ -631,6 +632,8 @@ function menuTemplate(ctx: MenuContext): MenuItemConstructorOptions[] {
 					checked: settings.checkUpdates,
 					click: () => ctx.changeSettings({ checkUpdates: !settings.checkUpdates }),
 				},
+				{ type: "separator" },
+				{ label: t.reportProblem, click: () => ctx.reportProblem() },
 				...(isMac ? [] : [{ label: t.about, click: () => ctx.showAbout() }]),
 			],
 		},

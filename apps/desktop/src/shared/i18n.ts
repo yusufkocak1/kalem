@@ -80,6 +80,12 @@ const en = {
 	filesOutside: "Only files in the open folders can be changed here.",
 	filesTrashConfirm: "Move “{0}” to the Recycle Bin?",
 	filesTrash: "Move to Recycle Bin",
+	linksAsk: "{0} documents link to “{1}”. Change their links to the new name?",
+	linksAskOne: "One document links to “{1}”. Change its links to the new name?",
+	linksUpdate: "Update Links",
+	linksLeave: "Leave Them",
+	linksMore: "… and {0} more",
+	linksFailed: "The links in these documents could not be updated.",
 	filesNewFile: "New File…",
 	filesNewFolder: "New Folder…",
 	filesNewFileName: "New document.md",
@@ -186,6 +192,37 @@ const en = {
 	updateNone: "Kalem {0} is the latest version.",
 	updateFailed: "Could not check for updates.",
 	updateTimeout: "GitHub did not answer in time. Check the connection or the proxy in Settings.",
+	windowCrashed: "This window stopped unexpectedly",
+	windowCrashedDetail:
+		"Its tabs can be opened again in a new window; the last copy of your unsaved text comes back too. If this happens often, send the log with Help > Report a Problem.",
+	windowHung: "Kalem is not responding",
+	windowHungDetail:
+		"You can wait, or open the tabs again in a new window; the last copy of your unsaved text comes back too.",
+	windowReopen: "Open the Tabs Again",
+	windowClose: "Close the Window",
+	windowWait: "Wait",
+	brokenFiles: "Some of Kalem's own files could not be read",
+	brokenFileRestored:
+		"“{0}” was damaged and its last good copy took its place; the latest changes may be missing. The damaged file is kept at:\n{1}",
+	brokenFileEmpty:
+		"“{0}” was damaged, so Kalem starts that part anew. The damaged file is kept at:\n{1}",
+	brokenFilesOk: "OK",
+	brokenFilesShow: "Show the File",
+	reportProblem: "Report a Problem…",
+	reportTitle: "Report a problem",
+	reportDetail:
+		"Kalem saves a text file for you to send: its version, your system, the installed extensions and Kalem's log of warnings and errors.\n\nYour documents, passwords and tokens are not added; an error message in the log may name a file or a server, or quote a few words. You can read it before sending it.",
+	reportSave: "Save the Report…",
+	reportShowLog: "Show the Log's Folder",
+	reportFile: "kalem-report",
+	reportSaved: "The report is saved",
+	reportSavedDetail:
+		"To send it, open an issue on Kalem's GitHub page and drag the file into it. Issues there are public.",
+	reportOpenIssue: "Open an Issue on GitHub",
+	reportShowFile: "Show the File",
+	reportDone: "Close",
+	serverNoAnswer:
+		"{0} did not answer in time. Check the connection, the VPN or the proxy in Settings.",
 	updateChecking: "Checking for updates…",
 	updateDownloading: "Kalem {0} is downloading: {1}%",
 	updateDownloadingDetail:
@@ -2648,6 +2685,12 @@ const tr: Strings = {
 	filesOutside: "Burada yalnızca açık klasörlerdeki dosyalar değiştirilebilir.",
 	filesTrashConfirm: "“{0}” Geri Dönüşüm Kutusu'na taşınsın mı?",
 	filesTrash: "Geri Dönüşüm Kutusu'na Taşı",
+	linksAsk: "{0} belgede “{1}” için bağlantı var. Bağlantılar yeni ada göre güncellensin mi?",
+	linksAskOne: "Bir belgede “{1}” için bağlantı var. Bağlantılar yeni ada göre güncellensin mi?",
+	linksUpdate: "Bağlantıları Güncelle",
+	linksLeave: "Olduğu Gibi Bırak",
+	linksMore: "… ve {0} belge daha",
+	linksFailed: "Şu belgelerdeki bağlantılar güncellenemedi.",
 	filesNewFile: "Yeni Dosya…",
 	filesNewFolder: "Yeni Klasör…",
 	filesNewFileName: "Yeni belge.md",
@@ -2754,6 +2797,37 @@ const tr: Strings = {
 	updateFailed: "Güncellemeler denetlenemedi.",
 	updateTimeout:
 		"GitHub zamanında yanıt vermedi. Bağlantıyı ya da Ayarlar'daki proxy'yi denetleyin.",
+	windowCrashed: "Bu pencere beklenmedik biçimde durdu",
+	windowCrashedDetail:
+		"Sekmeleri yeni bir pencerede yeniden açılabilir; kaydedilmemiş yazılarınızın son kopyası da geri gelir. Sık oluyorsa Yardım > Sorun Bildir ile günlüğü gönderin.",
+	windowHung: "Kalem yanıt vermiyor",
+	windowHungDetail:
+		"Bekleyebilir ya da sekmeleri yeni bir pencerede yeniden açabilirsiniz; kaydedilmemiş yazılarınızın son kopyası da geri gelir.",
+	windowReopen: "Sekmeleri Yeniden Aç",
+	windowClose: "Pencereyi Kapat",
+	windowWait: "Bekle",
+	brokenFiles: "Kalem'in kendi dosyalarından biri okunamadı",
+	brokenFileRestored:
+		"“{0}” bozulmuştu, yerine son sağlam kopyası kondu; en son değişiklikler eksik olabilir. Bozuk dosya silinmedi:\n{1}",
+	brokenFileEmpty:
+		"“{0}” bozulmuştu, Kalem bu bölüme sıfırdan başladı. Bozuk dosya silinmedi:\n{1}",
+	brokenFilesOk: "Tamam",
+	brokenFilesShow: "Dosyayı Göster",
+	reportProblem: "Sorun Bildir…",
+	reportTitle: "Sorun bildir",
+	reportDetail:
+		"Kalem, göndermeniz için bir metin dosyası kaydeder: sürümü, sisteminiz, kurulu eklentiler ve Kalem'in uyarı ve hata günlüğü.\n\nBelgeleriniz, parolalar ve belirteçler eklenmez; günlükteki bir hata iletisinde dosya ya da sunucu adı veya kısa bir alıntı geçebilir. Göndermeden önce okuyabilirsiniz.",
+	reportSave: "Raporu Kaydet…",
+	reportShowLog: "Günlük Klasörünü Göster",
+	reportFile: "kalem-rapor",
+	reportSaved: "Rapor kaydedildi",
+	reportSavedDetail:
+		"Göndermek için Kalem'in GitHub sayfasında bir konu açıp dosyayı içine sürükleyin. Oradaki konular herkese açıktır.",
+	reportOpenIssue: "GitHub'da Konu Aç",
+	reportShowFile: "Dosyayı Göster",
+	reportDone: "Kapat",
+	serverNoAnswer:
+		"{0} zamanında yanıt vermedi. Bağlantıyı, VPN'i ya da Ayarlar'daki proxy'yi denetleyin.",
 	updateChecking: "Güncellemeler denetleniyor…",
 	updateDownloading: "Kalem {0} indiriliyor: %{1}",
 	updateDownloadingDetail:

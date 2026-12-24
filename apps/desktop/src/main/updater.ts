@@ -233,6 +233,8 @@ export class Updater {
 			if (login === null) (callback as () => void)();
 			else callback(login.username, login.password);
 		});
+		// What goes wrong is worth keeping in the log; its report of each step is not.
+		autoUpdater.logger = { info: () => {}, warn: console.warn, error: console.error };
 		autoUpdater.autoDownload = false;
 		autoUpdater.autoInstallOnAppQuit = true;
 		autoUpdater.setFeedURL({ provider: "generic", url: release.downloads });

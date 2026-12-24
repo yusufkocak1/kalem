@@ -1,4 +1,4 @@
-import { mkdirSync, readFileSync, renameSync, writeFileSync } from "node:fs";
+import { mkdirSync, renameSync, writeFileSync } from "node:fs";
 import { dirname } from "node:path";
 import { DEFAULT_SETTINGS, type Settings } from "../shared/bridge.js";
 import type { Profile, ProfileInput } from "../shared/profiles.js";
@@ -20,6 +20,7 @@ import {
 } from "../shared/profiles.js";
 import { migratePermissions } from "../shared/settings-pages.js";
 import { parseSettings } from "../shared/settings-schema.js";
+import { readJsonFileSync } from "./json-file.js";
 import { pathKey } from "./path-key.js";
 
 export const MAX_RECENT_FILES = 12;
@@ -150,11 +151,7 @@ export class SettingsStore {
 	}
 
 	#read(): StoredState {
-		try {
-			return parseStoredState(JSON.parse(readFileSync(this.#file, "utf8")));
-		} catch {
-			return parseStoredState(null);
-		}
+		return parseStoredState(readJsonFileSync(this.#file, { backup: true }) ?? null);
 	}
 
 	get state(): StoredState {
@@ -295,7 +292,7 @@ export class SettingsStore {
 		try {
 			mkdirSync(dirname(this.#file), { recursive: true });
 			const temp = `${this.#file}.tmp`;
-			writeFileSync(temp, `${JSON.stringify(this.#state, null, 2)}\n`, "utf8");
+			writeFileSync(temp, `${JSON.stringify(this.#state, null, 2)}\n`, { flush: true });
 			renameSync(temp, this.#file);
 		} catch (error) {
 			console.warn("Settings could not be saved:", error);

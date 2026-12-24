@@ -37,6 +37,7 @@ import { checkDiagramBytes, checkDiagramData, diagramFileName } from "./diagram-
 import type { DraftStore } from "./drafts.js";
 import type { JiraClient } from "./jira-client.js";
 import { networkLog } from "./network-log.js";
+import { timeLimited } from "./time-limit.js";
 import type { AppWindow, DocumentTab, WindowManager } from "./windows.js";
 import { errorMessage } from "./windows.js";
 import { markFromInternet } from "./zone.js";
@@ -57,11 +58,13 @@ export interface ConfluenceIpcContext {
  * Requests to Atlassian with the token alone: no cookies (Jira's answers set
  * a session cookie, which Electron would send back) and a user agent that
  * does not read as a browser's. With either, Jira takes a write for one made
- * from a web page and refuses it: "XSRF check failed", a 403.
+ * from a web page and refuses it: "XSRF check failed", a 403. A server that
+ * goes quiet for `limit` ms is given up on (`timeLimited`).
  */
-export function atlassianFetch(source: "confluence" | "jira"): Fetch {
-	const traced = networkLog.trace(source, (url: string, init?: RequestInit) =>
-		net.fetch(url, init),
+export function atlassianFetch(source: "confluence" | "jira", limit?: number): Fetch {
+	const traced = timeLimited(
+		networkLog.trace(source, (url: string, init?: RequestInit) => net.fetch(url, init)),
+		limit,
 	);
 	return (url, init) =>
 		traced(url, {
@@ -74,7 +77,11 @@ export function atlassianFetch(source: "confluence" | "jira"): Fetch {
 		});
 }
 
+/** Checking a login: the user is looking at "Connecting…". */
+export const CONNECT_LIMIT = 20_000;
+
 const confluenceFetch = atlassianFetch("confluence");
+const connectFetch = atlassianFetch("confluence", CONNECT_LIMIT);
 
 export function confluenceClient(credentials: ConfluenceCredentials): ConfluenceClient {
 	return new ConfluenceClient(credentials, confluenceFetch);
@@ -101,7 +108,7 @@ export async function connectConfluence(
 		token: text(login.token, "token").trim(),
 	};
 	if (credentials.site === "" || credentials.token === "") throw new Error("Missing login");
-	const client = confluenceClient(credentials);
+	const client = new ConfluenceClient(credentials, connectFetch);
 	await client.verify();
 	const username = client.bearer ? "" : credentials.username;
 	await store.set({ ...credentials, username, site: client.site });

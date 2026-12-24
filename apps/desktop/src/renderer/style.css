@@ -1411,6 +1411,13 @@ button {
 	outline: none;
 }
 
+/* As wide as its widest row must be, so a deep file's name can be scrolled to. */
+.files-list[role="tree"] {
+	display: grid;
+	grid-template-columns: minmax(min-content, 1fr);
+	align-content: start;
+}
+
 .files-item {
 	position: relative;
 	display: flex;
@@ -1467,6 +1474,12 @@ button {
 	width: var(--files-indent);
 	margin-left: 4px;
 	border-left: 1px solid color-mix(in srgb, var(--app-border) 70%, transparent);
+}
+
+/* Deep in a project the steps get narrower. */
+.files-indent:nth-child(n + 6) {
+	width: 4px;
+	margin-left: 1px;
 }
 
 .files-list:hover .files-indent {

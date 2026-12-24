@@ -7,9 +7,10 @@ import type { OpenedFile } from "../shared/bridge.js";
 import { diagramDataName, isDiagramPicture } from "../shared/diagram.js";
 import type { LegacyEncoding, TextFormat } from "../shared/encoding.js";
 import { decodeBytes, encodeText } from "../shared/encoding.js";
+import { isLocalUrl, splitUrl } from "../shared/local-urls.js";
 import { MAX_DOCUMENT_SIZE, writeAtomic } from "./files.js";
 import { pathKey } from "./path-key.js";
-import { isLocalUrl, relocateLinks, splitUrl, urlNodes } from "./relocate.js";
+import { relocateLinks, urlNodes } from "./relocate.js";
 
 /**
  * A Kalem package (`.kmd`) is a TextBundle in a zip, the same layout as a

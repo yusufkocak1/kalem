@@ -8,6 +8,7 @@ import type {
 } from "../shared/bridge.js";
 import { CHANNEL } from "../shared/bridge.js";
 import type { ClaudeEvent } from "../shared/claude.js";
+import type { Rename } from "../shared/moved-links.js";
 import type { NetworkEvent } from "../shared/network.js";
 import type { ProfilesState } from "../shared/profiles.js";
 import type { ApprovalRequest } from "../shared/tool-protocol.js";
@@ -157,6 +158,7 @@ const bridge: KalemBridge = {
 	onCommand: (handler) => listen<[Command]>(CHANNEL.command, handler),
 	onDocument: (handler) => listen<[TabDocument]>(CHANNEL.document, handler),
 	onDocumentMoved: (handler) => listen<[string, string]>(CHANNEL.documentMoved, handler),
+	onRelink: (handler) => listen<[string, string, Rename]>(CHANNEL.relink, handler),
 	onActivateTab: (handler) => listen<[string]>(CHANNEL.activateTab, handler),
 	onSaveRequest: (handler) => listen<[string]>(CHANNEL.saveRequest, handler),
 	onSessionRequest: (handler) =>

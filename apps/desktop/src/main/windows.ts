@@ -22,6 +22,7 @@ import type { LegacyEncoding } from "../shared/encoding.js";
 import { DEFAULT_FORMAT, toTextFormat } from "../shared/encoding.js";
 import type { Lang, Strings } from "../shared/i18n.js";
 import { format } from "../shared/i18n.js";
+import type { Rename } from "../shared/moved-links.js";
 import {
 	CONFLUENCE_EXTENSIONS,
 	isEditablePath,
@@ -83,6 +84,8 @@ export interface AppWindow {
 	sessionRequest: ((snapshot: unknown) => void) | null;
 	/** Closed with the app: its drafts are kept, to come back next time. */
 	keepDrafts: boolean;
+	/** Its page crashed or hangs: it answers nothing any more. */
+	gone: boolean;
 	/** How its title bar is drawn, fixed when it opened (`tabsInTitleBar`). */
 	readonly titleBar: TitleBar;
 	/** The system material behind its frame, fixed when it opened (`windowMaterial`). */
@@ -112,6 +115,8 @@ export interface WindowManagerOptions {
 	language(): Lang;
 	onRecentFilesChanged(): void;
 	showContextMenu(contents: WebContents, params: Electron.ContextMenuParams): void;
+	/** Opens a window's tabs again, from its drafts and files, in a new window. */
+	reopen(saved: SessionWindow): Promise<void>;
 	/** Opens a file that is neither a document nor text; `launch` lets the system's app for it open it. */
 	openOther(path: string, win: AppWindow | undefined, launch: boolean): Promise<void>;
 }
@@ -231,6 +236,7 @@ export class WindowManager {
 			saveRequests: new Map(),
 			sessionRequest: null,
 			keepDrafts: false,
+			gone: false,
 			titleBar,
 			material,
 		};
@@ -307,6 +313,25 @@ export class WindowManager {
 			this.#options.showContextMenu(contents, params),
 		);
 
+		let hanging: AbortController | null = null;
+		contents.on("render-process-gone", (_event, { reason }) => {
+			hanging?.abort();
+			if (reason === "clean-exit" || win.closeConfirmed || window.isDestroyed()) return;
+			win.gone = true;
+			void this.#offerReopen(win, null);
+		});
+		window.on("unresponsive", () => {
+			if (win.gone || win.closeConfirmed || hanging !== null) return;
+			console.warn("A window does not respond.");
+			hanging = new AbortController();
+			void this.#offerReopen(win, hanging.signal);
+		});
+		// It came back by itself: the question goes away.
+		window.on("responsive", () => {
+			hanging?.abort();
+			hanging = null;
+		});
+
 		window.on("focus", () => void this.#checkExternalChanges(win));
 
 		window.on("close", (event) => {
@@ -350,11 +375,57 @@ export class WindowManager {
 		});
 	}
 
-	#saveBounds(window: BrowserWindow): void {
+	#boundsOf(window: BrowserWindow): WindowBounds {
 		const b = window.getNormalBounds();
-		this.#options.store.update({
-			window: { width: b.width, height: b.height, x: b.x, y: b.y, maximized: window.isMaximized() },
+		return { width: b.width, height: b.height, x: b.x, y: b.y, maximized: window.isMaximized() };
+	}
+
+	#saveBounds(window: BrowserWindow): void {
+		this.#options.store.update({ window: this.#boundsOf(window) });
+	}
+
+	/**
+	 * The window's page crashed, or hangs (`hanging`, aborted when it comes
+	 * back): offers its tabs in a new window, unsaved text from its drafts.
+	 */
+	async #offerReopen(win: AppWindow, hanging: AbortSignal | null): Promise<void> {
+		const t = this.#options.strings();
+		const { response } = await dialog.showMessageBox(win.window, {
+			type: hanging === null ? "error" : "warning",
+			message: hanging === null ? t.windowCrashed : t.windowHung,
+			detail: hanging === null ? t.windowCrashedDetail : t.windowHungDetail,
+			buttons: [t.windowReopen, hanging === null ? t.windowClose : t.windowWait],
+			defaultId: hanging === null ? 0 : 1,
+			cancelId: 1,
+			noLink: true,
+			...(hanging === null ? {} : { signal: hanging }),
 		});
+		if (win.window.isDestroyed() || (hanging !== null && (response !== 0 || hanging.aborted))) {
+			return;
+		}
+		win.gone = true;
+		if (response !== 0 && this.#closesWithApp()) {
+			await this.#closeForSession(win);
+			return;
+		}
+		if (response === 0) {
+			await this.#options.reopen({
+				bounds: this.#boundsOf(win.window),
+				active: win.activeTabId,
+				tabs: [...win.tabs.values()]
+					.filter((tab) => tab.dirty || tab.path !== null || tab.remote !== null)
+					.map((tab) => ({
+						id: tab.id,
+						draft: tab.dirty,
+						path: tab.path,
+						page: tab.remote === null ? null : { site: tab.remote.site, id: tab.remote.id },
+						scroll: 0,
+					})),
+			});
+		}
+		win.keepDrafts = true;
+		win.closeConfirmed = true;
+		if (!win.window.isDestroyed()) win.window.destroy();
 	}
 
 	// --- Closing ------------------------------------------------------------
@@ -433,7 +504,7 @@ export class WindowManager {
 				resolveSnapshot(parseSnapshot(snapshot));
 			};
 			win.sessionRequest = done;
-			if (!win.ready || win.window.isDestroyed()) done(null);
+			if (!win.ready || win.gone || win.window.isDestroyed()) done(null);
 			else win.window.webContents.send(CHANNEL.sessionRequest);
 		});
 	}
@@ -494,15 +565,8 @@ export class WindowManager {
 			}
 			await Promise.allSettled(writes);
 			if (tabs.length > 0) {
-				const b = win.window.getNormalBounds();
 				this.#session.set(win.window.webContents.id, {
-					bounds: {
-						width: b.width,
-						height: b.height,
-						x: b.x,
-						y: b.y,
-						maximized: win.window.isMaximized(),
-					},
+					bounds: this.#boundsOf(win.window),
 					active: snapshot?.active ?? win.activeTabId,
 					tabs,
 				});
@@ -725,6 +789,28 @@ export class WindowManager {
 			}
 			this.#updateTitle(win);
 		}
+	}
+
+	/**
+	 * Has the tabs with unsaved text of a document change its links
+	 * themselves; `false` when there is none, and the file can be written.
+	 */
+	relinkUnsaved(path: string, before: string, rename: Rename): boolean {
+		const key = pathKey(path);
+		let found = false;
+		for (const win of this.all()) {
+			for (const tab of win.tabs.values()) {
+				if (!tab.dirty || tab.path === null || pathKey(tab.path) !== key) continue;
+				win.window.webContents.send(CHANNEL.relink, tab.id, before, rename);
+				found = true;
+			}
+		}
+		return found;
+	}
+
+	/** Open documents that Kalem itself wrote to on disk are read again. */
+	async filesChanged(): Promise<void> {
+		await Promise.all(this.all().map((win) => this.#checkExternalChanges(win)));
 	}
 
 	/** Whether another tab, in any window, already has this path open. */

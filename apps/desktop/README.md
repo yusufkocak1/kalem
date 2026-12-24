@@ -182,7 +182,9 @@ verir.
   (**Dosya → Tüm Klasörleri Kapat**) hepsini kapatır. Açık klasörler
   uygulama yeniden başlayınca da açık kalır. Boş klasörler, gizli
   klasörler, `node_modules`/`target`/`build` gibi araç klasörleri ve
-  `.assets` klasörleri gösterilmez.
+  `.assets` klasörleri gösterilmez. Derin paket ağaçları sonuna kadar
+  listelenir (ad sığmazsa ağaç yana kayar); 20.000 öğeden büyük klasörde
+  en derindekiler dışarıda kalır ve bölme bunu yazar, Hızlı Aç onları da bulur.
   - Tıklanan dosya türüne göre açılır: `.md`/`.kmd` belgeler sekmede
     Markdown editöründe, Word belgeleri içe aktarılarak; diğer **metin
     dosyaları** (`.txt`, `.java`, `.json`, `.xml`, `.sql`…) yine **bir
@@ -206,7 +208,11 @@ verir.
     yeniden adlandırma ağaçta yerinde yazılır (`Enter` onaylar, `Esc`
     vazgeçer); yeni dosya hemen açılır. Açık bir dosya ya da içinde açık
     dosya olan bir klasör yeniden adlandırılınca sekmeleri yeni yola
-    kaydetmeye devam eder. Silmek, onaydan sonra dosyayı **Geri Dönüşüm
+    kaydetmeye devam eder. **Yeniden adlandırılan dosyaya bağlantı veren
+    belgeler** varsa Kalem bağlantıların güncellenmesini önerir: yalnızca
+    adresin değişen parçası yazılır, belgenin geri kalanına dokunulmaz.
+    Kaydedilmemiş değişikliği olan açık belgede bağlantı sekmede değişir,
+    dosyaya siz kaydedince yazılır. Silmek, onaydan sonra dosyayı **Geri Dönüşüm
     Kutusu'na** taşır. Bu işlemler yalnızca bölmede görünen klasörlerin
     içinde yapılabilir. Yeni dosya, yeni klasör, daralt ve yenile düğmeleri
     bölmenin üzerine gelince görünür.
@@ -1784,6 +1790,24 @@ e2e/            Playwright ile gerçek uygulamayı süren testler
   `KALEM_EXPLORE_SHOTS=<klasör>` her adımın ekran görüntüsünü,
   `KALEM_EXPLORE_REPORT=<dosya>` bulguları (testi düşürmeden) yazar.
 
+## Bir şey ters gidince
+
+- **Pencere çökerse ya da donarsa** Kalem bunu söyler ve sekmeleri yeni bir
+  pencerede yeniden açmayı önerir; kaydedilmemiş yazı son taslağından gelir.
+- **Yanıt vermeyen sunucu:** Confluence ve Jira istekleri 60 saniye, bağlantı
+  denemesi 20 saniye, bir şey yazan istekler 2 dakika, dosya yüklemeleri 10
+  dakika bekler; sonra hangi sunucunun yanıt vermediği yazılır.
+- **Bozuk uygulama dosyası:** ayarlar, sohbetler, notlar, girişler ya da eklenti
+  verisi okunamazsa dosya silinmez, yanına `….broken-<zaman>` adıyla konur ve
+  söylenir. Ayarlar ve belge notları son sağlam kopyalarına (`….bak`) döner.
+- **Yardım → Sorun Bildir…** bir metin dosyası kaydeder: sürüm, sistem, kurulu
+  eklentiler ve uygulamanın uyarı ve hata günlüğü. Günlük
+  `%APPDATA%\kalem-desktop\logs\kalem.log` dosyasındadır, en çok 1 MB yer tutar ve
+  hiçbir yere kendiliğinden gönderilmez. Parolalar, belirteçler, e-posta
+  adresleri ve kullanıcı klasörünün adı yazılırken maskelenir. Belgeler
+  eklenmez; bir hata iletisinde dosya ya da sunucu adı veya kısa bir alıntı
+  geçebilir.
+
 ## Hata ayıklama kipi (gizli)
 
 Kullanıcıya görünmeyen, tarayıcının **Network** sekmesi gibi bir ağ
@@ -1827,9 +1851,12 @@ Ayarlar'da listelenmez ve asistanın araçları değiştiremez.
 - Kod biçimlendirme JSON, JSONC, XML (SVG, RSS, plist… dâhil), HTML ve
   YAML içindir; JSON5, CSS, JavaScript ve öteki diller biçimlendirilmez.
   YAML'da katlanmış (`>`) metnin satırları birleşebilir (anlamı değişmez).
-- Metin sekmesi bir kod editörü değildir: sözdizimi renklendirmesi,
-  değiştir (replace) ve çoklu imleç yoktur. `.txt` için "birlikte aç"
+- Metin sekmesi tam bir kod editörü değildir: renklendirme ve Ctrl+tıkla
+  gitme vardır, değiştir (replace) yoktur. `.txt` için "birlikte aç"
   ilişkilendirmesi kurulmaz.
+- Yeniden adlandırmada yalnızca açık klasörlerdeki Markdown belgelerinin
+  bağlantıları güncellenir; başka programda yapılan yeniden adlandırma ve
+  UTF-8 olmayan belgeler kapsam dışıdır.
 - Paket kaydedilirken yalnızca metinde bağlantısı olan dosyalar pakete girer;
   bağlantısı silinmiş bir görsel bir sonraki kayıtta paketten düşer. Paketin
   içindeki metin her zaman UTF-8 `text.md`'dir; başka bir uygulamanın

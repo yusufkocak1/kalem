@@ -43,6 +43,8 @@ import { DEFAULT_FORMAT, formatLabel, willConvertToUtf8 } from "../shared/encodi
 import type { Lang, Strings } from "../shared/i18n.js";
 import { format, lossLabel } from "../shared/i18n.js";
 import { IMAGE_EXTENSIONS, isEmbeddedImage, parseDataUrl, toDataUrl } from "../shared/images.js";
+import type { Rename } from "../shared/moved-links.js";
+import { relinkMarkdown } from "../shared/moved-links.js";
 import {
 	documentBaseUrl,
 	extension,
@@ -121,7 +123,7 @@ const AUTOSAVE_DELAY = 1500;
 
 export function ipcErrorMessage(error: unknown): string {
 	const message = error instanceof Error ? error.message : String(error);
-	return message.replace(/^Error invoking remote method '[^']+': (Error: )?/, "");
+	return message.replace(/^Error invoking remote method '[^']+': (\w*Error: )?/, "");
 }
 
 /** One open document: the Kalem editor, its plugins and the save state. */
@@ -1302,6 +1304,14 @@ export class Session {
 		this.#updateBase();
 		this.#report();
 		this.#o.onStateChange();
+	}
+
+	/** The unsaved text's links to a renamed file follow it, as one edit. */
+	relink(before: string, rename: Rename): void {
+		if (this.#textView !== null || this.readOnly) return;
+		if (this.#source?.isSource() === true) this.#source.exit();
+		const { text, count } = relinkMarkdown(this.#text(), before, rename);
+		if (count > 0) this.replaceText(text);
 	}
 
 	// --- External changes ---------------------------------------------------

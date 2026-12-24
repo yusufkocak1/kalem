@@ -154,6 +154,7 @@ import { askApi, listModels } from "./llm.js";
 import { findProgram, listMcpTools } from "./mcp-probe.js";
 import type { SettingsStore } from "./settings.js";
 import type { TemplateStore } from "./templates.js";
+import { timeLimited } from "./time-limit.js";
 import type { AppWindow } from "./windows.js";
 import { errorMessage } from "./windows.js";
 import type { EditOutcome, KeptEdit, ToolStep } from "./workspace-tools.js";
@@ -371,9 +372,13 @@ export function registerAssistantIpc(ctx: AssistantIpcContext): AssistantService
 	/** The models Claude Code's aliases answered with, and the GitHub account's Copilot models. */
 	/** What the CLIs say the account has: its models, Claude Code's commands. */
 	const cliCatalog = new CliCatalog();
+	const accountFetch = timeLimited(
+		networkLog.trace("assistant", (url: string, init?: RequestInit) => net.fetch(url, init)),
+		30_000,
+	);
 	const catalog = new ModelCatalog(
 		join(app.getPath("userData"), "assistant-models.json"),
-		networkLog.trace("assistant", (url: string, init?: RequestInit) => net.fetch(url, init)),
+		accountFetch,
 	);
 	/** Changes the models proposed in this run, until they are applied. */
 	const proposals = new Map<string, KeptEdit>();
@@ -611,7 +616,7 @@ export function registerAssistantIpc(ctx: AssistantIpcContext): AssistantService
 						? request.key.trim()
 						: await ctx.assistant.key(provider);
 				if (key === null) return null;
-				const answer = await net.fetch("https://openrouter.ai/api/v1/key", {
+				const answer = await accountFetch("https://openrouter.ai/api/v1/key", {
 					headers: { authorization: `Bearer ${key}` },
 				});
 				if (!answer.ok) throw new Error(`HTTP ${answer.status}`);

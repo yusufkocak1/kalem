@@ -22,6 +22,7 @@ import {
 	satisfies,
 } from "../shared/extensions.js";
 import type { SecretBox } from "./confluence-store.js";
+import { readJsonFile, writeJsonFile } from "./json-file.js";
 
 export type ExtensionSource = "file" | "registry";
 
@@ -292,13 +293,8 @@ export class ExtensionStore {
 	}
 
 	async #readData(id: string): Promise<Record<string, unknown>> {
-		try {
-			const raw = JSON.parse(await readFile(this.#dataFile(id), "utf8"));
-			if (typeof raw === "object" && raw !== null && !Array.isArray(raw)) return raw;
-		} catch {
-			// Nothing kept yet.
-		}
-		return {};
+		const raw = await readJsonFile(this.#dataFile(id));
+		return raw === undefined || Array.isArray(raw) ? {} : raw;
 	}
 
 	/**
@@ -338,11 +334,7 @@ export class ExtensionStore {
 			this.#queuedWrites.delete(id);
 			const known = this.#values.get(id);
 			if (known === undefined) return;
-			const text = JSON.stringify(known);
-			await mkdir(join(this.#root, "data"), { recursive: true });
-			const file = this.#dataFile(id);
-			await writeFile(`${file}.tmp`, text);
-			await rename(`${file}.tmp`, file);
+			await writeJsonFile(this.#dataFile(id), known);
 		});
 		this.#queuedWrites.set(id, write);
 		return write;
@@ -444,11 +436,8 @@ export class ExtensionStore {
 	async #readState(): Promise<Record<string, StoredEntry>> {
 		const state: Record<string, StoredEntry> = {};
 		try {
-			const raw = JSON.parse(await readFile(join(this.#root, "state.json"), "utf8")) as Record<
-				string,
-				unknown
-			>;
-			for (const [id, value] of Object.entries(raw.extensions ?? {})) {
+			const raw = await readJsonFile(join(this.#root, "state.json"));
+			for (const [id, value] of Object.entries(raw?.extensions ?? {})) {
 				const entry = value as Partial<StoredEntry>;
 				const granted = entry.granted;
 				state[id] = {
@@ -478,7 +467,7 @@ export class ExtensionStore {
 				};
 			}
 		} catch {
-			// No extensions yet.
+			// Not the shape it is kept in: read as far as it goes.
 		}
 		return state;
 	}
@@ -488,9 +477,8 @@ export class ExtensionStore {
 	}
 
 	#loadSecrets(): Promise<Record<string, Record<string, string>>> {
-		this.#secrets ??= readFile(join(this.#root, "secrets.json"), "utf8").then(
-			(text) => JSON.parse(text) as Record<string, Record<string, string>>,
-			() => ({}),
+		this.#secrets ??= readJsonFile(join(this.#root, "secrets.json")).then(
+			(kept) => (kept ?? {}) as Record<string, Record<string, string>>,
 		);
 		return this.#secrets;
 	}
@@ -501,11 +489,7 @@ export class ExtensionStore {
 
 	#write(name: string, snapshot: () => Promise<unknown>): Promise<void> {
 		return this.#serial(`file:${name}`, async () => {
-			await mkdir(this.#root, { recursive: true });
-			const file = join(this.#root, name);
-			const temp = `${file}.tmp`;
-			await writeFile(temp, JSON.stringify(await snapshot(), null, 1));
-			await rename(temp, file);
+			await writeJsonFile(join(this.#root, name), await snapshot(), { space: 1 });
 		});
 	}
 
