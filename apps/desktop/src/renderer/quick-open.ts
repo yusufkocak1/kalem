@@ -1,4 +1,4 @@
-import type { Workspace } from "../shared/bridge.js";
+import type { KalemBridge, Workspace } from "../shared/bridge.js";
 import type { Strings } from "../shared/i18n.js";
 import { fileName } from "../shared/paths.js";
 import { el } from "./dom.js";
@@ -6,7 +6,8 @@ import { el } from "./dom.js";
 export interface QuickOpenOptions {
 	readonly t: Strings;
 	readonly lang: string;
-	workspace(): Promise<Workspace>;
+	/** The files to choose from; `null` when no folder is open. */
+	files(): Promise<readonly QuickOpenItem[] | null>;
 	open(path: string): void;
 	/** `>` typed first: the search is for a command, as in code editors. */
 	commands?(query: string): void;
@@ -76,6 +77,23 @@ export function workspaceItems(workspace: Workspace): QuickOpenItem[] {
 	);
 }
 
+/**
+ * Every file of the open folders: the ones the Files pane lists and, when a
+ * folder is too large for the pane, the rest from the search index. `null`
+ * when no folder is open.
+ */
+export async function allFiles(
+	bridge: Pick<KalemBridge, "getWorkspace" | "workspaceFiles">,
+): Promise<readonly QuickOpenItem[] | null> {
+	const workspace = await bridge.getWorkspace();
+	if (workspace.roots.length === 0) return null;
+	const listed = workspaceItems(workspace);
+	if (!workspace.roots.some((root) => root.truncated)) return listed;
+	const known = new Set(listed.map((item) => item.path));
+	const rest = await bridge.workspaceFiles().catch(() => []);
+	return [...listed, ...rest.filter((file) => !known.has(file.path))];
+}
+
 /** A palette that opens a document of the workspace by name. */
 export function createQuickOpen(options: QuickOpenOptions): { show(): Promise<void> } {
 	const { t } = options;
@@ -92,7 +110,7 @@ export function createQuickOpen(options: QuickOpenOptions): { show(): Promise<vo
 	});
 	document.body.append(dialog);
 
-	let items: QuickOpenItem[] = [];
+	let items: readonly QuickOpenItem[] = [];
 	let shown: QuickOpenItem[] = [];
 	let selected = 0;
 
@@ -165,14 +183,12 @@ export function createQuickOpen(options: QuickOpenOptions): { show(): Promise<vo
 
 	return {
 		async show() {
-			const workspace = await options.workspace();
-			const { roots } = workspace;
-			// With several folders, a path says which one it is in.
-			items = workspaceItems(workspace);
+			const files = await options.files();
+			items = files ?? [];
 			input.value = "";
 			selected = 0;
 			render();
-			if (roots.length === 0) empty.textContent = t.noFolder;
+			if (files === null) empty.textContent = t.noFolder;
 			if (!dialog.open) dialog.showModal();
 			input.focus();
 		},

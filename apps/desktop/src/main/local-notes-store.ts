@@ -1,7 +1,6 @@
-import { mkdir, readFile, rename, writeFile } from "node:fs/promises";
-import { dirname } from "node:path";
 import type { LocalNote } from "../shared/local-notes.js";
 import { parseNotes } from "../shared/local-notes.js";
+import { readJsonFile, writeJsonFile } from "./json-file.js";
 
 /** A file's key compares as the file system does: case-insensitively on Windows and macOS. */
 function normalKey(key: string): string {
@@ -27,18 +26,12 @@ export class LocalNotesStore {
 	async #load(): Promise<Record<string, LocalNote[]>> {
 		if (this.#docs !== null) return this.#docs;
 		const docs: Record<string, LocalNote[]> = {};
-		try {
-			const raw: unknown = JSON.parse(await readFile(this.#file, "utf8"));
-			const stored =
-				typeof raw === "object" && raw !== null ? (raw as Record<string, unknown>).docs : null;
-			for (const [key, notes] of Object.entries(
-				typeof stored === "object" && stored !== null ? stored : {},
-			)) {
-				const parsed = parseNotes(notes);
-				if (parsed.length > 0) docs[normalKey(key)] = parsed;
-			}
-		} catch {
-			// None yet, or unreadable: start empty.
+		const stored = (await readJsonFile(this.#file, { backup: true }))?.docs;
+		for (const [key, notes] of Object.entries(
+			typeof stored === "object" && stored !== null ? stored : {},
+		)) {
+			const parsed = parseNotes(notes);
+			if (parsed.length > 0) docs[normalKey(key)] = parsed;
 		}
 		this.#docs = docs;
 		return docs;
@@ -54,14 +47,11 @@ export class LocalNotesStore {
 		if (notes.length === 0) delete docs[normalKey(key)];
 		else docs[normalKey(key)] = notes;
 		// One write at a time, the latest state last.
-		this.#writing = this.#writing.then(() => this.#write()).catch(() => {});
+		this.#writing = this.#writing
+			.then(() =>
+				writeJsonFile(this.#file, { version: 1, docs: this.#docs ?? {} }, { space: "\t" }),
+			)
+			.catch((error: unknown) => console.warn("The notes could not be saved:", error));
 		await this.#writing;
-	}
-
-	async #write(): Promise<void> {
-		await mkdir(dirname(this.#file), { recursive: true });
-		const temp = `${this.#file}.tmp`;
-		await writeFile(temp, JSON.stringify({ version: 1, docs: this.#docs ?? {} }, null, "\t"));
-		await rename(temp, this.#file);
 	}
 }

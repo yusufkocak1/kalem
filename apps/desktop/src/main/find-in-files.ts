@@ -145,6 +145,10 @@ export async function workspaceFiles(
 
 const MARKDOWN = /\.(md|markdown|mdown|mkd)$/i;
 
+export function isMarkdownFile(path: string): boolean {
+	return MARKDOWN.test(path);
+}
+
 /** Each Markdown file's headings, kept while the file does not change. */
 export class HeadingCache {
 	readonly #kept = new Map<
@@ -156,7 +160,7 @@ export class HeadingCache {
 		const all: WorkspaceHeading[] = [];
 		for (const index of await indexesOf(roots, indexes)) {
 			const markdown = index.files
-				.filter((file) => MARKDOWN.test(file.path) && file.size <= MAX_SEARCH_BYTES)
+				.filter((file) => isMarkdownFile(file.path) && file.size <= MAX_SEARCH_BYTES)
 				.slice(0, MAX_HEADING_FILES);
 			const found = await mapLimit(markdown, PARALLEL_FILES, async (file) => {
 				const path = join(index.root, file.path);

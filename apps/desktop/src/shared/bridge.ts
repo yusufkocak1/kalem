@@ -44,6 +44,7 @@ import type { McpServer, McpToolList } from "./mcp-servers.js";
 import type { MemoryCard } from "./memory.js";
 import type { Mode, ModeSettings } from "./mode-config.js";
 import type { ModelOption } from "./models.js";
+import type { Rename } from "./moved-links.js";
 import type { NetworkEntry, NetworkEvent, NetworkLogState } from "./network.js";
 import type { OrchestrationSettings } from "./orchestration.js";
 import { DEFAULT_ORCHESTRATION } from "./orchestration.js";
@@ -1305,6 +1306,8 @@ export interface KalemBridge {
 	onDocument(handler: (document: TabDocument) => void): () => void;
 	/** A tab's file was renamed (or its folder was): it now saves to `path`. */
 	onDocumentMoved(handler: (tabId: string, path: string) => void): () => void;
+	/** A file the tab's unsaved text may link to was renamed; `before` is where the tab's own file was. */
+	onRelink(handler: (tabId: string, before: string, rename: Rename) => void): () => void;
 	onActivateTab(handler: (tabId: string) => void): () => void;
 	/** The main process wants a tab saved (while closing the window). */
 	onSaveRequest(handler: (tabId: string) => void): () => void;
@@ -1689,6 +1692,7 @@ export const CHANNEL = {
 	revealInFolder: "kalem:reveal-in-folder",
 	openWithSystem: "kalem:open-with-system",
 	documentMoved: "kalem:document-moved",
+	relink: "kalem:relink",
 	workspaceChange: "kalem:workspace-change",
 	listVersions: "kalem:list-versions",
 	readVersion: "kalem:read-version",

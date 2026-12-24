@@ -1,5 +1,5 @@
 import { readFile, stat, writeFile } from "node:fs/promises";
-import { basename, dirname, isAbsolute, join, resolve, sep } from "node:path";
+import { basename, dirname, isAbsolute, join, relative, resolve, sep } from "node:path";
 import { fileURLToPath } from "node:url";
 import type { IpcMainEvent, IpcMainInvokeEvent } from "electron";
 import { app, dialog, ipcMain, Notification, shell } from "electron";
@@ -60,6 +60,7 @@ import { filePreview, findInFiles, HeadingCache, workspaceFiles } from "./find-i
 import type { VersionStore } from "./history.js";
 import { startJiraBugWatch } from "./jira-bug-watch.js";
 import { connectJira, jiraConnection, registerJiraIpc } from "./jira-ipc.js";
+import { filesLinkingTo, relinkFile, renameOf } from "./link-updates.js";
 import { LocalNotesStore } from "./local-notes-store.js";
 import { KeptServers } from "./mcp-kept.js";
 import { programEnvironment } from "./mcp-probe.js";
@@ -83,6 +84,9 @@ import { errorMessage, pathKey } from "./windows.js";
 import { listWorkspace, searchWorkspace } from "./workspace.js";
 import { createEntry, isInside, renameEntry, WorkspaceFileError } from "./workspace-files.js";
 import type { WorkspaceIndexes } from "./workspace-tools.js";
+
+/** Files named in a question; the rest are counted. */
+const MAX_NAMED = 12;
 
 export interface IpcContext {
 	/** The app starts for the first time; asking it once answers for the first window only. */
@@ -788,6 +792,55 @@ export function registerIpc(ctx: IpcContext): AssistantService {
 		},
 	);
 
+	/** The path below the open folder it is in. */
+	const relativeName = (path: string, roots: readonly string[]): string => {
+		const root = roots.find((each) => isInside(path, [each]));
+		return root === undefined ? path : relative(root, path);
+	};
+
+	/** Offers to have the open folders' links to a renamed file or folder follow it. */
+	const followLinks = async (win: AppWindow, from: string, to: string): Promise<void> => {
+		const { roots } = workspaceRoots(win);
+		const rename = renameOf(from, to);
+		const files = await filesLinkingTo(roots, ctx.indexes, rename);
+		if (files.length === 0 || win.window.isDestroyed()) return;
+		const t = ctx.strings();
+		const list = (paths: readonly string[]): string =>
+			paths
+				.slice(0, MAX_NAMED)
+				.map((path) => relativeName(path, roots))
+				.concat(paths.length > MAX_NAMED ? format(t.linksMore, paths.length - MAX_NAMED) : [])
+				.join("\n");
+		const { response } = await dialog.showMessageBox(win.window, {
+			type: "question",
+			message: format(
+				files.length === 1 ? t.linksAskOne : t.linksAsk,
+				files.length,
+				basename(from),
+			),
+			detail: list(files.map((file) => file.path)),
+			buttons: [t.linksUpdate, t.linksLeave],
+			defaultId: 0,
+			cancelId: 1,
+		});
+		if (response !== 0) return;
+		const left: string[] = [];
+		for (const file of files) {
+			if (windows.relinkUnsaved(file.path, file.before, rename)) continue;
+			await relinkFile(file, rename).catch((error: unknown) => {
+				console.warn(`The links in ${file.path} could not be updated:`, error);
+				left.push(file.path);
+			});
+		}
+		await windows.filesChanged();
+		if (left.length === 0 || win.window.isDestroyed()) return;
+		await dialog.showMessageBox(win.window, {
+			type: "warning",
+			message: t.linksFailed,
+			detail: list(left),
+		});
+	};
+
 	ipcMain.handle(CHANNEL.renameInWorkspace, async (event, path: unknown, name: unknown) => {
 		const win = senderOf(event);
 		try {
@@ -797,7 +850,12 @@ export function registerIpc(ctx: IpcContext): AssistantService {
 				typeof name === "string" ? name : "",
 				workspaceRoots(win).roots,
 			);
-			if (to !== from) windows.followRename(from, to);
+			if (to !== from) {
+				windows.followRename(from, to);
+				void followLinks(win, from, to).catch((error: unknown) =>
+					console.warn("Links could not be updated:", error),
+				);
+			}
 			return to;
 		} catch (error) {
 			throw fileProblem(error);
@@ -843,10 +901,20 @@ export function registerIpc(ctx: IpcContext): AssistantService {
 		if (failure !== "") throw new Error(failure);
 	});
 
+	/** Each window's latest search in the Files pane: an older one still running stops. */
+	const searchRuns = new WeakMap<AppWindow, number>();
 	ipcMain.handle(CHANNEL.searchWorkspace, async (event, query: unknown): Promise<SearchResult> => {
-		const { roots } = workspaceRoots(senderOf(event));
+		const win = senderOf(event);
+		const { roots } = workspaceRoots(win);
 		if (roots.length === 0 || typeof query !== "string") return { hits: [], truncated: false };
-		return searchWorkspace(await listRoots(roots), query, ctx.language());
+		const run = (searchRuns.get(win) ?? 0) + 1;
+		searchRuns.set(win, run);
+		return searchWorkspace(
+			await listRoots(roots),
+			query,
+			ctx.language(),
+			() => searchRuns.get(win) !== run,
+		);
 	});
 
 	/** Each window's latest Find in Files: an older one still running stops. */

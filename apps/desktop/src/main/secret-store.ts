@@ -4,12 +4,11 @@
  * memory until the app quits. Values never leave the main process: the
  * window sees only which names have one.
  */
-import { mkdir, readFile, rename, writeFile } from "node:fs/promises";
-import { dirname } from "node:path";
 import type { Settings } from "../shared/bridge.js";
 import type { Environment } from "../shared/environments.js";
 import { activeEnvironment, fillPlaceholders, maskSecrets } from "../shared/environments.js";
 import type { SecretBox } from "./confluence-store.js";
+import { readJsonFile, writeJsonFile } from "./json-file.js";
 import type { SecretGate } from "./mcp-kept.js";
 
 const key = (environment: string, name: string): string => `${environment}\u0000${name}`;
@@ -32,18 +31,13 @@ export class SecretStore {
 	async #load(): Promise<Map<string, string>> {
 		if (this.#values !== null) return this.#values;
 		const values = new Map<string, string>();
-		try {
-			const raw = JSON.parse(await readFile(this.#file, "utf8")) as Record<string, unknown>;
-			for (const [stored, sealed] of Object.entries(raw)) {
-				if (typeof sealed !== "string") continue;
-				try {
-					values.set(stored, this.#box.decrypt(Buffer.from(sealed, "base64")));
-				} catch {
-					// Sealed for another user or computer: asked for again.
-				}
+		for (const [stored, sealed] of Object.entries((await readJsonFile(this.#file)) ?? {})) {
+			if (typeof sealed !== "string") continue;
+			try {
+				values.set(stored, this.#box.decrypt(Buffer.from(sealed, "base64")));
+			} catch {
+				// Sealed for another user or computer: asked for again.
 			}
-		} catch {
-			// None yet.
 		}
 		this.#values = values;
 		return values;
@@ -55,10 +49,7 @@ export class SecretStore {
 			const data = this.#box.encrypt(value);
 			if (data !== null) sealed[stored] = data.toString("base64");
 		}
-		await mkdir(dirname(this.#file), { recursive: true });
-		const temp = `${this.#file}.tmp`;
-		await writeFile(temp, JSON.stringify(sealed), { mode: 0o600 });
-		await rename(temp, this.#file);
+		await writeJsonFile(this.#file, sealed, { mode: 0o600 });
 	}
 
 	/** An environment's secrets with a value, by name. */

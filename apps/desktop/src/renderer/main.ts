@@ -93,7 +93,7 @@ import { createPageHistory } from "./page-history.js";
 import { createPathBar } from "./path-bar.js";
 import { Previews } from "./previews.js";
 import { documentImages } from "./prompt-images.js";
-import { createQuickOpen, workspaceItems } from "./quick-open.js";
+import { allFiles, createQuickOpen } from "./quick-open.js";
 import { createAppRibbon } from "./ribbon-layout.js";
 import { createRolePicker } from "./role-picker.js";
 import { createSelectionAssistant } from "./selection-assistant.js";
@@ -422,7 +422,7 @@ const confluencePane = createConfluencePane({
 const quickOpen = createQuickOpen({
 	t,
 	lang: startup.language,
-	workspace: () => bridge.getWorkspace(),
+	files: () => allFiles(bridge),
 	open: (path) => void bridge.openPath(path),
 	commands: (query) => void commandPalette.show(query, "commands"),
 });
@@ -476,7 +476,7 @@ const commandPalette = createCommandPalette({
 	lang: startup.language,
 	commands: () => bridge.paletteCommands(),
 	run: (id) => bridge.runPaletteCommand(id),
-	files: async () => workspaceItems(await bridge.getWorkspace()),
+	files: async () => (await allFiles(bridge)) ?? [],
 	openFile: (path) => void bridge.openPath(path),
 	headings: () =>
 		session.headings().map((heading) => ({ text: heading.text, level: heading.level })),
@@ -2962,6 +2962,7 @@ bridge.onDocumentMoved((tabId, path) => {
 	tabs.get(tabId)?.session.movedTo(path);
 	refreshFiles();
 });
+bridge.onRelink((tabId, before, rename) => tabs.get(tabId)?.session.relink(before, rename));
 bridge.onActivateTab(activateTab);
 bridge.onExternalChange((tabId) => void tabs.get(tabId)?.session.handleExternalChange());
 // The window is closing and the user chose to save this tab first.

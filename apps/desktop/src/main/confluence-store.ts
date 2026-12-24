@@ -1,6 +1,6 @@
-import { mkdir, readFile, rename, rm, writeFile } from "node:fs/promises";
-import { dirname } from "node:path";
+import { rm } from "node:fs/promises";
 import type { ConfluenceCredentials } from "./confluence-client.js";
+import { readJsonFile, writeJsonFile } from "./json-file.js";
 
 /** OS-level encryption (Electron's `safeStorage`); `null` where none is available. */
 export interface SecretBox {
@@ -27,7 +27,7 @@ export class ConfluenceStore {
 		if (this.#loaded) return this.#memory;
 		this.#loaded = true;
 		try {
-			const raw = JSON.parse(await readFile(this.#file, "utf8")) as Record<string, unknown>;
+			const raw = (await readJsonFile(this.#file)) ?? {};
 			if (typeof raw.site === "string" && typeof raw.token === "string") {
 				this.#memory = {
 					site: raw.site,
@@ -51,11 +51,8 @@ export class ConfluenceStore {
 			await rm(this.#file, { force: true });
 			return;
 		}
-		await mkdir(dirname(this.#file), { recursive: true });
-		const temp = `${this.#file}.tmp`;
 		const { site, username } = credentials;
-		await writeFile(temp, JSON.stringify({ site, username, token: sealed.toString("base64") }));
-		await rename(temp, this.#file);
+		await writeJsonFile(this.#file, { site, username, token: sealed.toString("base64") });
 	}
 
 	async clear(): Promise<void> {

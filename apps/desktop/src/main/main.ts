@@ -1,7 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { existsSync, statSync } from "node:fs";
 import { mkdir, writeFile } from "node:fs/promises";
-import { join, resolve } from "node:path";
+import { basename, join, resolve } from "node:path";
 import {
 	app,
 	BrowserWindow,
@@ -25,6 +25,7 @@ import { isEditablePath, isPackagePath, isProgramPath, uncShare } from "../share
 import type { ProfilesState } from "../shared/profiles.js";
 import { summarize } from "../shared/profiles.js";
 import { watchSystemAccent } from "./accent.js";
+import { AppLog, logConsole } from "./app-log.js";
 import { ChatStore } from "./assistant-chats.js";
 import type { AssistantService } from "./assistant-ipc.js";
 import { AssistantStore } from "./assistant-store.js";
@@ -38,6 +39,8 @@ import { ExtensionStore } from "./extension-store.js";
 import { VersionStore } from "./history.js";
 import { registerIpc } from "./ipc.js";
 import { jiraConnection } from "./jira-ipc.js";
+import type { BrokenFile } from "./json-file.js";
+import { onBrokenFile } from "./json-file.js";
 import type { MenuContext } from "./menu.js";
 import {
 	installMenu,
@@ -50,12 +53,14 @@ import {
 import { networkLog } from "./network-log.js";
 import { PackageStore } from "./package.js";
 import { pathKey } from "./path-key.js";
+import { reportProblem, systemLine } from "./problem-report.js";
 import { EXTENSION_SCHEME, handleDocumentScheme, registerDocumentScheme } from "./protocol.js";
 import { ProxyManager, registerProxyIpc } from "./proxy.js";
 import { SecretStore } from "./secret-store.js";
 import type { StoredSession } from "./session-store.js";
 import { SessionStore } from "./session-store.js";
 import { MAX_WORKSPACES, SettingsStore } from "./settings.js";
+import { setNoAnswerText, timeLimited } from "./time-limit.js";
 import { TrayIcon } from "./tray.js";
 import { Updater } from "./updater.js";
 import type { AppWindow } from "./windows.js";
@@ -101,6 +106,22 @@ function documentArguments(argv: readonly string[], cwd: string): string[] {
 let firstRun = false;
 
 function start(): void {
+	const log = new AppLog(join(app.getPath("userData"), "logs"));
+	logConsole(log);
+	log.write("info", systemLine());
+	app.on("render-process-gone", (_event, contents, { reason, exitCode }) => {
+		if (reason !== "clean-exit")
+			log.write("error", `The page ${contents.getURL()} stopped: ${reason} (${exitCode})`);
+	});
+	app.on("child-process-gone", (_event, { type, name, reason, exitCode }) => {
+		if (reason !== "clean-exit")
+			log.write("error", `The process ${name ?? type} stopped: ${reason} (${exitCode})`);
+	});
+	app.on("web-contents-created", (_event, contents) =>
+		contents.on("console-message", ({ level, message, sourceId, lineNumber }) => {
+			if (level === "error") log.write("error", `${message} (${sourceId}:${lineNumber})`);
+		}),
+	);
 	const store = new SettingsStore(join(app.getPath("userData"), "settings.json"));
 	const drafts = new DraftStore(join(app.getPath("userData"), "drafts"));
 	const sessions = new SessionStore(join(app.getPath("userData"), "session.json"));
@@ -121,7 +142,7 @@ function start(): void {
 	const extensionStore = new ExtensionStore(join(app.getPath("userData"), "extensions"), secrets);
 	const copilotLogin = new CopilotLogin(
 		new ConfluenceStore(join(app.getPath("userData"), "copilot-github.json"), secrets),
-		(url, init) => net.fetch(url, init),
+		timeLimited((url, init) => net.fetch(url, init), 30_000),
 	);
 	const proxy = new ProxyManager(
 		new ConfluenceStore(join(app.getPath("userData"), "proxy.json"), secrets),
@@ -277,6 +298,13 @@ function start(): void {
 		onRecentFilesChanged: () => refreshMenu(),
 		showContextMenu: (contents, params) => popupContextMenu(t, contents, params),
 		openOther: (path, win, launch) => openOther(path, win, launch),
+		reopen: async (saved) => {
+			await drafts.idle();
+			const recovered = await Promise.all((await drafts.list()).map(withPackageBase));
+			const open = windows.all().length;
+			await restoreSession({ windows: [saved] }, recovered);
+			if (windows.all().length === open) windows.open([], { bounds: saved.bounds });
+		},
 	});
 
 	/**
@@ -560,6 +588,23 @@ function start(): void {
 							win.window.webContents.print({ printBackground: true }, () => resolve()),
 						),
 				),
+			reportProblem: () =>
+				void reportProblem({
+					log,
+					strings: t,
+					settings: store.settings,
+					window: BrowserWindow.getFocusedWindow() ?? undefined,
+					open: {
+						windows: windows.all().length,
+						tabs: windows.all().reduce((sum, win) => sum + win.tabs.size, 0),
+					},
+					extensions: async () =>
+						(await extensionStore.list()).map(({ manifest, enabled }) => ({
+							id: manifest.id,
+							version: manifest.version,
+							enabled,
+						})),
+				}).catch((error: unknown) => console.warn("The report could not be made:", error)),
 			showAbout: () => {
 				void dialog.showMessageBox({
 					type: "info",
@@ -640,6 +685,43 @@ function start(): void {
 		return used;
 	}
 
+	/** Says which of the app's own files could not be read, those found together in one box. */
+	function tellOfBrokenFiles(): void {
+		const found: BrokenFile[] = [];
+		let timer: ReturnType<typeof setTimeout> | undefined;
+		const tell = async (): Promise<void> => {
+			const files = found.splice(0);
+			const options: Electron.MessageBoxOptions = {
+				type: "warning",
+				message: t.brokenFiles,
+				detail: files
+					.map(({ file, kept, restored }) =>
+						format(
+							restored ? t.brokenFileRestored : t.brokenFileEmpty,
+							basename(file),
+							kept === null ? file : kept,
+						),
+					)
+					.join("\n\n"),
+				buttons: [t.brokenFilesOk, t.brokenFilesShow],
+				defaultId: 0,
+				cancelId: 0,
+			};
+			const window = BrowserWindow.getFocusedWindow() ?? BrowserWindow.getAllWindows()[0];
+			const { response } =
+				window === undefined
+					? await dialog.showMessageBox(options)
+					: await dialog.showMessageBox(window, options);
+			const first = files[0];
+			if (response === 1 && first !== undefined) shell.showItemInFolder(first.kept ?? first.file);
+		};
+		onBrokenFile((broken) => {
+			found.push(broken);
+			clearTimeout(timer);
+			timer = setTimeout(() => void tell(), 500);
+		});
+	}
+
 	async function openDocuments(paths: readonly string[]): Promise<void> {
 		for (const path of paths) await windows.openPath(path, windows.focused());
 	}
@@ -711,6 +793,8 @@ function start(): void {
 		});
 	});
 
+	app.on("quit", () => log.write("info", "Closed"));
+
 	app.on("activate", () => {
 		if (ready && BrowserWindow.getAllWindows().length === 0) windows.open();
 	});
@@ -718,6 +802,7 @@ function start(): void {
 	void app.whenReady().then(async () => {
 		language = store.settings.language ?? pickLanguage(app.getLocale());
 		t = stringsFor(language);
+		setNoAnswerText((host) => format(t.serverNoAnswer, host));
 		ready = true;
 
 		nativeTheme.themeSource = store.settings.theme;
@@ -904,6 +989,7 @@ function start(): void {
 			firstRun = true;
 			store.update({ welcomed: true });
 		}
+		tellOfBrokenFiles();
 		// Not in the way of startup.
 		setTimeout(() => updater.checkInBackground(), 10_000);
 	});
