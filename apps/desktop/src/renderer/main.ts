@@ -13,6 +13,7 @@ import type {
 	SessionTab,
 	Settings,
 	TabDocument,
+	UpdateState,
 } from "../shared/bridge.js";
 import { clampZoom, MAX_ZOOM, MIN_ZOOM, pageRule, ZOOM_STEP } from "../shared/bridge.js";
 import type { ContextDiagram, ProposedEdit, ReplyDiagram } from "../shared/claude.js";
@@ -1277,6 +1278,29 @@ const jiraChip = statusChip("status-jira", "Jira", "target", () => {
 	if (!docks.shown().has("jira")) updateSettings(revealPane(settings, "jira"));
 });
 
+/** The update being looked for, downloaded or ready; a click says more, or restarts. */
+const updateChip = statusChip("status-update", t.updateChecking, "refresh", () =>
+	bridge.showUpdate(),
+);
+const updateBar = el("span", { class: "status-update-bar" });
+updateChip.append(updateBar);
+function showUpdateState(state: UpdateState | null): void {
+	updateChip.hidden = state === null;
+	if (state === null) return;
+	const text =
+		state.stage === "checking"
+			? t.updateChecking
+			: state.stage === "ready"
+				? format(t.updateChipReady, state.version)
+				: format(t.updateChipDownloading, state.version, state.percent);
+	(updateChip.querySelector(".status-chip-text") as HTMLElement).textContent = text;
+	updateChip.title = text;
+	updateChip.dataset.stage = state.stage;
+	updateBar.style.width = `${state.stage === "downloading" ? state.percent : 0}%`;
+}
+bridge.onUpdateState(showUpdateState);
+void bridge.updateState().then(showUpdateState);
+
 /** The selection's words, while there is one. */
 const selectionCount = el("span", { class: "status-selection" });
 selectionCount.hidden = true;
@@ -1533,6 +1557,7 @@ const statusBar = el("footer", {
 		selectionCount,
 		goalButton,
 		el("span", { class: "status-spacer" }),
+		updateChip,
 		assistantChip,
 		saveStatus,
 		readOnlyBadge,

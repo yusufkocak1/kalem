@@ -147,7 +147,7 @@ export interface PagePart {
  * first part, so no setting is left out.
  */
 export const PAGE_PARTS: Partial<Record<SettingPage, readonly PagePart[]>> = {
-	general: [{ items: ["language", "restoreSession", "tray", "checkUpdates"] }],
+	general: [{ items: ["language", "restoreSession", "confirmClose", "tray", "checkUpdates"] }],
 	interface: [
 		{ items: ["theme", "#palette", "accentSource"] },
 		{ label: "settingsPartWindow", items: ["density", "ribbonSimple"] },

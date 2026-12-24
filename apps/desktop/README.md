@@ -66,6 +66,11 @@ Denetle…** elle sorar). Yeni sürüm varsa:
   `latest.yml`'ına göre indirir (sha512 doğrulanır) ve yeniden başlatınca
   ya da bir sonraki kapanışta kurar. Kaydedilmemiş belgeler her zamanki gibi
   sorulur.
+  - İndirme sürerken durum çubuğunda yüzdesi görünür; tıklanınca ya da
+    yeniden denetlenince ne kadar indiği söylenir. Hazır olunca aynı yer
+    yeniden başlatmayı sunar.
+  - 45 saniye hiç veri gelmezse indirme durdurulur, nedeni ve indirme
+    sayfası gösterilir. İndirme de Ayarlar'daki proxy'den geçer.
 - **Taşınabilir exe** kendini değiştiremez; yalnızca indirme sayfasını açar.
 
 Geliştirme kipinde (`dev`, `start`) otomatik denetim yapılmaz.
@@ -408,8 +413,13 @@ verir.
   blok) aynı yerde tutar. Pencere açık yan panellere ve okunabilir bir
   sayfaya yetmeyecek kadar darsa önce sol, gerekirse sağ yuva geçici olarak
   gizlenir; pencere genişleyince geri gelir, ayar değişmez.
+- **Kapanırken sorma** (Ayarlar → Genel, varsayılan açık): uygulama
+  kapanırken "Kalem kapatılsın mı?" diye sorar; "Bir daha sorma" ayarı
+  kapatır. Birden çok pencereden birini kapatmak, tepsi simgesi açıkken
+  pencereyi kapatmak, güncellemeyi kurmak için yeniden başlatmak ve
+  bilgisayarı kapatmak sorulmaz.
 - **Kaldığım yerden devam** (Notepad++ gibi; Ayarlar → Genel, varsayılan
-  açık): uygulama kapanırken hiçbir şey sorulmaz. Açık sekmeler sırasıyla,
+  açık): uygulama kapanırken kaydedilmemiş sekmeler tek tek sorulmaz. Açık sekmeler sırasıyla,
   etkin sekme, her sekmenin kaydırma yeri ve pencerenin konumu/boyutu
   `session.json`'a yazılır. **Kaydedilmemiş metin taslak olarak saklanır,
   silinmez.** Sonraki açılışta hepsi aynen geri gelir: dosyalar diskten,

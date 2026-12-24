@@ -1,3 +1,4 @@
+import type { AuthInfo, Session } from "electron";
 import { app, ipcMain, net, session } from "electron";
 import type { ProxyAccount, ProxyTestResult, Settings } from "../shared/bridge.js";
 import { CHANNEL } from "../shared/bridge.js";
@@ -17,6 +18,8 @@ export class ProxyManager {
 	#credentials: ProxyCredentials | null = null;
 	#tries = new Map<string, number>();
 	#applied = "";
+	/** Sessions of their own that go through the same proxy (the updater's). */
+	readonly #others = new Set<Session>();
 
 	constructor(store: ConfluenceStore, settings: () => Settings) {
 		this.#store = store;
@@ -34,15 +37,27 @@ export class ProxyManager {
 		this.#credentials =
 			stored === null ? null : { username: stored.username, password: stored.token };
 		app.on("login", (event, _webContents, _details, authInfo, callback) => {
-			if (!authInfo.isProxy || this.#credentials === null) return;
-			const key = `${authInfo.host}:${authInfo.port}`;
-			const tries = (this.#tries.get(key) ?? 0) + 1;
-			this.#tries.set(key, tries);
-			if (tries > MAX_LOGIN_TRIES) return;
+			const login = this.loginFor(authInfo);
+			if (login === null) return;
 			event.preventDefault();
-			callback(this.#credentials.username, this.#credentials.password);
+			callback(login.username, login.password);
 		});
 		await this.apply();
+	}
+
+	/** The login for a proxy that asks for one; `null` when there is none, or it keeps being refused. */
+	loginFor(authInfo: Pick<AuthInfo, "isProxy" | "host" | "port">): ProxyCredentials | null {
+		if (!authInfo.isProxy || this.#credentials === null) return null;
+		const key = `${authInfo.host}:${authInfo.port}`;
+		const tries = (this.#tries.get(key) ?? 0) + 1;
+		this.#tries.set(key, tries);
+		return tries > MAX_LOGIN_TRIES ? null : this.#credentials;
+	}
+
+	/** Takes a session other than the default one through the proxy too, now and as it changes. */
+	async cover(other: Session): Promise<void> {
+		this.#others.add(other);
+		await other.setProxy(chromiumProxy(this.#settings()));
 	}
 
 	/** Follows the settings; nothing is done when the proxy did not change. */
@@ -54,7 +69,11 @@ export class ProxyManager {
 		if (signature === this.#applied) return;
 		this.#applied = signature;
 		this.#setEnv(env);
-		await Promise.all([session.defaultSession.setProxy(config), app.setProxy(config)]);
+		await Promise.all([
+			session.defaultSession.setProxy(config),
+			app.setProxy(config),
+			...[...this.#others].map((other) => other.setProxy(config)),
+		]);
 		await session.defaultSession.closeAllConnections();
 	}
 

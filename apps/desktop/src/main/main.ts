@@ -8,6 +8,7 @@ import {
 	dialog,
 	session as electronSession,
 	globalShortcut,
+	ipcMain,
 	nativeTheme,
 	net,
 	safeStorage,
@@ -147,7 +148,16 @@ function start(): void {
 		store,
 		strings: () => t,
 		window: () => BrowserWindow.getFocusedWindow() ?? BrowserWindow.getAllWindows()[0],
+		proxy,
+		restarting: () => windows.agreeToClose(),
+		changed: (state) => {
+			for (const win of windows.all()) {
+				if (!win.window.isDestroyed()) win.window.webContents.send(CHANNEL.updateState, state);
+			}
+		},
 	});
+	ipcMain.handle(CHANNEL.updateState, () => updater.state);
+	ipcMain.on(CHANNEL.showUpdate, () => void updater.check(true));
 
 	/** A dated note in the open folder, or in Documents; nothing is written until it is saved. */
 	async function quickNote(): Promise<void> {
@@ -253,6 +263,11 @@ function start(): void {
 		drafts,
 		sessions,
 		quitsOnLastWindow: () => process.platform !== "darwin" && !tray.enabled,
+		// A profile given from outside is a test's: nobody is there to answer.
+		asksToClose: () =>
+			store.settings.confirmClose &&
+			(!process.env.KALEM_USER_DATA_DIR || process.env.KALEM_ASK_TO_CLOSE === "on"),
+		stopAskingToClose: () => changeSettings({ confirmClose: false }),
 		packages,
 		preloadPath: join(__dirname, "preload.cjs"),
 		devUrl: process.env.KALEM_DEV_URL || null,
@@ -370,6 +385,7 @@ function start(): void {
 			.then(({ response }) => {
 				if (response !== 0) return;
 				app.relaunch();
+				windows.agreeToClose();
 				app.quit();
 			});
 	}
@@ -670,7 +686,10 @@ function start(): void {
 		else queuedFiles.push(path);
 	});
 
-	app.on("before-quit", () => windows.beginQuit());
+	app.on("before-quit", (event) => {
+		if (windows.askToClose(() => app.quit())) event.preventDefault();
+		else windows.beginQuit();
+	});
 
 	app.on("window-all-closed", () => {
 		// With the tray icon the app stays, ready for the next quick note.

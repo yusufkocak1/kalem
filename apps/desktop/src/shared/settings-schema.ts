@@ -944,6 +944,15 @@ export const SETTINGS_SCHEMA: Schema = {
 		keywords: [],
 		assistant: "read",
 	},
+	confirmClose: {
+		key: "confirmClose",
+		category: "system",
+		label: "confirmClose",
+		note: "confirmCloseNote",
+		type: "boolean",
+		keywords: ["kapat", "close", "çıkış", "quit", "exit", "emin misiniz", "sor", "ask"],
+		assistant: "write",
+	},
 	restoreSession: {
 		key: "restoreSession",
 		category: "system",
