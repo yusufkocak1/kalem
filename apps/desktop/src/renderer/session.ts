@@ -25,6 +25,7 @@ import type { Ui } from "@kalem-editor/ui";
 import { labelsFor, mountUi } from "@kalem-editor/ui";
 import type {
 	ConfluencePageContent,
+	ConfluenceVersionContent,
 	DocumentPayload,
 	ImageFile,
 	KalemBridge,
@@ -1047,6 +1048,19 @@ export class Session {
 		this.#report();
 		this.#o.onStateChange();
 		return "ok";
+	}
+
+	/**
+	 * Puts an earlier version of the page in the editor as one edit; saving
+	 * makes it the newest. Its mentions and macros are written back from its
+	 * own storage. `false` when the text cannot be changed.
+	 */
+	restoreVersion(version: ConfluenceVersionContent): boolean {
+		if (this.#remote === null) return false;
+		this.#users = { ...this.#users, ...version.users };
+		this.#earlier = [...this.#earlier, version.storage];
+		this.#atoms = null;
+		return this.replaceText(importPage(version.storage, this.#users).markdown);
 	}
 
 	/**
