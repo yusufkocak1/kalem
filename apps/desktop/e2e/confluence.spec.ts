@@ -718,6 +718,60 @@ test("saves an edit without rewriting the parts that were not edited", async () 
 	await app.close();
 });
 
+test("repairs links an earlier version wrapped in themselves, and keeps them whole over saves", async () => {
+	const confluence = await fakeConfluence();
+	cleanup.push(confluence.close);
+	const irops = "https://intra.example.com/bookingWS/IropsService";
+	const pay = "https://lan.example.com/commonpay";
+	const once = `${irops}](${irops})`;
+	const twice = `${pay}\\](${pay})](${pay}](${pay}))`;
+	confluence.page.storage = `<h1>Servisler</h1><p>IROPS: [<a href="${once}">${once}</a> adresi</p><p>Ödeme: [[<a href="${twice}">${twice}</a> olarak değişir</p><p>Hedef</p>`;
+	const repaired = `<h1>Servisler</h1><p>IROPS: <a href="${irops}">${irops}</a> adresi</p><p>Ödeme: <a href="${pay}">${pay}</a> olarak değişir</p>`;
+	const { app, page, errors } = await launch();
+
+	await clickMenu(app, "File", "Confluence & Jira", "Open from Confluence…");
+	const dialog = page.locator(".confluence-dialog");
+	await dialog.locator('input[type="url"]').fill(confluence.site);
+	await dialog.locator('input[type="password"]').fill(TOKEN);
+	await dialog.getByRole("button", { name: "Connect" }).click();
+	await dialog.locator(".quick-open-item", { hasText: "Sprint Planı" }).click();
+	await expect(dialog).not.toBeVisible();
+
+	const links = page.locator("#editor a");
+	await expect(links).toHaveText([irops, pay]);
+	await expect(links.nth(0)).toHaveAttribute("href", irops);
+	await expect(links.nth(1)).toHaveAttribute("href", pay);
+	await expect(page.locator("#editor p").first()).toHaveText(`IROPS: ${irops} adresi`);
+	// Nothing was edited: the page is written only when it is asked for.
+	await expect(page.locator(".save-status")).toHaveText("Saved");
+	const notice = page.locator(".notice", { hasText: "Repaired 2 link(s)" });
+	await shot(page, "links-repaired");
+	const asked = await recordMessageBoxes(app, 0);
+	await notice.getByRole("button", { name: "Save" }).click();
+	await expect.poll(() => confluence.saves.length).toBe(1);
+	expect(await asked()).toEqual(["Update the page on Confluence?"]);
+	expect(confluence.saves[0]?.storage).toBe(`${repaired}<p>Hedef</p>`);
+	await expect(notice).toHaveCount(0);
+
+	// The paragraph with the link is edited and saved, twice.
+	for (const [i, word] of [" bir", " iki"].entries()) {
+		await page
+			.locator("#editor p")
+			.first()
+			.click({ position: { x: 5, y: 5 } });
+		await page.keyboard.press("End");
+		await page.keyboard.type(word);
+		await page.locator('[data-command="save"]').click();
+		await expect.poll(() => confluence.saves.length).toBe(i + 2);
+		await expect(page.locator(".save-status")).toHaveText("Saved");
+	}
+	expect(confluence.saves[2]?.storage).toBe(
+		`${repaired.replace(" adresi", " adresi bir iki")}<p>Hedef</p>`,
+	);
+	expect(errors).toEqual([]);
+	await app.close();
+});
+
 test("merges a page someone else saved meanwhile a block at a time, deciding the one conflict", async () => {
 	const confluence = await fakeConfluence();
 	cleanup.push(confluence.close);

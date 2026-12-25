@@ -35,6 +35,7 @@ import {
 	storageLosses,
 	storageToMarkdown,
 } from "./confluence-storage.js";
+import { repairStorageLinks } from "./link-repair.js";
 
 /** A top-level part of the page and the Markdown it reads as. */
 export interface PageSegment {
@@ -237,7 +238,8 @@ function layout(element: MarkupElement, prefix: string, state: Collecting): void
 }
 
 /** The page's parts, in order; parts that read as nothing join the next one. */
-export function segmentsOf(storage: string, users?: PeopleNames): PageSegment[] {
+export function segmentsOf(source: string, users?: PeopleNames): PageSegment[] {
+	const storage = repairStorageLinks(source).text;
 	const root = parseMarkup(storage);
 	const segments: PageSegment[] = [];
 	const left = collect(partsOf(storage, root.children, 0, storage.length), {

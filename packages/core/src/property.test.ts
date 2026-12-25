@@ -214,3 +214,55 @@ describe("özellik: rastgele metinler", () => {
 		);
 	});
 });
+
+describe("özellik: adresler", () => {
+	const parca = fc.constantFrom(
+		"_",
+		"*",
+		"[",
+		"]",
+		"(",
+		")",
+		"\\",
+		"~",
+		"'",
+		".",
+		"x",
+		"y1",
+		"/",
+		"?q=",
+	);
+	const adres = fc.array(parca, { maxLength: 8 }).map((p) => `https://a.com/${p.join("")}`);
+	const metin = (value: string): Inline => ({ type: "text", value });
+	const paragraf = (...children: Inline[]): Root => ({
+		type: "root",
+		children: [{ type: "paragraph", children }],
+	});
+	const duz = (node: { value?: string; children?: readonly unknown[] }): string =>
+		node.value ?? (node.children ?? []).map((child) => duz(child as typeof node)).join("");
+
+	it("metni kendi adresi olan bağlantı aynen geri okunuyor", () => {
+		fc.assert(
+			fc.property(adres, (url) => {
+				const link: Inline = { type: "link", url, title: null, children: [metin(url)] };
+				const geri = parse(serialize(paragraf(metin("bak "), link, metin("'dan (b)"))));
+				expect((geri.children[0] as { children: Inline[] }).children[1]).toMatchObject({
+					type: "link",
+					url,
+					children: [{ type: "text", value: url }],
+				});
+			}),
+			{ numRuns: 1000, seed: 7 },
+		);
+	});
+
+	it("düz yazılmış adrese ters bölü girmiyor", () => {
+		fc.assert(
+			fc.property(adres, (url) => {
+				const geri = parse(serialize(paragraf(metin(`bak ${url} sonra`))));
+				expect(duz(geri)).toBe(`bak ${url} sonra`);
+			}),
+			{ numRuns: 1000, seed: 7 },
+		);
+	});
+});

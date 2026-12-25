@@ -296,13 +296,15 @@ interface TokenizeResult {
 	readonly delimiters: Delimiter[];
 }
 
-function tokenize(raw: string): TokenizeResult {
+function tokenize(raw: string, literals = true): TokenizeResult {
 	const slots: Slots = [];
 	const delimiters: Delimiter[] = [];
 	/** Henüz kapanmamış `[` / `![` yığını. */
 	const brackets: BracketMark[] = [];
 	let buffer = "";
 	let i = 0;
+	/** Son literal bağlantının başladığı yer. */
+	let lastLiteral = -1;
 
 	const nodes = {
 		push(node: Inline): void {
@@ -422,10 +424,15 @@ function tokenize(raw: string): TokenizeResult {
 		}
 
 		// --- GFM otomatik bağlantı literali -------------------------------------
-		if ((ch === "h" || ch === "w" || isEmailChar(ch)) && isLiteralBoundary(raw, i, buffer)) {
+		if (
+			literals &&
+			(ch === "h" || ch === "w" || isEmailChar(ch)) &&
+			isLiteralBoundary(raw, i, buffer)
+		) {
 			const literal = readLiteralAutolink(raw, i);
 			if (literal !== null) {
 				flush();
+				lastLiteral = i;
 				nodes.push(literal.node);
 				i = literal.next;
 				continue;
@@ -450,7 +457,7 @@ function tokenize(raw: string): TokenizeResult {
 			flush();
 			const open = takeActiveBracket(brackets);
 			if (open !== null) {
-				const consumed = closeBracket(raw, i, slots, delimiters, brackets, open);
+				const consumed = closeBracket(raw, i, slots, delimiters, brackets, open, lastLiteral);
 				if (consumed !== null) {
 					i = consumed;
 					continue;
@@ -505,7 +512,22 @@ function isLiteralBoundary(raw: string, index: number, buffer: string): boolean 
 	if (index === 0) return true;
 	const previous =
 		buffer === "" ? (raw[index - 1] as string) : (buffer[buffer.length - 1] as string);
+	return opensLiteral(previous);
+}
+
+function opensLiteral(previous: string): boolean {
 	return UNICODE_WHITESPACE.test(previous) || "*_~([".includes(previous);
+}
+
+/**
+ * `value` içinde `start`ta başlayan çıplak URL'nin uzunluğu; URL yoksa 0.
+ *
+ * Serileştirici için: URL kaçış tanımaz, içindeki `\_` adresin parçası olur.
+ */
+export function literalUrlLength(value: string, start: number, previous: string): number {
+	if ((value[start] !== "h" && value[start] !== "w") || !opensLiteral(previous)) return 0;
+	const url = LITERAL_URL.exec(value.slice(start));
+	return url === null ? 0 : trimTrailingPunctuation(cutAtClosingBracket(url[0])).length;
 }
 
 /**
@@ -520,7 +542,7 @@ function readLiteralAutolink(raw: string, start: number): { node: Link; next: nu
 
 	const url = LITERAL_URL.exec(rest);
 	if (url !== null) {
-		const trimmed = trimTrailingPunctuation(url[0]);
+		const trimmed = trimTrailingPunctuation(cutAtClosingBracket(url[0]));
 		if (trimmed === "") return null;
 		const href = trimmed.startsWith("www.") ? `http://${trimmed}` : trimmed;
 		return {
@@ -554,12 +576,30 @@ function readLiteralAutolink(raw: string, start: number): { node: Link; next: nu
 	return null;
 }
 
+/**
+ * URL'yi eşi olmayan ilk `]` işaretinde keser.
+ *
+ * O ayraç URL'yi saran bağlantınındır. Kesilmezse `[https://a.com](https://a.com)`
+ * tek bir adres gibi okunur ve her kaydetmede bir kat daha sarılır.
+ */
+function cutAtClosingBracket(url: string): string {
+	let depth = 0;
+	for (let i = 0; i < url.length; i++) {
+		if (url[i] === "\\") {
+			if (url[i + 1] === "]") return url.slice(0, i);
+			i++;
+		} else if (url[i] === "[") depth++;
+		else if (url[i] === "]" && --depth < 0) return url.slice(0, i);
+	}
+	return url;
+}
+
 /** URL sonundaki cümle noktalamasını ve dengesiz parantezi kırpar. */
 function trimTrailingPunctuation(url: string): string {
 	let out = url;
 	for (;;) {
 		const before = out;
-		out = out.replace(/[?!.,:*_~'"]+$/, "");
+		out = out.replace(/[?!.,:*_~'"\\]+$/, "");
 		if (out.endsWith(")")) {
 			const opens = (out.match(/\(/g) ?? []).length;
 			const closes = (out.match(/\)/g) ?? []).length;
@@ -592,6 +632,7 @@ function closeBracket(
 	delimiters: Delimiter[],
 	brackets: BracketMark[],
 	open: BracketMark,
+	lastLiteral: number,
 ): number | null {
 	const rest = raw.slice(closeIndex);
 
@@ -607,7 +648,14 @@ function closeBracket(
 		slots,
 		delimiters.filter((d) => d.index > open.index),
 	);
-	const children = mergeText(slots.slice(open.index + 1).flat());
+	let children = mergeText(slots.slice(open.index + 1).flat());
+	// Bağlantı metninde bağlantı olmaz: `[https://a.com](…)` içindeki adres düz
+	// metindir. Yalnız `[https://a.com]` ise bağlantı olmayabilir, dokunulmuyor.
+	if (lastLiteral > open.rawStart && (inlineTail !== null || refTail?.[1])) {
+		const inner = tokenize(innerRaw, false);
+		resolveEmphasis(inner.slots, inner.delimiters);
+		children = compact(inner.slots);
+	}
 	slots.length = open.index;
 	slots.push([]);
 

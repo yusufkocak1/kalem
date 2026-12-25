@@ -3,7 +3,7 @@
     "name": "@kalem-editor/core",
     "path": "packages/core/dist/index.js",
     "import": "*",
-    "limit": "14 kB",
+    "limit": "14.5 kB",
     "gzip": true
   },
   {
@@ -209,7 +209,7 @@
   {
     "name": "@kalem-editor/wc — <script> ile düşen tam paket (çekirdek + editör dâhil)",
     "path": "packages/wc/dist/kalem-editor.iife.js",
-    "limit": "34.5 kB",
+    "limit": "35 kB",
     "gzip": true
   }
 ]

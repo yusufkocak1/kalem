@@ -45,7 +45,7 @@ import type {
 } from "./ast.js";
 import { cellInlines, splitRow } from "./blocks.js";
 import { colorOfOpenTag, colorOpenTag, sanitizeColor } from "./color.js";
-import { parseInline } from "./inline.js";
+import { literalUrlLength, parseInline } from "./inline.js";
 import { indentWidth } from "./scanner.js";
 
 /** Yeni düğümler için yazım varsayılanları. */
@@ -636,11 +636,18 @@ function isInlineNode(node: Node): node is Inline {
  * çünkü satır zaten `###` ile başlamıştır. Bu bağlam olmadan kaçışlama
  * gereksiz yere `\1.` üretir ve gidiş-dönüş bozulur.
  */
-function inlines(list: readonly Inline[], o: Resolved, startsLine = false, enclosing = ""): string {
+/** `opening`: listenin hemen önünde yazılı olan karakter. */
+function inlines(
+	list: readonly Inline[],
+	o: Resolved,
+	startsLine = false,
+	enclosing = "",
+	opening = " ",
+): string {
 	let out = "";
 	let atLineStart = startsLine;
 	for (const node of trimBreaks(list)) {
-		const parca = inline(node, o, atLineStart, enclosing);
+		const parca = inline(node, o, atLineStart, enclosing, out.at(-1) ?? opening);
 		// `!` + `[` görsel açar. İki karakter ayrı düğümlerden geliyorsa metin
 		// kaçışlayıcısı bunu göremez — komşuluk ancak burada bilinir.
 		if (parca.startsWith("[") && out.endsWith("!") && !out.endsWith("\\!")) {
@@ -736,22 +743,28 @@ function trimBreaks(list: readonly Inline[]): readonly Inline[] {
 	return start === 0 && end === list.length ? list : list.slice(start, end);
 }
 
-function inline(node: Inline, o: Resolved, startsLine = false, enclosing = ""): string {
+function inline(
+	node: Inline,
+	o: Resolved,
+	startsLine: boolean,
+	enclosing: string,
+	previous: string,
+): string {
 	switch (node.type) {
 		case "text":
-			return escapeText(node.value, startsLine, enclosing, authorEscapes(node));
+			return escapeText(node.value, startsLine, enclosing, authorEscapes(node), previous);
 		case "emphasis": {
 			const m = node.syntax?.marker ?? o.emphasisMarker;
 			// Sarılan metin, kendisini saran işareti artık kaçırmak zorunda.
-			return wrapEmphasis(inlines(node.children, o, false, `${enclosing}*_`), m, 1);
+			return wrapEmphasis(inlines(node.children, o, false, `${enclosing}*_`, "*"), m, 1);
 		}
 		case "strong": {
 			const m = node.syntax?.marker ?? o.emphasisMarker;
-			return wrapEmphasis(inlines(node.children, o, false, `${enclosing}*_`), m, 2);
+			return wrapEmphasis(inlines(node.children, o, false, `${enclosing}*_`, "*"), m, 2);
 		}
 		case "delete":
 			return wrapMarked(
-				inlines(node.children, o, false, `${enclosing}~`),
+				inlines(node.children, o, false, `${enclosing}~`, "~"),
 				"~".repeat(node.syntax?.length ?? 2),
 				true,
 			);
@@ -766,7 +779,12 @@ function inline(node: Inline, o: Resolved, startsLine = false, enclosing = ""): 
 		case "image":
 			return image(node);
 		case "linkReference":
-			return reference(inlines(node.children, o), node.label, node.syntax?.referenceType, false);
+			return reference(
+				inlines(node.children, o, false, "["),
+				node.label,
+				node.syntax?.referenceType,
+				false,
+			);
 		case "imageReference":
 			return reference(node.alt ?? "", node.label, node.syntax?.referenceType, true);
 		case "break":
@@ -781,7 +799,7 @@ function inline(node: Inline, o: Resolved, startsLine = false, enclosing = ""): 
 		case "html":
 			return node.value;
 		case "color":
-			return colored(node, inlines(node.children, o, false, enclosing));
+			return colored(node, inlines(node.children, o, false, enclosing, ">"));
 	}
 }
 
@@ -833,7 +851,7 @@ function fenceRunLengths(value: string): Set<number> {
 
 function link(node: Extract<Inline, { type: "link" }>, o: Resolved): string {
 	const style = node.syntax?.style;
-	const label = inlines(node.children, o);
+	const label = inlines(node.children, o, false, "[");
 
 	// Autolink ve GFM literali kendi metinlerini taşır; sarmalanmazlar.
 	if (style === "autolink") return `<${plain(node.children)}>`;
@@ -935,12 +953,22 @@ function escapeText(
 	startsLine: boolean,
 	enclosing = "",
 	forced: ReadonlySet<number> = new Set(),
+	previous = " ",
 ): string {
 	let at = 0;
 	let out = "";
 	for (const line of value.split("\n")) {
 		if (at > 0) out += "\n";
 		for (let i = 0; i < line.length; i++) {
+			// Çıplak URL olduğu gibi yazılır. Bağlantı metninde (`[`) URL okunmaz,
+			// yazarın kaçışla böldüğü adres de bağlantı değildir.
+			if (!enclosing.includes("[") && forced.size === 0) {
+				const before = i > 0 ? (line[i - 1] as string) : at > 0 ? "\n" : previous;
+				const url = literalUrlLength(line, i, before);
+				out += line.slice(i, i + url);
+				i += url;
+				if (i >= line.length) break;
+			}
 			const kacir = forced.has(at + i) || needsEscape(line, i, at > 0 || startsLine, enclosing);
 			out += kacir ? `\\${line[i]}` : line[i];
 		}

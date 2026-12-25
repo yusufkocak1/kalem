@@ -66,10 +66,10 @@ with backslashes. A few rare patterns are still normalized — they're listed
 | You want to… | Package | min+gzip |
 |---|---|---|
 | **Display** Markdown (read-only) | `@kalem-editor/viewer` | 2.9 kB |
-| **Parse** Markdown (server, scripts) | `@kalem-editor/core` | 14.0 kB |
-| **Edit**, with your own UI | `@kalem-editor/editor` | 33.7 kB |
-| The full **Word-like** experience | `@kalem-editor/editor` + `@kalem-editor/ui` | 42.6 kB |
-| Drop it in with one `<script>` tag | `@kalem-editor/wc` (IIFE build) | 34.3 kB |
+| **Parse** Markdown (server, scripts) | `@kalem-editor/core` | 14.2 kB |
+| **Edit**, with your own UI | `@kalem-editor/editor` | 33.9 kB |
+| The full **Word-like** experience | `@kalem-editor/editor` + `@kalem-editor/ui` | 42.8 kB |
+| Drop it in with one `<script>` tag | `@kalem-editor/wc` (IIFE build) | 34.5 kB |
 
 Sizes are measured by [`size-limit`](.size-limit.json) and enforced in CI —
 a build that exceeds its budget fails. `@kalem-editor/core` doesn't touch the DOM,
@@ -164,7 +164,7 @@ live in [`examples/`](examples/) and are built and tested in CI.
 | Stores Markdown natively | ✅ | ❌ HTML / JSON | ❌ JSON | ❌ JSON |
 | Framework-agnostic | ✅ | ✅ | ❌ React only | ✅ |
 | Runtime dependencies | **0** | ~10 packages | ~15 packages | a few |
-| Editor + UI (min+gzip) | **42.6 kB** | ~90–120 kB | ~150 kB+ | ~30 kB + plugins |
+| Editor + UI (min+gzip) | **42.8 kB** | ~90–120 kB | ~150 kB+ | ~30 kB + plugins |
 | Drag-and-drop blocks | ✅ | Extension | ✅ | ✅ |
 | Lossless Markdown round-trip | ✅ | Partial | ❌ | ❌ |
 
