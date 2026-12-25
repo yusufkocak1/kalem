@@ -643,17 +643,15 @@ test.describe("blok tutamacı", () => {
 		await page.evaluate(() => {
 			(document.querySelector("#editor") as HTMLElement).style.paddingInlineStart = "80px";
 		});
+		const shift = async () => (await bloklar.nth(1).boundingBox())!.x - kutu!.x;
+		await expect.poll(shift).toBeGreaterThan(20);
+		// It moves a frame or two after the block does.
 		await expect
 			.poll(async () => {
-				const blok = await bloklar.nth(1).boundingBox();
-				const tutamac = await page.locator(TUTAMAC).boundingBox();
-				return blok === null || tutamac === null ? null : blok.x - (tutamac.x + tutamac.width);
+				const sonra = await page.locator(TUTAMAC).boundingBox();
+				return Math.abs(sonra!.x - once!.x - (await shift()));
 			})
-			.toBeGreaterThanOrEqual(0);
-		const sonra = await page.locator(TUTAMAC).boundingBox();
-		const kayma = (await bloklar.nth(1).boundingBox())!.x - kutu!.x;
-		expect(kayma).toBeGreaterThan(20);
-		expect(Math.abs(sonra!.x - once!.x - kayma)).toBeLessThanOrEqual(1);
+			.toBeLessThanOrEqual(1);
 
 		// The block is gone: so is the handle.
 		await page.evaluate(() => window.kalem.editor.setValue("tek\n"));

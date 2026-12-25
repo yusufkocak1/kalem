@@ -37,7 +37,7 @@ import type { KalemTool } from "./assistant-tools.js";
 import { registerTools, toolNamed, unregisterTools } from "./assistant-tools.js";
 import { fileCall } from "./extension-files.js";
 import { ExtensionProcesses, parseSpawnRequest } from "./extension-process.js";
-import type { ExtensionStore } from "./extension-store.js";
+import type { ExtensionStore, InstalledExtension } from "./extension-store.js";
 import UI_STYLE from "./extension-ui-kit.kit.css";
 import { fetchWithoutRedirects } from "./net-manual.js";
 import { networkLog } from "./network-log.js";
@@ -123,6 +123,7 @@ export class ExtensionHost {
 	/** Extensions waiting to be used, with the tools offered for them until their host code starts. */
 	readonly #idle = new Map<string, { manifest: ExtensionManifest; tools: string[] }>();
 	readonly #activating = new Map<string, Promise<void>>();
+	readonly #used = new Set<string>();
 
 	constructor(options: ExtensionHostOptions) {
 		this.#options = options;
@@ -156,6 +157,13 @@ export class ExtensionHost {
 			await this.start(id);
 			return;
 		}
+		this.#rest(extension, learned);
+	}
+
+	/** Stops its host code, if it runs, until one of its panes, commands or tools is used. */
+	#rest(extension: InstalledExtension, learned: readonly ExtensionToolSpec[]): void {
+		const { manifest } = extension;
+		const { id } = manifest;
 		this.stop(id);
 		this.#stopped.delete(id);
 		const tools = extension.granted.assistantTools
@@ -202,8 +210,13 @@ export class ExtensionHost {
 		unregisterTools(idle.tools);
 	}
 
-	/** Starts the extension's host code if it is not running, and waits until it is ready. */
+	/** Starts the extension's host code to use it, if it is not running, and waits until it is ready. */
 	activate(id: string): Promise<void> {
+		this.#used.add(id);
+		return this.#started(id);
+	}
+
+	#started(id: string): Promise<void> {
 		if (this.#running.get(id)?.status === "running") return Promise.resolve();
 		let activating = this.#activating.get(id);
 		if (activating === undefined) {
@@ -217,6 +230,25 @@ export class ExtensionHost {
 			this.#activating.set(id, activating);
 		}
 		return activating;
+	}
+
+	/**
+	 * Starts the new version of an extension. One that was waiting to be used waits again once its
+	 * tools are known, unless it was used meanwhile.
+	 */
+	async restartUpdated(id: string, wasIdle: boolean): Promise<void> {
+		this.#used.delete(id);
+		await this.start(id);
+		if (wasIdle) void this.#restOnceKnown(id).catch(() => {});
+	}
+
+	async #restOnceKnown(id: string): Promise<void> {
+		await this.#started(id);
+		const extension = await this.#options.store.get(id);
+		if (extension === null || !extension.enabled) return;
+		const learned = await this.#options.store.learned(id, extension.manifest.version);
+		if (learned === null || this.#used.has(id)) return;
+		if (this.#running.get(id)?.status === "running") this.#rest(extension, learned);
 	}
 
 	async start(id: string): Promise<void> {
@@ -874,6 +906,7 @@ export class ExtensionHost {
 		call: Omit<ExtensionCall, "id">,
 		timeout: number | null,
 	): Promise<unknown> {
+		this.#used.add(running.manifest.id);
 		const { contents } = running;
 		if (contents.isDestroyed()) return Promise.reject(new Error("The extension stopped."));
 		const id = randomUUID();

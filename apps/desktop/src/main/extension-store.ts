@@ -201,7 +201,7 @@ export class ExtensionStore {
 		const state = await this.#load();
 		const previous = state[manifest.id];
 		state[manifest.id] = {
-			enabled: true,
+			enabled: previous?.enabled ?? true,
 			source,
 			registry: source === "registry" ? registry : null,
 			blocked: null,

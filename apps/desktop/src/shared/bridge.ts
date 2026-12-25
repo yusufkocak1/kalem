@@ -1102,6 +1102,14 @@ export interface ExtensionPreview {
 	readonly asksForMore: boolean;
 }
 
+/** What updating them all came to, by the extensions' names. */
+export interface ExtensionUpdateReport {
+	readonly updated: readonly string[];
+	/** They ask for more than was granted, or come from another place than before: the user looks at each. */
+	readonly waiting: readonly string[];
+	readonly failed: readonly { readonly name: string; readonly error: string }[];
+}
+
 export interface PaletteCommand {
 	/** Where it is in the menu; what it is run by. */
 	readonly id: string;
@@ -1553,6 +1561,8 @@ export interface KalemBridge {
 	/** Picks a package and reads it; nothing is installed until `extensionInstall`. */
 	extensionPick(): Promise<ExtensionPreview | null>;
 	extensionInstall(token: string): Promise<void>;
+	/** Installs the newer versions that ask for nothing new; an extension that is off stays off. */
+	extensionUpdateAll(): Promise<ExtensionUpdateReport>;
 	extensionUninstall(id: string): Promise<void>;
 	extensionSetEnabled(id: string, enabled: boolean): Promise<void>;
 	extensionRestart(id: string): Promise<void>;
@@ -1792,6 +1802,7 @@ export const CHANNEL = {
 	extensionMarketPick: "kalem:extension-market-pick",
 	extensionPick: "kalem:extension-pick",
 	extensionInstall: "kalem:extension-install",
+	extensionUpdateAll: "kalem:extension-update-all",
 	extensionUninstall: "kalem:extension-uninstall",
 	extensionSetEnabled: "kalem:extension-set-enabled",
 	extensionRestart: "kalem:extension-restart",
