@@ -2,9 +2,14 @@
 import { readFile } from "node:fs/promises";
 import type { BrowserWindow } from "electron";
 import { dialog, ipcMain } from "electron";
-import type { ExtensionInfo, ExtensionPreview, MarketCatalog } from "../shared/bridge.js";
+import type {
+	ExtensionInfo,
+	ExtensionPreview,
+	ExtensionUpdateReport,
+	MarketCatalog,
+} from "../shared/bridge.js";
 import { CHANNEL } from "../shared/bridge.js";
-import type { Registry } from "../shared/extension-registry.js";
+import type { Registry, RegistryEntry } from "../shared/extension-registry.js";
 import { blockedReason, latestCompatible } from "../shared/extension-registry.js";
 import { asksForMore, compareVersions, EXTENSION_FILE_EXTENSION } from "../shared/extensions.js";
 import type { Strings } from "../shared/i18n.js";
@@ -103,7 +108,6 @@ export async function readCatalogs(
 	return catalogs;
 }
 
-/** Registers the requests; returns a check of the catalogs (blocked extensions turned off). */
 /** The package's icon as a data: address, for the window to show before it is installed. */
 function iconData(pkg: InspectedPackage): string | null {
 	const path = pkg.manifest.icon;
@@ -114,6 +118,22 @@ function iconData(pkg: InspectedPackage): string | null {
 	return `data:${type};base64,${Buffer.from(data).toString("base64")}`;
 }
 
+/** A catalog's package, once it is what the catalog says. */
+async function packageOf(
+	client: RegistryClient,
+	entry: RegistryEntry,
+	appVersion: string,
+): Promise<InspectedPackage> {
+	const pkg = await readPackage(await client.download(entry), appVersion);
+	if (pkg.manifest.id !== entry.id || pkg.manifest.version !== entry.version) {
+		throw new Error(
+			`The package is ${pkg.manifest.id} ${pkg.manifest.version}, not what the catalog says.`,
+		);
+	}
+	return pkg;
+}
+
+/** Registers the requests; returns a check of the catalogs (blocked extensions turned off). */
 export function registerExtensionIpc(ctx: ExtensionIpcContext): () => Promise<void> {
 	const { store, host } = ctx;
 	const client = ctx.client ?? new RegistryClient();
@@ -136,6 +156,15 @@ export function registerExtensionIpc(ctx: ExtensionIpcContext): () => Promise<vo
 		};
 	};
 
+	/** Puts a package in the place of the version installed; tells whether that one was waiting to be used. */
+	const replace = async (pkg: InspectedPackage, registry: string | null): Promise<boolean> => {
+		const { id } = pkg.manifest;
+		const wasIdle = host.state(id).status === "idle";
+		host.stop(id);
+		await store.install(pkg, registry === null ? "file" : "registry", registry);
+		return wasIdle;
+	};
+
 	ipcMain.handle(CHANNEL.extensionMarket, (_event, force: unknown) =>
 		readCatalogs(ctx, client, force === true),
 	);
@@ -147,18 +176,7 @@ export function registerExtensionIpc(ctx: ExtensionIpcContext): () => Promise<vo
 			(each) => each.id === id,
 		);
 		if (entry === undefined) throw new Error("The catalog no longer offers it for this Kalem.");
-		let pkg: InspectedPackage;
-		try {
-			pkg = await readPackage(await client.download(entry), ctx.appVersion);
-		} catch (error) {
-			throw new Error(error instanceof Error ? error.message : String(error));
-		}
-		if (pkg.manifest.id !== entry.id || pkg.manifest.version !== entry.version) {
-			throw new Error(
-				`The package is ${pkg.manifest.id} ${pkg.manifest.version}, not what the catalog says.`,
-			);
-		}
-		return preview(pkg, registry.url);
+		return preview(await packageOf(client, entry, ctx.appVersion), registry.url);
 	});
 
 	ipcMain.handle(CHANNEL.extensions, () => extensionInfos(store, host));
@@ -190,10 +208,53 @@ export function registerExtensionIpc(ctx: ExtensionIpcContext): () => Promise<vo
 		if (chosen === undefined) throw new Error("Pick the package again.");
 		const { pkg } = chosen;
 		pending.delete(pkg.token);
-		host.stop(pkg.manifest.id);
-		await store.install(pkg, chosen.registry === null ? "file" : "registry", chosen.registry);
+		await replace(pkg, chosen.registry);
 		await host.start(pkg.manifest.id);
 		ctx.broadcast();
+	});
+
+	ipcMain.handle(CHANNEL.extensionUpdateAll, async (): Promise<ExtensionUpdateReport> => {
+		const catalogs = await readCatalogs(ctx, client, false);
+		const installed = await store.list();
+		const updated: string[] = [];
+		const waiting: string[] = [];
+		const failed: { name: string; error: string }[] = [];
+		const found = await Promise.all(
+			installed.map(async (own) => {
+				const { id, name } = own.manifest;
+				const offers = catalogs
+					.flatMap((catalog) => catalog.entries)
+					.filter((each) => each.id === id && each.update);
+				const entry = offers.find((each) => each.registry === own.registry) ?? offers[0];
+				if (entry === undefined) return null;
+				if (own.registry !== entry.registry) {
+					waiting.push(name);
+					return null;
+				}
+				try {
+					const pkg = await packageOf(client, entry, ctx.appVersion);
+					if (!asksForMore(own.granted, pkg.manifest.permissions))
+						return { pkg, registry: entry.registry };
+					waiting.push(name);
+				} catch (error) {
+					failed.push({ name, error: error instanceof Error ? error.message : String(error) });
+				}
+				return null;
+			}),
+		);
+		for (const each of found) {
+			if (each === null) continue;
+			const { id, name } = each.pkg.manifest;
+			try {
+				const wasIdle = await replace(each.pkg, each.registry);
+				await host.restartUpdated(id, wasIdle);
+				updated.push(name);
+			} catch (error) {
+				failed.push({ name, error: error instanceof Error ? error.message : String(error) });
+			}
+		}
+		ctx.broadcast();
+		return { updated, waiting, failed };
 	});
 
 	ipcMain.handle(CHANNEL.extensionUninstall, async (_event, id: unknown) => {

@@ -13761,8 +13761,10 @@ input[type="search"]::-webkit-search-cancel-button:hover {
 /* Tabs: a segmented control */
 .ext-toolbar {
 	display: flex;
+	flex-wrap: wrap;
 	align-items: center;
-	gap: 12px;
+	justify-content: space-between;
+	gap: 8px 12px;
 }
 
 .ext-count {

@@ -1,4 +1,5 @@
 import { execFileSync } from "node:child_process";
+import { createPublicKey } from "node:crypto";
 import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { createServer } from "node:http";
 import type { AddressInfo } from "node:net";
@@ -9,6 +10,7 @@ import { fakeClaude } from "./fake-claude.js";
 import { clickMenu, launch, openSettingsPage, stubOpenDialog, tempDir } from "./launch.js";
 
 const PACK = join(import.meta.dirname, "..", "scripts", "pack-extension.mjs");
+const REGISTRY = join(import.meta.dirname, "..", "scripts", "extension-registry.mjs");
 const SAMPLE = join(import.meta.dirname, "..", "extension-samples", "hello-api");
 
 interface Seen {
@@ -401,6 +403,124 @@ document.getElementById("leave").addEventListener("click", () => { location.href
 			.filter((url) => url.startsWith(api.url)),
 	).toEqual([]);
 	expect(api.seen).toEqual([]);
+});
+
+/** A signed catalog of the folders in `source`, served from this computer. */
+async function serveCatalog(source: string) {
+	const root = await tempDir("catalog");
+	const site = join(root, "site");
+	execFileSync(process.execPath, [REGISTRY, "keygen", root]);
+	const key = join(root, "private.pem");
+	execFileSync(process.execPath, [REGISTRY, "build", source, site, "--key", key, "--name", "Acme"]);
+	const publicKey = createPublicKey(await readFile(key, "utf8"))
+		.export({ type: "spki", format: "der" })
+		.toString("base64");
+	const server = createServer((request, response) => {
+		readFile(join(site, request.url ?? "")).then(
+			(data) => response.end(data),
+			() => response.writeHead(404).end(),
+		);
+	});
+	await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
+	cleanup.push(() => new Promise((resolve) => server.close(() => resolve())));
+	const url = `http://127.0.0.1:${(server.address() as AddressInfo).port}/index.json`;
+	return { name: "Acme", url, publicKey };
+}
+
+test("all extensions are updated at once: one that is off stays off, one that asks for more waits", async () => {
+	const source = await tempDir("extension-updates");
+	const userData = await tempDir("profile");
+	const none = {
+		http: [],
+		httpFromSettings: [],
+		assistantTools: false,
+		process: false,
+		files: false,
+	};
+	const write = async (
+		folder: string,
+		id: string,
+		name: string,
+		version: string,
+		permissions = {},
+	) => {
+		await mkdir(folder, { recursive: true });
+		await writeFile(
+			join(folder, "manifest.json"),
+			JSON.stringify({ id, name, version, host: "host.js", permissions }),
+		);
+		await writeFile(join(folder, "host.js"), "export function activate() {}");
+	};
+	const packages = join(userData, "extensions", "packages");
+	for (const [id, name, permissions] of [
+		["test.on", "On", {}],
+		["test.off", "Off", {}],
+		["test.more", "More", { process: true }],
+	] as const) {
+		await write(join(packages, id), id, name, "1.0.0");
+		await write(join(source, id), id, name, "2.0.0", permissions);
+	}
+	const catalog = await serveCatalog(source);
+	const entry = (enabled: boolean) => ({
+		enabled,
+		source: "registry",
+		registry: catalog.url,
+		blocked: null,
+		granted: none,
+		installedAt: 1,
+		settings: {},
+	});
+	await writeFile(
+		join(userData, "extensions", "state.json"),
+		JSON.stringify({
+			extensions: {
+				"test.on": { ...entry(true), learned: { version: "1.0.0", tools: [] } },
+				"test.off": entry(false),
+				"test.more": entry(true),
+			},
+		}),
+	);
+	await writeFile(
+		join(userData, "settings.json"),
+		JSON.stringify({
+			settings: {
+				language: "en",
+				restoreSession: false,
+				kalemCatalog: false,
+				extensionRegistries: [catalog],
+			},
+			welcomed: true,
+			profilesOffered: true,
+		}),
+	);
+
+	const { app, page, errors } = await launch({ userData });
+	await clickMenu(app, "Extensions", "Manage Extensions…");
+	const settings = page.locator('[data-block="extensions"]');
+	const card = (name: string) => settings.locator(`.ext-card[data-extension="test.${name}"]`);
+	await settings.getByRole("button", { name: "Update All (3)" }).click();
+	await expect(settings.locator(".ext-status")).toHaveText(
+		"Extensions updated: 2. These need your approval, update them from their own cards: More.",
+	);
+	await expect(card("on").locator(".ext-meta")).toContainText("2.0.0");
+	await expect(card("on").locator(".ext-badge")).toHaveText("Ready, starts when used");
+	await expect
+		.poll(async () => {
+			const state = await readFile(join(userData, "extensions", "state.json"), "utf8");
+			return JSON.parse(state).extensions["test.on"].learned?.version;
+		})
+		.toBe("2.0.0");
+	await expect(card("off").locator(".ext-meta")).toContainText("2.0.0");
+	await expect(card("off").getByRole("checkbox")).not.toBeChecked();
+	await expect(card("off").locator(".ext-badge")).toHaveText("Off");
+	await expect(settings.getByRole("button", { name: /Update All/ })).toBeHidden();
+
+	await card("more").getByRole("button", { name: "Update to 2.0.0" }).click();
+	const consent = settings.locator(".ext-preview");
+	await expect(consent).toContainText("Run programs on this computer");
+	await consent.getByRole("button", { name: "Update", exact: true }).click();
+	await expect(card("more").locator(".ext-meta")).toContainText("2.0.0");
+	expect(errors).toEqual([]);
 });
 
 test("an extension's tools have a group of their own in Settings, which turns off as a whole", async () => {

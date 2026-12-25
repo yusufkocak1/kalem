@@ -440,17 +440,62 @@ export function createExtensionsSection(options: ExtensionsSectionOptions): Exte
 	};
 	let marketLoaded = false;
 
+	/** There from the second update on: a single one has its card's own button. */
+	const updateAll = button("", () => void updateThemAll(), "primary");
+	updateAll.hidden = true;
+	let updating = false;
+
+	function drawUpdateAll(updates: number): void {
+		updateAll.disabled = updating;
+		updateAll.hidden = !updating && updates < 2;
+		updateAll.textContent = updating
+			? t.extensionUpdatingAll
+			: format(t.extensionUpdateAll, String(updates));
+	}
+
+	async function updateThemAll(): Promise<void> {
+		say("");
+		updating = true;
+		drawUpdateAll(0);
+		let answer: { text: string; error: boolean };
+		try {
+			const { updated, waiting, failed } = await bridge.extensionUpdateAll();
+			answer = {
+				text: [
+					...(updated.length > 0 ? [format(t.extensionsUpdated, String(updated.length))] : []),
+					...(waiting.length > 0 ? [format(t.extensionsUpdateWaiting, waiting.join(", "))] : []),
+					...(failed.length > 0
+						? [
+								format(
+									t.extensionsUpdateFailed,
+									failed.map((each) => `${each.name} (${each.error})`).join(", "),
+								),
+							]
+						: []),
+				].join(" "),
+				error: failed.length > 0,
+			};
+		} catch (error) {
+			answer = { text: options.errorText(error), error: true };
+		}
+		await market.refresh(true);
+		updating = false;
+		await refresh();
+		say(answer.text, answer.error);
+	}
+
 	function draw(): void {
+		const updates = infos.filter((info) => market.updateFor(info.manifest.id) !== undefined).length;
+		updateDot.hidden = updates === 0;
+		drawUpdateAll(updates);
 		if (
 			list.contains(document.activeElement) &&
 			document.activeElement?.matches("input:not([type=checkbox])")
 		)
 			return;
 		list.replaceChildren(...(infos.length === 0 ? [emptyState()] : infos.map(card)));
-		const updates = infos.filter((info) => market.updateFor(info.manifest.id) !== undefined).length;
 		installedCount.textContent = String(infos.length);
 		installedCount.hidden = infos.length === 0;
-		updateDot.hidden = updates === 0;
 	}
 
 	let drawing = Promise.resolve();
@@ -521,7 +566,7 @@ export function createExtensionsSection(options: ExtensionsSectionOptions): Exte
 					class: "ext-intro",
 					children: [el("p", { class: "ext-hint", text: t.extensionsHint }), fromFile],
 				}),
-				el("div", { class: "ext-toolbar", children: [tabs] }),
+				el("div", { class: "ext-toolbar", children: [tabs, updateAll] }),
 				status,
 				views.installed,
 				views.market,

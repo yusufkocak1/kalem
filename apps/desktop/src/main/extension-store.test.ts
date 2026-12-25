@@ -81,6 +81,8 @@ describe("ExtensionStore", () => {
 
 		await again.setEnabled("acme.hello", false);
 		expect((await again.get("acme.hello"))?.enabled).toBe(false);
+		// Updated while it is off, it stays off.
+		expect((await again.install(pkg, "file")).enabled).toBe(false);
 
 		await again.setEnabled("acme.hello", true);
 		await again.setBlocked("acme.hello", "Leaks the token.");

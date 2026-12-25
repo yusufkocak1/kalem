@@ -234,6 +234,10 @@ verir.
     belgelerin yerinde bir sekmede açılır). Kaynağı
     [kalem-extensions](https://github.com/yusufkocak1/kalem-extensions)
     reposunda.
+  - Birden çok eklentinin yeni sürümü varsa **Ayarlar → Eklentiler**'deki
+    **Hepsini güncelle** hepsini birden günceller. Yeni bir izin isteyen
+    eklenti beklemede kalır, kendi kartından onaylanır. Kapalı bir eklenti
+    güncellenince de kapalı kalır.
 - **Metin sekmesi:** Markdown olmayan metin dosyaları (Dosyalar bölmesinden,
   **Dosya → Aç…**'tan, Hızlı Aç'tan ya da bir belgedeki bağlantıdan) aynı
   penceredeki bir sekmede açılır. Dosya **olduğu gibi** gösterilir ve

@@ -282,6 +282,7 @@ const bridge: KalemBridge = {
 		ipcRenderer.invoke(CHANNEL.extensionMarketPick, registry, id),
 	extensionPick: () => ipcRenderer.invoke(CHANNEL.extensionPick),
 	extensionInstall: (token) => ipcRenderer.invoke(CHANNEL.extensionInstall, token),
+	extensionUpdateAll: () => ipcRenderer.invoke(CHANNEL.extensionUpdateAll),
 	extensionUninstall: (id) => ipcRenderer.invoke(CHANNEL.extensionUninstall, id),
 	extensionSetEnabled: (id, enabled) =>
 		ipcRenderer.invoke(CHANNEL.extensionSetEnabled, id, enabled),
