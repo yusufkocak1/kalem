@@ -622,6 +622,9 @@ const en = {
 
 	dismiss: "Dismiss",
 	recovered: "This document was recovered after an unexpected shutdown. Save it to keep it.",
+	linksRepaired: "Repaired {0} link(s) an earlier version had broken. Save to keep the repair.",
+	pageLinksRepaired:
+		"Repaired {0} link(s) an earlier version had broken. Save to repair them on Confluence too.",
 	externalChange: "The file was changed by another program.",
 	reload: "Reload",
 	keepMine: "Keep My Version",
@@ -3309,6 +3312,9 @@ const tr: Strings = {
 	dismiss: "Kapat",
 	recovered:
 		"Bu belge beklenmedik bir kapanmanın ardından kurtarıldı. Kalıcı olması için kaydedin.",
+	linksRepaired: "Eski bir sürümün bozduğu {0} link onarıldı. Kalıcı olması için kaydedin.",
+	pageLinksRepaired:
+		"Eski bir sürümün bozduğu {0} link onarıldı. Confluence'ta da düzelmesi için kaydedin.",
 	externalChange: "Dosya başka bir program tarafından değiştirildi.",
 	reload: "Yeniden Yükle",
 	keepMine: "Benim Sürümümü Koru",

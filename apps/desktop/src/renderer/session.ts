@@ -44,6 +44,7 @@ import type { Lang, Strings } from "../shared/i18n.js";
 import { format, lossLabel } from "../shared/i18n.js";
 import { IMAGE_EXTENSIONS, isEmbeddedImage, parseDataUrl, toDataUrl } from "../shared/images.js";
 import { literalMath, plainMath } from "../shared/inline-math.js";
+import { repairMarkdownLinks, repairStorageLinks } from "../shared/link-repair.js";
 import type { Rename } from "../shared/moved-links.js";
 import { relinkMarkdown } from "../shared/moved-links.js";
 import {
@@ -448,6 +449,7 @@ export class Session {
 
 		let text = "";
 		let clean = true;
+		let repairedLinks = 0;
 
 		switch (payload.kind) {
 			case "file": {
@@ -500,6 +502,7 @@ export class Session {
 				this.#users = payload.content.users ?? {};
 				const imported = importPage(storage, this.#users);
 				text = imported.markdown;
+				repairedLinks = repairStorageLinks(storage).links;
 				this.#remote = page;
 				this.#storage = storage;
 				this.#name = page.title;
@@ -567,6 +570,9 @@ export class Session {
 		if (textFile) {
 			this.#mountText(text);
 		} else {
+			const repaired = repairMarkdownLinks(text);
+			text = repaired.text;
+			repairedLinks += repaired.links;
 			// The editor gets plain tables; their styles are kept beside it.
 			const extracted = extractTableStyles(text);
 			this.#mount(extracted.markdown);
@@ -580,6 +586,7 @@ export class Session {
 		// that does not round-trip byte for byte must not open as "modified".
 		this.#savedText = clean ? this.#text() : null;
 		this.#dirty = !clean;
+		if (repairedLinks > 0) this.#showRepairedLinks(repairedLinks);
 		this.#reported = null;
 		this.#report();
 		this.#o.onStateChange();
@@ -588,6 +595,25 @@ export class Session {
 
 		// An imported document exists nowhere on disk until it is edited or saved.
 		if (payload.kind === "word" || payload.kind === "confluence") void this.#writeDraft(text);
+	}
+
+	#showRepairedLinks(count: number): void {
+		const { t, notices } = this.#o;
+		notices.show({
+			id: "links",
+			text: format(this.#remote === null ? t.linksRepaired : t.pageLinksRepaired, count),
+			actions: [
+				{
+					label: t.save,
+					run: () => {
+						// The repair is not an edit, so there is nothing to save until it is asked for.
+						this.#savedText = null;
+						this.#refreshDirty(this.#text());
+						void this.save();
+					},
+				},
+			],
+		});
 	}
 
 	/**
@@ -961,7 +987,9 @@ export class Session {
 			this.#savedText = text;
 			this.#saveFailed = false;
 			this.#dirty = this.#text() !== text;
-			for (const id of ["save", "encoding", "recovered", "word", "external"]) notices.dismiss(id);
+			for (const id of ["save", "encoding", "recovered", "word", "external", "links"]) {
+				notices.dismiss(id);
+			}
 			return true;
 		} catch (error) {
 			this.#saveFailed = true;
@@ -1035,7 +1063,7 @@ export class Session {
 			this.#savedText = text;
 			this.#saveFailed = false;
 			this.#dirty = this.#text() !== text;
-			for (const id of ["save", "recovered", "confluence-loss"]) notices.dismiss(id);
+			for (const id of ["save", "recovered", "confluence-loss", "links"]) notices.dismiss(id);
 			return true;
 		} catch (error) {
 			this.#saveFailed = true;

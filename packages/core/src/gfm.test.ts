@@ -189,6 +189,39 @@ describe("otomatik bağlantı literali", () => {
 		expect(ilk("<https://a.com>").syntax).toEqual({ style: "autolink" });
 	});
 
+	it("metni kendi adresi olan bağlantı tek bağlantı", () => {
+		for (const [url, metin] of [
+			["https://a.com/b", "https://a.com/b"],
+			["http://www.a.com", "www.a.com"],
+			["https://a.com/?q[]=1", "bak https://a.com/?q[]=1"],
+			["mailto:a@b.com", "a@b.com"],
+		] as const) {
+			const l = ilk(`[${metin}](${url})`);
+			expect(l.url).toBe(url);
+			expect(l.syntax).toEqual({ style: "inline" });
+			expect(JSON.stringify(l.children)).not.toContain('"link"');
+			expect(serialize(parse(`[${metin}](${url})`))).toBe(`[${metin}](${url})`);
+		}
+	});
+
+	it("bağlantı metnindeki adreste kaçışlar ve vurgu işleniyor", () => {
+		expect(ilk("[https://a.com/\\*x\\*\\]](https://b.com)").children).toMatchObject([
+			{ type: "text", value: "https://a.com/*x*]" },
+		]);
+		expect(ozet(ilk("[**https://a.com**](https://b.com)"))).toBe(
+			"link[strong[text(https://a.com)]]",
+		);
+	});
+
+	it("adres, onu saran köşeli ayraçta bitiyor", () => {
+		const [first] = parseInline("[https://a.com]") as unknown as [{ children: Link[] }];
+		expect(first.children[0]?.url).toBe("https://a.com");
+		expect(ilk("https://a.com/x[0]").url).toBe("https://a.com/x[0]");
+		const kacisli = "\\[https://a.com\\](https://b.com)";
+		expect(serialize(parse(kacisli))).toBe(kacisli);
+		expect(serialize(parse("\\[https://a.com](https://b.com)"))).toBe(kacisli);
+	});
+
 	it("satır içi bağlantının hedefi literal olmuyor", () => {
 		expect(parseInline("[a](https://b.com)").map(ozet)).toEqual(["link[text(a)]"]);
 	});

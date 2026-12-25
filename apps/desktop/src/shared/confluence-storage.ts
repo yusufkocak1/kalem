@@ -27,6 +27,7 @@ import { insertedAtomXml } from "./confluence-insert.js";
 import type { MarkupElement, MarkupNode } from "./confluence-markup.js";
 import { childElements, parseMarkup, textOf } from "./confluence-markup.js";
 import { plainMath } from "./inline-math.js";
+import { repairStorageLinks } from "./link-repair.js";
 import { extractTableStyles } from "./table-style.js";
 
 // --- Import -----------------------------------------------------------------
@@ -517,9 +518,10 @@ function codeBlocks(doc: Root): Code[] {
  * writes their XML back when it is given them.
  */
 export function storageToMarkdown(
-	source: string,
+	storage: string,
 	options: { atoms?: boolean; reading?: ReadingOptions; users?: PeopleNames } = {},
 ): string {
+	const source = repairStorageLinks(storage).text;
 	const users = options.users ?? options.reading?.users;
 	const state: ImportState = {
 		languages: [],

@@ -98,7 +98,7 @@ const proto = url.toLowerCase(); // kalem-locale-ok: URL scheme is ASCII
 
 | Package | Budget (min+gzip) |
 |---|---|
-| `@kalem-editor/core` | 14 kB |
+| `@kalem-editor/core` | 14.5 kB |
 | `@kalem-editor/viewer` | 14 kB |
 | `@kalem-editor/editor` (core included) | 38 kB |
 | `@kalem-editor/editor` + `@kalem-editor/ui` | 58 kB |
