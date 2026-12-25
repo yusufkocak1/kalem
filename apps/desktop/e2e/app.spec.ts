@@ -876,6 +876,40 @@ test("Settings keeps what is seldom changed closed, and offers Save only once th
 	await app.close();
 });
 
+test("Settings opens at once with the search ready, and starts the assistant's program only on its own page", async () => {
+	const { app, page } = await launch();
+	await app.evaluate(({ ipcMain }) => {
+		const asked = globalThis as unknown as { usageAsked: number };
+		asked.usageAsked = 0;
+		ipcMain.removeHandler("kalem:confluence-account");
+		ipcMain.handle("kalem:confluence-account", () => new Promise(() => {}));
+		ipcMain.removeHandler("kalem:assistant-usage");
+		ipcMain.handle("kalem:assistant-usage", () => {
+			asked.usageAsked++;
+			return null;
+		});
+	});
+	const usageAsked = () =>
+		app.evaluate(() => (globalThis as unknown as { usageAsked: number }).usageAsked);
+
+	await clickMenu(app, "File", "Settings…");
+	const settings = page.locator(".settings-dialog");
+	await expect(settings.locator(".settings-search")).toBeFocused();
+	await expect(settings.locator('[data-section="general"]')).toBeVisible();
+
+	// A page's lists are drawn when it is opened.
+	await settings.locator('[data-category="shortcuts"]').click();
+	await expect(settings.locator("[data-shortcut]").first()).toBeVisible();
+	await settings.locator('[data-category="teams"]').click();
+	await expect(settings.locator('[data-section="teams"] .team-list').first()).toBeVisible();
+	expect(await usageAsked()).toBe(0);
+
+	await settings.locator('[data-category="assistant"]').click();
+	await expect(settings.locator(".usage-card")).toBeVisible();
+	await expect.poll(usageAsked).toBe(1);
+	await app.close();
+});
+
 test("exports the document as HTML and PDF", async () => {
 	const folder = await tempDir("export");
 	const html = join(folder, "rapor.html");

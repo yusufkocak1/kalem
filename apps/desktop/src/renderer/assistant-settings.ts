@@ -20,7 +20,12 @@ export interface AssistantSettingsOptions {
 
 export interface AssistantSettings {
 	readonly element: HTMLElement;
+	/** Fills the form, asks about the service and puts the cursor in it. */
 	show(): Promise<void>;
+	/** Fills the form with what is kept, and nothing more. */
+	prepare(): Promise<void>;
+	/** Asks the service for its state, models and use: this starts a CLI's program. */
+	ask(): void;
 }
 
 let fieldCount = 0;
@@ -298,10 +303,14 @@ export function createAssistantSettings(options: AssistantSettingsOptions): Assi
 		error.hidden = true;
 		renderKey();
 		renderInUse();
-		usage.load(id);
 		markChanged();
+	}
+
+	function askService(): void {
+		const id = selected();
+		usage.load(id);
 		// A CLI's models come from the CLI itself, kept a while once asked: filled at once.
-		if (cli) void listModels(true);
+		if (isCli(PROVIDER_INFO[id])) void listModels(true);
 	}
 
 	function renderInUse(): void {
@@ -329,7 +338,10 @@ export function createAssistantSettings(options: AssistantSettingsOptions): Assi
 				: t.assistantKeyStorage;
 	}
 
-	provider.addEventListener("change", fill);
+	provider.addEventListener("change", () => {
+		fill();
+		askService();
+	});
 	forget.addEventListener("click", () => {
 		forgetKey = true;
 		key.value = "";
@@ -399,16 +411,33 @@ export function createAssistantSettings(options: AssistantSettingsOptions): Assi
 	});
 	cancel.addEventListener("click", () => options.done(null, false));
 
-	return {
-		element,
-		async show() {
-			config = await bridge.assistantConfig();
-			provider.value = config.provider;
-			fill();
+	let filled = Promise.resolve();
+	async function load(): Promise<void> {
+		config = await bridge.assistantConfig();
+		provider.value = config.provider;
+		fill();
+	}
+	function prepare(): Promise<void> {
+		filled = load();
+		return filled;
+	}
+	function ask(): void {
+		void filled.then(() => {
+			askService();
 			void bridge.assistantStatus().then((found) => {
 				status = found;
 				renderInUse();
 			});
+		});
+	}
+
+	return {
+		element,
+		prepare,
+		ask,
+		async show() {
+			await prepare();
+			ask();
 			provider.focus();
 		},
 	};
