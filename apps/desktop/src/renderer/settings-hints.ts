@@ -1,4 +1,5 @@
 import type { Strings } from "../shared/i18n.js";
+import { dressPages } from "./settings-dress.js";
 
 /**
  * Settings' long notes are two lines until opened: the setting is what is
@@ -18,8 +19,8 @@ export const isLongNote = (note: Element): boolean =>
 	!note.hasAttribute("role") && (note.textContent ?? "").trim().length > LONG_NOTE;
 
 export function installHints(root: HTMLElement, t: Strings): void {
-	const dress = (): void => {
-		for (const note of root.querySelectorAll<HTMLElement>(NOTES)) {
+	const dress = (part: HTMLElement): void => {
+		for (const note of part.querySelectorAll<HTMLElement>(NOTES)) {
 			if (note.classList.contains("settings-hint")) continue;
 			if (!isLongNote(note)) continue;
 			note.classList.add("settings-hint");
@@ -60,6 +61,5 @@ export function installHints(root: HTMLElement, t: Strings): void {
 		event.preventDefault();
 		toggle(event.target);
 	});
-	new MutationObserver(dress).observe(root, { childList: true, subtree: true });
-	dress();
+	dressPages(root, dress);
 }

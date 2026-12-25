@@ -111,6 +111,9 @@ let fieldCount = 0;
 const TAPS_TO_DEBUG = 7;
 const TAP_GAP = 800;
 
+/** How long a search rests on the assistant's page before its service is asked, in ms. */
+const ASK_WAIT = 600;
+
 /**
  * The app's settings in one place, as in an IDE: categories at the left, a
  * search over all of them at the top. The rows come from the settings'
@@ -298,6 +301,20 @@ export function createSettingsDialog(options: SettingsDialogOptions): SettingsDi
 
 	/** Puts a row's control back to the setting's value. */
 	const refreshers: (() => void)[] = [];
+
+	/** Draws each page's larger parts again: only when the page is on screen, so opening Settings draws one. */
+	const pageRefreshers = new Map<SettingPage, (() => void)[]>(
+		SETTING_PAGES.map((page) => [page, []]),
+	);
+	const stale = new Set<SettingPage>();
+	const shownPages = new Set<SettingPage>();
+	function onPage(page: SettingPage, refresh: () => void): void {
+		pageRefreshers.get(page)?.push(refresh);
+	}
+	function freshen(page: SettingPage): void {
+		if (!stale.delete(page)) return;
+		for (const refresh of pageRefreshers.get(page) ?? []) refresh();
+	}
 
 	/** The settings each item shows, to mark it when one is not as it was installed. */
 	const itemKeys = new Map<HTMLElement, readonly (keyof Settings)[]>();
@@ -840,6 +857,14 @@ export function createSettingsDialog(options: SettingsDialogOptions): SettingsDi
 		},
 	});
 	assistantForm.element.hidden = false;
+	// Asking the service starts its program: only once the form is on screen, not at each letter of a search.
+	let askDue = false;
+	let askTimer = 0;
+	dialog.addEventListener("close", () => clearTimeout(askTimer));
+	function askService(): void {
+		askDue = false;
+		assistantForm.ask();
+	}
 	item(
 		"assistant",
 		"#service",
@@ -925,7 +950,8 @@ export function createSettingsDialog(options: SettingsDialogOptions): SettingsDi
 		withScope(toolSettings.element, ["assistantToolPolicies"], t.toolSettingsTitle),
 		["assistantToolPolicies"],
 	);
-	refreshers.push(() => toolSettings.refresh());
+	onPage("assistantTools", () => toolSettings.refresh());
+	onPage("assistantTools", renderPermissions);
 
 	// --- Assistant: its MCP servers, which each mode chooses from ----------------
 
@@ -992,7 +1018,7 @@ export function createSettingsDialog(options: SettingsDialogOptions): SettingsDi
 		);
 	}
 	drawMcpHere();
-	refreshers.push(drawMcpHere);
+	onPage("mcp", drawMcpHere);
 	item(
 		"mcp",
 		"#mcp-here",
@@ -1007,7 +1033,7 @@ export function createSettingsDialog(options: SettingsDialogOptions): SettingsDi
 		mcpBlock,
 		["assistantMcpServers"],
 	);
-	refreshers.push(() => {
+	onPage("mcp", () => {
 		// Text being typed is not redrawn under the cursor.
 		if (
 			mcpBlock.contains(document.activeElement) &&
@@ -1033,7 +1059,7 @@ export function createSettingsDialog(options: SettingsDialogOptions): SettingsDi
 		shortcuts.element,
 		["shortcuts"],
 	);
-	refreshers.push(() => void shortcuts.refresh());
+	onPage("shortcuts", () => void shortcuts.refresh());
 
 	const transferNote = el("p", { class: "confluence-hint", attrs: { role: "status", hidden: "" } });
 	function transferButton(label: string, run: () => Promise<string | null>): HTMLButtonElement {
@@ -1110,7 +1136,7 @@ export function createSettingsDialog(options: SettingsDialogOptions): SettingsDi
 		].join(" "),
 		extensionsSection.element,
 	);
-	refreshers.push(() => void extensionsSection.refresh());
+	onPage("extensions", () => void extensionsSection.refresh(true));
 
 	// --- The assistant's modes --------------------------------------------------
 
@@ -1130,7 +1156,7 @@ export function createSettingsDialog(options: SettingsDialogOptions): SettingsDi
 		withScope(modeEditor.element, ["assistantModes", "assistantCustomModes"], t.settingsCatModes),
 		["assistantModes", "assistantCustomModes"],
 	);
-	refreshers.push(() => modeEditor.refresh());
+	onPage("modes", () => modeEditor.refresh());
 
 	const teamEditor = createTeamEditor({
 		t,
@@ -1149,7 +1175,7 @@ export function createSettingsDialog(options: SettingsDialogOptions): SettingsDi
 		withScope(teamEditor.element, ["assistantOrchestration"], t.teamSettingsTitle),
 		["assistantOrchestration"],
 	);
-	refreshers.push(() => teamEditor.refresh());
+	onPage("teams", () => teamEditor.refresh());
 
 	// --- Environments and secrets -------------------------------------------------
 
@@ -1172,7 +1198,7 @@ export function createSettingsDialog(options: SettingsDialogOptions): SettingsDi
 		),
 		["assistantEnvironments", "assistantEnvironment"],
 	);
-	refreshers.push(() => environmentEditor.refresh());
+	onPage("memory", () => environmentEditor.refresh());
 
 	// --- Memory cards ---------------------------------------------------------------
 
@@ -1193,7 +1219,7 @@ export function createSettingsDialog(options: SettingsDialogOptions): SettingsDi
 		withScope(memoryEditor.element, ["assistantMemory"], t.memoryTitle),
 		["assistantMemory"],
 	);
-	refreshers.push(() => memoryEditor.refresh());
+	onPage("memory", () => memoryEditor.refresh());
 
 	// --- Templates ---------------------------------------------------------------
 
@@ -1404,7 +1430,12 @@ export function createSettingsDialog(options: SettingsDialogOptions): SettingsDi
 			bridge.confluenceAccount().catch(() => null),
 			bridge.jiraAccount().catch(() => null),
 		]);
-		connected = { confluence: confluence !== null, jira: jira !== null };
+		const now = { confluence: confluence !== null, jira: jira !== null };
+		if (now.confluence !== connected.confluence || now.jira !== connected.jira) {
+			connected = now;
+			stale.add("panels");
+			if (shownPages.has("panels")) freshen("panels");
+		}
 		const connection = (
 			name: string,
 			connectLabel: string,
@@ -1671,6 +1702,11 @@ export function createSettingsDialog(options: SettingsDialogOptions): SettingsDi
 			proxyStatus.hidden = true;
 		}
 	});
+	onPage("typography", () => typography.refresh());
+	onPage("interface", renderPalette);
+	onPage("panels", renderPanes);
+	onPage("templates", () => void renderTemplates());
+	onPage("connections", () => void renderProxyAccount());
 	layOut();
 
 	// --- Search ------------------------------------------------------------------
@@ -1692,17 +1728,24 @@ export function createSettingsDialog(options: SettingsDialogOptions): SettingsDi
 			: matchesStems;
 		let found = 0;
 		for (const page of SETTING_PAGES) {
-			let shown = 0;
-			for (const item of pageItems.get(page)?.values() ?? []) {
-				const match =
-					(query === "" || matches(item.dataset.search ?? "", query)) &&
-					(!onlyChanged || item.hasAttribute("data-changed"));
-				item.hidden = !match;
-				if (match) shown++;
-			}
+			const all = [...(pageItems.get(page)?.values() ?? [])];
+			const matching = new Set(
+				all.filter(
+					(item) =>
+						(query === "" || matches(item.dataset.search ?? "", query)) &&
+						(!onlyChanged || item.hasAttribute("data-changed")),
+				),
+			);
+			const shown = matching.size;
 			found += shown;
 			const section = sections.get(page) as HTMLElement;
 			section.hidden = searching ? shown === 0 : page !== current;
+			if (section.hidden) shownPages.delete(page);
+			else {
+				shownPages.add(page);
+				freshen(page);
+			}
+			for (const item of all) item.hidden = !matching.has(item);
 			const button = navButtons.get(page) as HTMLButtonElement;
 			button.classList.toggle("settings-nav-current", !searching && page === current);
 			button.classList.toggle("settings-nav-dim", searching && shown === 0);
@@ -1718,6 +1761,11 @@ export function createSettingsDialog(options: SettingsDialogOptions): SettingsDi
 					? t.settingsNoChanges
 					: format(t.settingsNoChangedResults, query)
 				: format(t.settingsNoResults, query);
+		clearTimeout(askTimer);
+		if (askDue && shownPages.has("assistant")) {
+			if (searching) askTimer = window.setTimeout(askService, ASK_WAIT);
+			else askService();
+		}
 	}
 	search.addEventListener("input", filter);
 	search.addEventListener("keydown", (event) => {
@@ -1728,19 +1776,21 @@ export function createSettingsDialog(options: SettingsDialogOptions): SettingsDi
 		}
 	});
 
-	function renderValues(): void {
+	function renderRows(): void {
 		markChanged();
 		for (const refresh of refreshers) refresh();
-		typography.refresh();
-		renderPalette();
-		renderPanes();
-		renderPermissions();
+		for (const page of SETTING_PAGES) stale.add(page);
+	}
+
+	function renderValues(): void {
+		renderRows();
+		for (const page of shownPages) freshen(page);
 	}
 
 	async function refresh(): Promise<void> {
-		await Promise.all([renderConnections(), renderTemplates(), renderProxyAccount()]);
-		renderValues();
+		renderRows();
 		filter();
+		await renderConnections();
 	}
 
 	return {
@@ -1755,15 +1805,18 @@ export function createSettingsDialog(options: SettingsDialogOptions): SettingsDi
 				changedOnly.setAttribute("aria-pressed", "false");
 				closeEntries();
 			}
-			await refresh();
-			if (!dialog.open) {
+			const opening = !dialog.open;
+			if (opening) {
+				askDue = true;
+				void assistantForm.prepare();
+			}
+			const refreshed = refresh();
+			if (opening) {
 				if (docked) dialog.show();
 				else dialog.showModal();
-				void assistantForm.show().then(() => {
-					// The form takes the focus to its first field: the search keeps it.
-					search.focus();
-				});
+				search.focus({ preventScroll: true });
 			}
+			await refreshed;
 		},
 		async refresh() {
 			if (dialog.open) await refresh();

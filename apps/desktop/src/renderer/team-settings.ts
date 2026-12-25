@@ -39,6 +39,7 @@ import {
 	providerLabel,
 	SUGGESTED_MODELS,
 } from "../shared/providers.js";
+import { sameValue } from "../shared/settings-pages.js";
 import { addButton } from "./controls.js";
 import { el } from "./dom.js";
 import { icon } from "./icons.js";
@@ -743,6 +744,7 @@ export function createTeamEditor(options: TeamEditorOptions): {
 		void options
 			.config()
 			.then((loaded) => {
+				if (sameValue(loaded, config)) return;
 				config = loaded;
 				draw();
 			})

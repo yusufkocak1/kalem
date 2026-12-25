@@ -6,6 +6,8 @@
  * does that from `data-searching` / `data-filtering`).
  */
 
+import { dressPages } from "./settings-dress.js";
+
 const KEY = "kalem.settings.folded";
 
 /** The headings that fold what follows them. */
@@ -35,8 +37,8 @@ const nameOf = (heading: HTMLElement): string =>
 export function installFolds(root: HTMLElement): void {
 	const folded = kept();
 
-	const dress = (): void => {
-		for (const heading of root.querySelectorAll<HTMLElement>(HEADINGS)) {
+	const dress = (part: HTMLElement): void => {
+		for (const heading of part.querySelectorAll<HTMLElement>(HEADINGS)) {
 			// A heading with nothing after it has nothing to fold.
 			if (heading.nextElementSibling === null) continue;
 			const open = !(folded[nameOf(heading)] ?? closedByDefault(heading));
@@ -79,6 +81,5 @@ export function installFolds(root: HTMLElement): void {
 		event.preventDefault();
 		toggle(event.target);
 	});
-	new MutationObserver(dress).observe(root, { childList: true, subtree: true });
-	dress();
+	dressPages(root, dress);
 }

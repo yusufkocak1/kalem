@@ -4,6 +4,7 @@ import type { Registry } from "../shared/extension-registry.js";
 import { descriptionIn } from "../shared/extensions.js";
 import type { Strings } from "../shared/i18n.js";
 import { format } from "../shared/i18n.js";
+import { sameValue } from "../shared/settings-pages.js";
 import { el } from "./dom.js";
 import { createExtensionMarket } from "./extension-market.js";
 import {
@@ -29,7 +30,8 @@ export interface ExtensionsSectionOptions {
 
 export interface ExtensionsSection {
 	readonly element: HTMLElement;
-	refresh(): Promise<void>;
+	/** Reads the extensions again; with `ifChanged`, draws them only when something about them did. */
+	refresh(ifChanged?: boolean): Promise<void>;
 	/** Brings an installed extension's card into view with its settings open. */
 	reveal(id: string): Promise<void>;
 }
@@ -484,6 +486,8 @@ export function createExtensionsSection(options: ExtensionsSectionOptions): Exte
 		say(answer.text, answer.error);
 	}
 
+	/** What the cards on the page show. */
+	let drawn: readonly ExtensionInfo[] | null = null;
 	function draw(): void {
 		const updates = infos.filter((info) => market.updateFor(info.manifest.id) !== undefined).length;
 		updateDot.hidden = updates === 0;
@@ -493,15 +497,18 @@ export function createExtensionsSection(options: ExtensionsSectionOptions): Exte
 			document.activeElement?.matches("input:not([type=checkbox])")
 		)
 			return;
+		drawn = infos;
 		list.replaceChildren(...(infos.length === 0 ? [emptyState()] : infos.map(card)));
 		installedCount.textContent = String(infos.length);
 		installedCount.hidden = infos.length === 0;
 	}
 
 	let drawing = Promise.resolve();
-	async function refresh(): Promise<void> {
+	async function refresh(ifChanged = false): Promise<void> {
 		drawing = drawing.then(async () => {
-			infos = await bridge.extensions().catch(() => []);
+			const found = await bridge.extensions().catch(() => []);
+			if (ifChanged && sameValue(found, drawn)) return;
+			infos = found;
 			draw();
 		});
 		return drawing;
