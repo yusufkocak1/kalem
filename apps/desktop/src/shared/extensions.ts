@@ -103,6 +103,8 @@ export interface ExtensionManifest {
 	 * bar or works in the background; `onDemand` when one of its panes, commands or tools is first used.
 	 */
 	readonly activation: "startup" | "onDemand";
+	/** It has things to point the assistant to with "@" (`kalem.assistant.onReferences`). */
+	readonly references: boolean;
 	/** Its host code's timers run on time although its page is never shown (it follows builds, programs). */
 	readonly backgroundTimers: boolean;
 }
@@ -413,6 +415,7 @@ export function parseManifest(raw: unknown): ManifestResult {
 			secrets,
 			panes,
 			editors,
+			references: contributes.references === true,
 			activation: source.activation === "startup" ? "startup" : "onDemand",
 			backgroundTimers: source.backgroundTimers === true,
 		},

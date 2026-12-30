@@ -297,6 +297,10 @@ export function registerExtensionIpc(ctx: ExtensionIpcContext): () => Promise<vo
 		host.uiCall(text(id), text(name), input),
 	);
 
+	ipcMain.handle(CHANNEL.extensionReferences, (_event, query: unknown) =>
+		host.references(text(query).slice(0, 200)),
+	);
+
 	ipcMain.handle(CHANNEL.extensionStatusItems, () => host.statusItems());
 	ipcMain.on(CHANNEL.extensionRunCommand, (_event, id: unknown, command: unknown) => {
 		void host.runCommand(text(id), text(command));

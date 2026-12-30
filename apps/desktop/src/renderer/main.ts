@@ -25,6 +25,8 @@ import { DIAGRAM_SUFFIX, serializeDiagram } from "../shared/diagram.js";
 import { keptProposals, placeProposals } from "../shared/edit-review.js";
 import type { FindMatch } from "../shared/find.js";
 import { format, stringsFor } from "../shared/i18n.js";
+import type { LinkedItem } from "../shared/linked-item.js";
+import { isOnSite } from "../shared/linked-item.js";
 import { noteKey } from "../shared/local-notes.js";
 import { paletteCss, systemAccentCss } from "../shared/palette.js";
 import type { BuiltinPane, ToolPane } from "../shared/panes.js";
@@ -94,6 +96,7 @@ import { createJiraPane } from "./jira-pane.js";
 import type { LineNumbers } from "./line-numbers.js";
 import { createLineNumbers } from "./line-numbers.js";
 import { createLinkCard } from "./link-card.js";
+import { createLinkPicker } from "./link-picker.js";
 import type { NotesTarget } from "./local-notes.js";
 import { createLocalNotes } from "./local-notes.js";
 import { createMergeDialog } from "./merge-dialog.js";
@@ -999,6 +1002,34 @@ void extensionPanes.refresh();
 bridge.onExtensionShowPane((extension, pane) => {
 	const id = extensionPaneId(extension, pane);
 	if (!isPaneShown(settings, id, paneAvailable)) updateSettings(revealPane(settings, id));
+});
+const linkPicker = createLinkPicker({ t, bridge, errorText: ipcErrorMessage });
+bridge.onExtensionPickLink((id, purpose) => {
+	void linkPicker.pick(purpose).then((item) => bridge.extensionLinkPicked(id, item));
+});
+/** In Kalem when it is on the site signed in to, else in the browser. */
+async function openLinkedItem(item: LinkedItem): Promise<void> {
+	if (item.kind === "jira") {
+		const site = (await bridge.jiraAccount().catch(() => null))?.site ?? null;
+		if (item.url !== "" && (site === null || !isOnSite(item, site))) bridge.openLink(item.url);
+		else await jiraDialog.showIssue(item.key, item.url || null);
+		return;
+	}
+	const site = (await bridge.confluenceAccount().catch(() => null))?.site ?? null;
+	try {
+		if (site === null || !isOnSite(item, site)) throw new Error("Not on the connected site");
+		const id = item.id || (await bridge.confluenceSearch(item.url, null))[0]?.id;
+		if (id === undefined) throw new Error("Not on the connected site");
+		await bridge.confluenceOpenPage(id);
+	} catch {
+		if (item.url !== "") bridge.openLink(item.url);
+		else await confluenceDialog.show();
+	}
+}
+bridge.onExtensionOpenLink((item) => void openLinkedItem(item));
+bridge.onExtensionReference((reference) => {
+	if (!settings.assistant) updateSettings({ assistant: true });
+	assistant.refer(reference);
 });
 bridge.onExtensionOpenSettings((extension) => {
 	showSettingsTab();

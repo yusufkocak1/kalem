@@ -1946,7 +1946,7 @@ button {
 	width: 100%;
 }
 
-.confluence-dialog .quick-open-item {
+:is(.confluence-dialog, .link-picker) .quick-open-item {
 	cursor: pointer;
 }
 
@@ -15296,6 +15296,7 @@ details.team-row:not([open]) {
 }
 
 .confluence-dialog,
+.link-picker,
 .template-picker {
 	margin-top: 10vh;
 }

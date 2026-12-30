@@ -12,6 +12,7 @@ type Handler = (input: unknown) => unknown;
 const commands = new Map<string, Handler>();
 const tools = new Map<string, Handler>();
 const uiHandlers = new Map<string, Handler>();
+let references: Handler | undefined;
 const processListeners = new Map<string, (event: unknown) => void>();
 /** Events of a program that came before `spawn` told its id: given to its listener once there is one. */
 const earlyEvents = new Map<string, { type: string }[]>();
@@ -49,9 +50,12 @@ const describe = (error: unknown): string =>
 	error instanceof Error ? (error.stack ?? error.message) : String(error);
 
 ipcRenderer.on(EXTENSION_CHANNEL.call, async (_event, call: ExtensionCall) => {
-	const handler = (
-		call.kind === "command" ? commands : call.kind === "tool" ? tools : uiHandlers
-	).get(call.name);
+	const handler =
+		call.kind === "references"
+			? references
+			: (call.kind === "command" ? commands : call.kind === "tool" ? tools : uiHandlers).get(
+					call.name,
+				);
 	try {
 		if (handler === undefined)
 			throw new Error(`Nothing is registered as ${call.kind} "${call.name}".`);
@@ -165,6 +169,12 @@ const api = {
 			await invoke("assistant.registerTool", spec);
 			tools.set(spec.name, run);
 		},
+		reference: (reference: unknown) => invoke("assistant.reference", reference),
+		onReferences: async (find: Handler) => {
+			if (typeof find !== "function") throw new Error("onReferences needs a function.");
+			await invoke("assistant.onReferences");
+			references = find;
+		},
 	},
 	commands: {
 		register: async (id: string, run: Handler) => {
@@ -188,6 +198,8 @@ const api = {
 			invoke("ui.openEditor", editor, options ?? {}),
 		closeEditor: (key: string) => invoke("ui.closeEditor", key),
 		pickPath: (options?: unknown) => invoke("ui.pickPath", options ?? {}),
+		pickLink: (options?: unknown) => invoke("ui.pickLink", options ?? {}),
+		openLink: (link: unknown) => invoke("ui.openLink", link),
 		openExternal: (url: string) => invoke("ui.openExternal", url),
 		setStatusItem: (key: string, item: unknown) => invoke("ui.setStatusItem", key, item ?? null),
 	},

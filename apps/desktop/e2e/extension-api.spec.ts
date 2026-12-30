@@ -4,6 +4,8 @@ import type { AddressInfo } from "node:net";
 import { join } from "node:path";
 import { expect, test } from "@playwright/test";
 import { installFolder } from "./extension-install.js";
+import { fakeClaude } from "./fake-claude.js";
+import { CONFLUENCE_TOKEN, fakeJira, fakeJiraConfluence, JIRA_TOKEN } from "./fake-jira.js";
 import { launch, stubOpenDialog, tempDir } from "./launch.js";
 
 const TOUR = join(import.meta.dirname, "fixtures", "api-tour");
@@ -115,6 +117,121 @@ test("an extension is told at once when the work profile or the open folders cha
 	await writeFile(join(three, "new.md"), "# new\n");
 	await page.waitForTimeout(1000);
 	await expect(await workspace()).toHaveText("Booking 2 [Billing] told:Booking,Booking");
+	expect(errors).toEqual([]);
+	await app.close();
+});
+
+test("an extension links a Jira issue or a Confluence page the user picks, and opens it in Kalem", async () => {
+	const jira = await fakeJira();
+	const confluence = await fakeJiraConfluence(jira.site);
+	try {
+		const { app, page, errors } = await launch();
+		await page.setViewportSize({ width: 1300, height: 900 });
+		await app.evaluate(({ shell }) => {
+			const opened: string[] = [];
+			(globalThis as { opened?: string[] }).opened = opened;
+			shell.openExternal = async (url: string) => void opened.push(url);
+		});
+		const tour = await installFolder(app, page, TOUR, "tour", "Tour");
+		const press = (name: string) =>
+			tour.getByRole("button", { name, exact: true }).click({ noWaitAfter: true });
+		const out = (name: string) => tour.locator(`#out-${name}`);
+		const picker = page.locator(".link-picker");
+		const query = picker.getByRole("searchbox");
+		const row = (text: string) => picker.locator(".quick-open-item", { hasText: text });
+
+		// Connected to neither: a pasted address is taken as it is, and opens in the browser.
+		await press("pickLink");
+		await expect(picker).toContainText("Tour test");
+		await expect(picker).toContainText("Neither Jira nor Confluence is connected");
+		await query.fill("https://jira.acme.example/browse/ABC-7");
+		await row("ABC-7").click();
+		await expect(out("pickLink")).toHaveText(
+			'{"kind":"jira","key":"ABC-7","title":"","url":"https://jira.acme.example/browse/ABC-7"}',
+		);
+		await press("openLink");
+		await expect(out("openLink")).toHaveText("opened");
+		await expect
+			.poll(() => app.evaluate(() => (globalThis as { opened?: string[] }).opened))
+			.toEqual(["https://jira.acme.example/browse/ABC-7"]);
+
+		await page.evaluate(
+			async ([jiraSite, jiraToken, site, token]) => {
+				const { kalem } = window as unknown as {
+					kalem: Record<"jiraConnect" | "confluenceConnect", (login: unknown) => Promise<void>>;
+				};
+				await kalem.jiraConnect({ site: jiraSite, username: "", token: jiraToken });
+				await kalem.confluenceConnect({ site, username: "", token });
+			},
+			[jira.site, JIRA_TOKEN, confluence.site, CONFLUENCE_TOKEN],
+		);
+		await press("pickLink");
+		await expect(row("Sprint Planı")).toBeVisible();
+		await query.fill("zaman");
+		await row("Giriş zaman aşımı").click();
+		await expect(picker).toBeHidden();
+		await expect(out("pickLink")).toContainText('"key":"QR-1","title":"Giriş zaman aşımı"');
+		await press("openLink");
+		await expect(page.locator(".jira-dialog")).toContainText("Giriş zaman aşımı");
+		await page.locator(".jira-dialog").getByRole("button", { name: "Close" }).first().click();
+
+		await press("pickLink");
+		await row("Sprint Planı").click();
+		await expect(out("pickLink")).toContainText('"kind":"confluence","id":"42"');
+		await press("openLink");
+		await expect(page.locator("#editor h1")).toHaveText("Sprint Planı");
+
+		await press("pickLink");
+		await expect(row("Sprint Planı")).toBeVisible();
+		await page.keyboard.press("Escape");
+		await expect(out("pickLink")).toHaveText("null");
+		expect(errors).toEqual([]);
+		await app.close();
+	} finally {
+		await jira.close();
+		await confluence.close();
+	}
+});
+
+test("an extension's things are pointed to in the assistant, from its pane and with @", async () => {
+	const claude = await fakeClaude(await tempDir("tour-claude"), "Done.");
+	const { app, page, errors } = await launch({ env: { KALEM_CLAUDE: claude.path } });
+	await page.setViewportSize({ width: 1400, height: 900 });
+	const tour = await installFolder(app, page, TOUR, "tour", "Tour");
+	const pane = page.locator(".assistant");
+	const chips = pane.locator(".assistant-mention");
+	const input = pane.locator(".assistant-input");
+
+	await expect(pane).toBeHidden();
+	await tour.getByLabel("Input").fill("Gamma suite");
+	await tour.getByRole("button", { name: "reference", exact: true }).click();
+	await expect(pane).toBeVisible();
+	await expect(chips).toHaveText(["@ Gamma suite"]);
+	await expect(input).toBeFocused();
+
+	await input.pressSequentially("Why does @be");
+	const offered = pane.locator(".assistant-mention-menu .assistant-command", {
+		hasText: "Beta suite",
+	});
+	await expect(offered).toContainText("Tour · tests");
+	await expect(pane.locator(".assistant-mention-menu")).not.toContainText("Alpha suite");
+	await offered.click();
+	await expect(input).toHaveValue("Why does ");
+	await expect(chips).toHaveText(["@ Gamma suite", "@ Beta suite"]);
+	await pane.getByRole("button", { name: "Remove Gamma suite from the question" }).click();
+	await expect(chips).toHaveText(["@ Beta suite"]);
+
+	await input.pressSequentially("fail?");
+	await input.press("Enter");
+	await expect(pane.locator(".assistant-user .assistant-notes")).toContainText("@ Beta suite");
+	await expect
+		.poll(async () => (await claude.calls())[0]?.prompt)
+		.toContain(
+			'<reference from="API Tour" name="Beta suite">\nThe text of Beta suite\n</reference>',
+		);
+	expect((await claude.calls())[0]?.prompt).toContain("Why does fail?");
+	expect((await claude.calls())[0]?.prompt).not.toContain("Gamma");
+	await expect(chips).toHaveCount(0);
 	expect(errors).toEqual([]);
 	await app.close();
 });
