@@ -167,6 +167,9 @@ export interface Settings extends Typography {
 	readonly confluenceFavorites: readonly ConfluenceFavorite[];
 	/** Saving a Confluence page shows what changed in it first, to check before it is written. */
 	readonly confluenceReviewBeforeSave: boolean;
+	/** The open Confluence pages are looked at every `confluenceFetchMinutes` for a newer version. */
+	readonly confluenceFetch: boolean;
+	readonly confluenceFetchMinutes: number;
 	/**
 	 * Closing the app keeps the open tabs, unsaved text included, and opening
 	 * it brings them back as they were, as Notepad++ does; nothing is asked.
@@ -357,6 +360,8 @@ export const DEFAULT_SETTINGS: Settings = {
 	confluenceSpace: "",
 	confluenceFavorites: [],
 	confluenceReviewBeforeSave: true,
+	confluenceFetch: true,
+	confluenceFetchMinutes: 10,
 	restoreSession: true,
 	confirmClose: true,
 	localNotes: true,

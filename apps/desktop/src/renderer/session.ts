@@ -37,7 +37,7 @@ import { fileUrl } from "../shared/confluence-common.js";
 import { insertedAtomXml } from "../shared/confluence-insert.js";
 import type { BlockMerge } from "../shared/confluence-merge.js";
 import { mergeBlocks } from "../shared/confluence-merge.js";
-import { atomsOf, exportPage, importPage } from "../shared/confluence-sync.js";
+import { atomsOf, commonBlocks, exportPage, importPage } from "../shared/confluence-sync.js";
 import type { TextFormat } from "../shared/encoding.js";
 import { DEFAULT_FORMAT, formatLabel, willConvertToUtf8 } from "../shared/encoding.js";
 import type { Lang, Strings } from "../shared/i18n.js";
@@ -124,6 +124,15 @@ export interface ConfluenceMergePlan {
 	readonly storage: string;
 }
 
+/**
+ * What the automatic fetch found on Confluence since the tab was last looked at: the tab was brought up to
+ * date (`updated`), or it has edits a newer version does not touch (`changed`) or does (`conflict`).
+ */
+export interface RemoteChange {
+	readonly kind: "updated" | "changed" | "conflict";
+	readonly version: number;
+}
+
 const MAX_UPLOAD_SIZE = 32 * 1024 * 1024;
 const AUTOSAVE_DELAY = 1500;
 /** The table of contents follows the headings once typing pauses. */
@@ -159,6 +168,7 @@ export class Session {
 	#path: string | null = null;
 	/** The Confluence page this tab saves to; then `#path` is `null`. */
 	#remote: RemotePage | null = null;
+	#remoteChange: RemoteChange | null = null;
 	/** Page content the Markdown could not hold; saving asks before dropping it. */
 	#losses: string[] = [];
 	/**
@@ -289,6 +299,10 @@ export class Session {
 
 	get remote(): RemotePage | null {
 		return this.#remote;
+	}
+
+	get remoteChange(): RemoteChange | null {
+		return this.#remoteChange;
 	}
 
 	get format(): TextFormat {
@@ -438,6 +452,7 @@ export class Session {
 		this.#saveFailed = false;
 		this.#path = null;
 		this.#remote = null;
+		this.#remoteChange = null;
 		this.#losses = [];
 		this.#storage = null;
 		this.#earlier = [];
@@ -649,6 +664,8 @@ export class Session {
 	/** Called when this tab becomes the visible one. */
 	activate(): void {
 		this.#active = true;
+		// The page brought up to date is seen now.
+		if (this.#remoteChange?.kind === "updated") this.#markRemote(null);
 		this.#o.canvas.id = "editor";
 		this.#updateBase();
 	}
@@ -1056,6 +1073,7 @@ export class Session {
 				return false;
 			}
 			this.#remote = result.page;
+			this.#remoteChange = null;
 			this.#storage = exported.storage;
 			this.#earlier = [];
 			this.#name = result.page.title;
@@ -1063,7 +1081,8 @@ export class Session {
 			this.#savedText = text;
 			this.#saveFailed = false;
 			this.#dirty = this.#text() !== text;
-			for (const id of ["save", "recovered", "confluence-loss", "links"]) notices.dismiss(id);
+			for (const id of ["save", "recovered", "confluence-loss", "links", "remote"])
+				notices.dismiss(id);
 			return true;
 		} catch (error) {
 			this.#saveFailed = true;
@@ -1089,13 +1108,126 @@ export class Session {
 		if (this.#remote === null || storage === null) return null;
 		const latest = await this.#o.bridge.confluenceLatestPage(this.id);
 		const yours = this.#text();
+		const merge = this.#mergeWith(latest, storage, yours);
+		return merge === null ? null : { merge, latest, yours, storage };
+	}
+
+	#mergeWith(latest: ConfluencePageContent, storage: string, yours: string): BlockMerge | null {
 		const users = { ...this.#users, ...latest.users };
-		const merge = mergeBlocks(
+		return mergeBlocks(
 			importPage(storage, users).markdown,
 			yours,
 			importPage(latest.storage, users).markdown,
 		);
-		return merge === null ? null : { merge, latest, yours, storage };
+	}
+
+	/**
+	 * Looks on Confluence for a newer version, as the automatic fetch does: a tab without edits becomes that
+	 * version, one with edits is only marked. Says nothing when Confluence cannot be reached: it is tried again.
+	 */
+	async fetchRemote(): Promise<void> {
+		const remote = this.#remote;
+		const storage = this.#storage;
+		if (remote === null || storage === null || this.#saving) return;
+		const left = (): boolean =>
+			this.#remote !== remote || this.#storage !== storage || this.#saving;
+		try {
+			const latest = await this.#o.bridge.confluenceLatestPage(this.id);
+			const { version } = latest.page;
+			if (left()) return;
+			if (version <= remote.version) {
+				this.#markRemote(null);
+				return;
+			}
+			if (this.#dirty || this.#source?.isSource() === true) {
+				const merge = this.#mergeWith(latest, storage, this.#text());
+				const kind = merge === null || merge.conflicts > 0 ? "conflict" : "changed";
+				this.#markRemote({ kind, version });
+				return;
+			}
+			if (!(await this.#o.bridge.confluenceRebasePage(this.id, version))) return;
+			if (left() || this.#dirty || this.#source?.isSource() === true) return;
+			this.#becomeVersion(latest);
+			this.#markRemote(this.#active ? null : { kind: "updated", version });
+			this.#o.notices.show({ id: "pull", text: format(this.#o.t.confluencePulled, version) });
+		} catch {
+			// Offline, signed out, or the tab was closed meanwhile.
+		}
+	}
+
+	/** Marks the tab, and says why when something is left to the user. */
+	#markRemote(change: RemoteChange | null): void {
+		const before = this.#remoteChange;
+		if (before?.kind === change?.kind && before?.version === change?.version) return;
+		this.#remoteChange = change;
+		const { t, notices } = this.#o;
+		notices.dismiss("remote");
+		if (change !== null && change.kind !== "updated") {
+			notices.dismiss("pull");
+			const conflict = change.kind === "conflict";
+			notices.show({
+				id: "remote",
+				kind: conflict ? "error" : "warning",
+				text: format(
+					conflict ? t.confluenceFetchConflict : t.confluenceFetchChanged,
+					change.version,
+				),
+				actions: [{ label: t.mergeAction, run: () => this.#o.onConfluenceMerge?.() }],
+			});
+		}
+		this.#o.onStateChange();
+	}
+
+	/** The unedited tab as the page's newer version, in place: the reader's scroll and caret stay. */
+	#becomeVersion({ page, storage, users }: ConfluencePageContent): void {
+		this.#users = { ...this.#users, ...users };
+		const imported = importPage(storage, this.#users);
+		const editor = this.editor;
+		const readOnly = editor.isReadOnly();
+		this.#remote = page;
+		this.#storage = storage;
+		this.#earlier = [];
+		this.#atoms = null;
+		this.#name = page.title;
+		this.#losses = imported.losses;
+		this.#savedText = imported.markdown;
+
+		const extracted = extractTableStyles(imported.markdown);
+		const old = editor.getDocument().children;
+		const next = parse(extracted.markdown);
+		// Tables are taken as new ones: their styles go in by position.
+		const textOf = (block: Root["children"][number], side: string): string =>
+			JSON.stringify(block).includes('"type":"table"')
+				? `${side} ${old.indexOf(block)}`
+				: serialize({ type: "root", children: [block] });
+		const kept = new Map(
+			commonBlocks(
+				old.map((block) => textOf(block, "old")),
+				next.children.map((block) => textOf(block, "new")),
+			),
+		);
+		const children = [...next.children];
+		// Known again by its id, an unchanged block stays on the screen; its place in the text is the new one.
+		for (const [from, to] of kept) {
+			const id = old[from]?.id;
+			const block = children[to];
+			if (id !== undefined && block !== undefined) children[to] = { ...block, id };
+		}
+		const caret = this.#o.canvas.contains(document.activeElement) ? editor.getCaret() : null;
+		const blockIndex = caret === null ? undefined : kept.get(caret.blockIndex);
+
+		if (readOnly) editor.setReadOnly(false);
+		this.#tables.expectPaste(extracted.styles);
+		editor.applyEdit({
+			doc: { ...next, children },
+			caret: caret === null || blockIndex === undefined ? null : { ...caret, blockIndex },
+		});
+		this.#tables.expectPaste(null);
+		if (readOnly) editor.setReadOnly(true);
+		// What the editor writes is the baseline, as when the page is opened.
+		this.#savedText = this.#text();
+		this.#refreshDirty(this.#savedText);
+		this.#report();
 	}
 
 	/**
@@ -1128,7 +1260,9 @@ export class Session {
 		this.#losses = imported.losses;
 		this.#savedText = imported.markdown;
 		this.#saveFailed = false;
+		this.#remoteChange = null;
 		this.#o.notices.dismiss("save");
+		this.#o.notices.dismiss("remote");
 		if (text !== plan.yours) this.replaceText(text);
 		this.#refreshDirty(this.#text());
 		this.#report();

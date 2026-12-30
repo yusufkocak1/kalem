@@ -1708,6 +1708,14 @@ const en = {
 	changesSave: "Save to Confluence",
 	changesReviewBeforeSave: "Always show the changes before saving to Confluence",
 	confluenceReviewBeforeSave: "Show changes before saving to Confluence",
+	confluenceFetch: "Fetch open pages automatically",
+	confluenceFetchNote:
+		"A page you have not edited is updated; one with your edits is marked, in red when both changed the same part.",
+	confluenceFetchMinutes: "Fetch every (minutes)",
+	confluenceFetchChanged:
+		"Version {0} is on Confluence. It does not touch the parts you changed: merge to get it.",
+	confluenceFetchConflict:
+		"Version {0} on Confluence changes the same parts as you: choose what stays.",
 	changesUnified: "Unified",
 	changesSplit: "Side by side",
 	changesReadOnly: "The document is read only: changes cannot be undone here.",
@@ -4409,6 +4417,14 @@ const tr: Strings = {
 	changesSave: "Confluence'a Kaydet",
 	changesReviewBeforeSave: "Confluence'a kaydetmeden önce değişiklikleri her zaman göster",
 	confluenceReviewBeforeSave: "Confluence'a kaydetmeden önce değişiklikleri göster",
+	confluenceFetch: "Açık sayfaları otomatik fetch et",
+	confluenceFetchNote:
+		"Değişikliğiniz olmayan sayfa güncellenir; değişikliğiniz olan işaretlenir, aynı yer değiştiyse kırmızı.",
+	confluenceFetchMinutes: "Fetch aralığı (dakika)",
+	confluenceFetchChanged:
+		"Confluence'ta sürüm {0} var. Değiştirdiğiniz yerlere dokunmuyor: almak için birleştirin.",
+	confluenceFetchConflict:
+		"Confluence'taki sürüm {0} sizinle aynı yerleri değiştiriyor: hangisinin kalacağını seçin.",
 	changesUnified: "Birleşik",
 	changesSplit: "Yan yana",
 	changesReadOnly: "Belge salt okunur: değişiklikler burada geri alınamaz.",

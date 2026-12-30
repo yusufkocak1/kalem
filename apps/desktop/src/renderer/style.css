@@ -1054,6 +1054,41 @@ button {
 	color: var(--app-warning);
 }
 
+/* Found on Confluence by the automatic fetch: taken in, waiting for a merge, or in conflict. */
+:is(.doc-tab-title, .split-head-name)::after {
+	font-weight: 700;
+}
+
+:is(
+	.doc-tab[data-remote="updated"] .doc-tab-title,
+	.split-head[data-remote="updated"] .split-head-name
+)::after {
+	content: " ↓";
+	color: var(--app-accent-ink);
+}
+
+:is(
+	.doc-tab[data-remote="changed"] .doc-tab-title,
+	.split-head[data-remote="changed"] .split-head-name
+)::after {
+	content: " ↓";
+	color: var(--app-warning);
+}
+
+:is(
+	.doc-tab[data-remote="conflict"] .doc-tab-title,
+	.split-head[data-remote="conflict"] .split-head-name
+) {
+	color: var(--app-error);
+}
+
+:is(
+	.doc-tab[data-remote="conflict"] .doc-tab-title,
+	.split-head[data-remote="conflict"] .split-head-name
+)::after {
+	content: " !";
+}
+
 .doc-tab-close,
 .doc-tab-new {
 	display: inline-flex;

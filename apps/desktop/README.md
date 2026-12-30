@@ -562,6 +562,14 @@ verir.
   adlandır** (var olan bir adı verince iki grup birleşir) ve **Grubu dağıt**
   (sayfaları favorilerde kalır) çıkar. Önce grupsuz favoriler, sonra
   gruplar listelenir; gruplar ayarlarla saklanır ve her pencerede aynıdır.
+- **Otomatik fetch:** açık Confluence sayfalarına 10 dakikada bir yeni sürüm
+  var mı diye bakılır. Değişikliğiniz olmayan sayfa yerinde güncellenir (imleç
+  ve kaydırma yeri kalır); o sırada başka sekmedeyseniz sekmesinde siz bakana
+  kadar **↓** görünür. Kaydedilmemiş değişikliğiniz varsa sayfaya dokunulmaz,
+  sekme işaretlenir: yeni sürüm sizin değiştirdiğiniz yerlere dokunmuyorsa
+  **↓**, aynı yerler değiştiyse adı **kırmızı** olur; belgenin üstündeki
+  **Birleştir…** blok blok birleştirmeyi açar. Süre (1 dakika – 24 saat) ve
+  tamamen kapatma **Ayarlar → Bağlantılar → Confluence**'tadır.
 - **Confluence öğeleri ve bağlantılar:** sayfadaki korunan öğeler (🔒 ile
   gösterilen bahsetmeler, sayfa/blog/alan bağlantıları, tarihler, Jira
   kayıtları, durumlar, çapalar ve diğer satır içi makrolar) **tıklayınca

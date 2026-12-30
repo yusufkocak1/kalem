@@ -9,6 +9,7 @@ import { fakeConfluence, TOKEN } from "./fake-confluence.js";
 import {
 	clickMenu,
 	launch,
+	openSettingsPage,
 	recordMessageBoxes,
 	showPane,
 	stubOpenDialog,
@@ -315,6 +316,110 @@ test("the pane's refresh pulls the open page: as it is when unedited, merged whe
 	expect(confluence.saves[0]?.version).toBe(4);
 	expect(confluence.saves[0]?.storage).toBe(
 		"<h1>Sprint Planı</h1><p>Hedef geniş ve net</p><p>Son benim</p>",
+	);
+	expect(errors).toEqual([]);
+	await app.close();
+});
+
+test("open pages are fetched on their own: taken in when unedited, marked when edited, red in a conflict", async () => {
+	const confluence = await fakeConfluence();
+	cleanup.push(confluence.close);
+	const newer = (storage: string): void => {
+		confluence.page.storage = storage;
+		confluence.page.version += 1;
+	};
+	confluence.page.storage = "<h1>Sprint Planı</h1><p>Hedef</p><p>Son</p>";
+	const { app, page, errors } = await launch();
+	await page.clock.install();
+
+	await clickMenu(app, "File", "Confluence & Jira", "Open from Confluence…");
+	const dialog = page.locator(".confluence-dialog");
+	await dialog.locator('input[type="url"]').fill(confluence.site);
+	await dialog.locator('input[type="password"]').fill(TOKEN);
+	await dialog.getByRole("button", { name: "Connect" }).click();
+	await dialog.locator(".quick-open-item", { hasText: "Sprint Planı" }).click();
+	await expect(dialog).not.toBeVisible();
+	// The interval starts on the test's clock: turned off and on in Settings.
+	const showSettings = async (): Promise<void> => {
+		await clickMenu(app, "File", "Settings…");
+		await openSettingsPage(page.locator(".settings-dialog"), "connections");
+	};
+	const tab = page.locator(".doc-tab", { hasText: "Sprint Planı" });
+	const back = () => tab.click();
+	const toggle = page.locator('[data-setting="confluenceFetch"]');
+	const minutes = page.locator('[data-setting="confluenceFetchMinutes"]');
+	await showSettings();
+	await expect(toggle).toBeChecked();
+	await expect(minutes).toHaveValue("10");
+	await shot(page, "confluence-fetch-settings");
+	await toggle.uncheck();
+	await back();
+
+	// Turned off, nothing is looked for.
+	newer("<h1>Sprint Planı</h1><p>Hedef geniş</p><p>Son</p>");
+	await page.clock.runFor("30:00");
+	await expect(page.locator("#editor")).not.toContainText("geniş");
+	await showSettings();
+	await toggle.check();
+	await minutes.fill("5");
+	await minutes.press("Tab");
+	await back();
+	await expect(page.locator("#editor p", { hasText: "Hedef geniş" })).toBeVisible();
+	await expect(page.locator(".notice", { hasText: "was updated" })).toContainText("version 2");
+	await expect(page.locator(".save-status")).toHaveText("Saved");
+
+	// While another document is shown, the tab says the page was updated, until it is looked at.
+	await page.locator('[data-command="new-tab"]').click();
+	newer("<h1>Sprint Planı</h1><p>Hedef geniş ve net</p><p>Son</p>");
+	await page.clock.runFor("04:00");
+	await expect(tab).not.toHaveAttribute("data-remote");
+	await page.clock.runFor("01:30");
+	await expect(tab).toHaveAttribute("data-remote", "updated");
+	await expect(tab).not.toHaveAttribute("data-dirty");
+	await back();
+	await expect(tab).not.toHaveAttribute("data-remote");
+	await expect(page.locator("#editor p", { hasText: "Hedef geniş ve net" })).toBeVisible();
+
+	// The caret stays in its paragraph when another one is updated.
+	await page.locator("#editor p", { hasText: "Son" }).click();
+	await page.keyboard.press("End");
+	newer("<h1>Sprint Planı</h1><p>Yeni bölüm</p><p>Hedef geniş ve net</p><p>Son</p>");
+	await page.clock.runFor("05:00");
+	await expect(page.locator("#editor p", { hasText: "Yeni bölüm" })).toBeVisible();
+	await page.keyboard.type(" benim");
+	await expect(page.locator("#editor p").last()).toHaveText("Son benim");
+
+	// With edits the page is left alone: marked, and red once both changed the same paragraph.
+	newer("<h1>Sprint Planı</h1><p>Yeni bölüm eklendi</p><p>Hedef geniş ve net</p><p>Son</p>");
+	await page.clock.runFor("05:00");
+	await expect(tab).toHaveAttribute("data-remote", "changed");
+	await expect(page.locator("#editor")).not.toContainText("eklendi");
+	await expect(page.locator('.notice[data-notice="remote"]')).toContainText("does not touch");
+	newer(
+		"<h1>Sprint Planı</h1><p>Yeni bölüm eklendi</p><p>Hedef geniş ve net</p><p>Son onların</p>",
+	);
+	await page.clock.runFor("05:00");
+	await expect(tab).toHaveAttribute("data-remote", "conflict");
+	const notice = page.locator('.notice[data-notice="remote"]');
+	await expect(notice).toHaveAttribute("data-kind", "error");
+	await shot(page, "confluence-fetch-conflict");
+
+	// Merged from the notice, the mark goes.
+	await notice.getByRole("button", { name: "Merge…" }).click();
+	const merge = page.locator("dialog.merge-dialog");
+	await expect(merge.locator(".merge-conflict")).toHaveCount(1);
+	await merge.getByRole("button", { name: "Yours Everywhere" }).click();
+	await merge.getByRole("button", { name: "Apply to Document" }).click();
+	await expect(tab).not.toHaveAttribute("data-remote");
+	await expect(notice).toHaveCount(0);
+	await expect(page.locator("#editor p", { hasText: "Yeni bölüm eklendi" })).toBeVisible();
+	await expect(page.locator("#editor p").last()).toHaveText("Son benim");
+	expect(confluence.saves).toHaveLength(0);
+	await recordMessageBoxes(app, 0);
+	await page.locator('[data-command="save"]').click();
+	await expect(page.locator(".save-status")).toHaveText("Saved");
+	expect(confluence.saves[0]?.storage).toBe(
+		"<h1>Sprint Planı</h1><p>Yeni bölüm eklendi</p><p>Hedef geniş ve net</p><p>Son benim</p>",
 	);
 	expect(errors).toEqual([]);
 	await app.close();
