@@ -17,6 +17,7 @@ export interface SplitDocument {
 	readonly title: string;
 	readonly path: string | null;
 	readonly dirty: boolean;
+	readonly remote: string | null;
 }
 
 export interface SplitViewOptions {
@@ -282,6 +283,8 @@ export function createSplitView(options: SplitViewOptions): SplitView {
 			name.textContent = shown.title;
 			element.title = shown.path ?? shown.title;
 			element.toggleAttribute("data-dirty", shown.dirty);
+			if (shown.remote === null) delete element.dataset.remote;
+			else element.dataset.remote = shown.remote;
 		}
 	}
 

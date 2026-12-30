@@ -21,6 +21,8 @@ export interface TabInfo {
 	readonly dirty: boolean;
 	/** Full path of the document, shown as a tooltip. */
 	readonly path: string | null;
+	/** What was found on Confluence since: the tab's mark and what it means. */
+	readonly remote: { readonly kind: string; readonly text: string } | null;
 }
 
 export interface TabStrip {
@@ -224,7 +226,10 @@ export function createTabStrip(options: TabStripOptions): TabStrip {
 				entry.mark.replaceChildren(icon(type.icon));
 				tabs.set(id, { ...entry, kind });
 			}
-			entry.tab.title = info.path ?? info.title;
+			const name = info.path ?? info.title;
+			entry.tab.title = info.remote === null ? name : `${name}\n${info.remote.text}`;
+			if (info.remote === null) delete entry.tab.dataset.remote;
+			else entry.tab.dataset.remote = info.remote.kind;
 			entry.tab.toggleAttribute("data-dirty", info.dirty);
 		},
 

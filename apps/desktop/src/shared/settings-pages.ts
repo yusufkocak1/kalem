@@ -80,6 +80,8 @@ const MOVED: Partial<Record<keyof Settings, SettingPage>> = {
 	typewriterScroll: "writing",
 	// Saving to Confluence is set up with Confluence.
 	confluenceReviewBeforeSave: "connections",
+	confluenceFetch: "connections",
+	confluenceFetchMinutes: "connections",
 	// The assistant's panel takes a side as the other panels do: it is set up with them.
 	assistant: "panels",
 	assistantPlace: "panels",
@@ -198,7 +200,15 @@ export const PAGE_PARTS: Partial<Record<SettingPage, readonly PagePart[]>> = {
 	memory: [{ items: ["assistantDocumentAuto", "#memory", "#environments"] }],
 	mcp: [{ items: ["#mcp", "#mcp-here"] }],
 	connections: [
-		{ card: true, items: ["#confluence", "confluenceReviewBeforeSave"] },
+		{
+			card: true,
+			items: [
+				"#confluence",
+				"confluenceReviewBeforeSave",
+				"confluenceFetch",
+				"confluenceFetchMinutes",
+			],
+		},
 		{
 			card: true,
 			items: ["#jira", "jiraBugAlerts", "jiraBugWatchWatched", "jiraBugWatchFields"],

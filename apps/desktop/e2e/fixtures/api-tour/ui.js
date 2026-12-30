@@ -11,6 +11,9 @@ for (const name of [
 	"status",
 	"post",
 	"workspace",
+	"pickLink",
+	"openLink",
+	"reference",
 ]) {
 	const button = document.createElement("button");
 	button.className = "k-button";

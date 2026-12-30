@@ -41,6 +41,7 @@ import { registerIpc } from "./ipc.js";
 import { jiraConnection } from "./jira-ipc.js";
 import type { BrokenFile } from "./json-file.js";
 import { onBrokenFile } from "./json-file.js";
+import { pickLink } from "./link-pick.js";
 import type { MenuContext } from "./menu.js";
 import {
 	installMenu,
@@ -268,6 +269,18 @@ function start(): void {
 			}
 		},
 		addFolder: (folder) => addFolders([folder]),
+		reference: (name, reference) => {
+			const target = BrowserWindow.getFocusedWindow() ?? windows.all()[0]?.window;
+			target?.webContents.send(CHANNEL.extensionReference, { ...reference, name });
+		},
+		pickLink: (purpose) => {
+			const target = BrowserWindow.getFocusedWindow() ?? windows.all()[0]?.window;
+			return target === undefined ? Promise.resolve(null) : pickLink(target, purpose);
+		},
+		openLink: (item) => {
+			const target = BrowserWindow.getFocusedWindow() ?? windows.all()[0]?.window;
+			target?.webContents.send(CHANNEL.extensionOpenLink, item);
+		},
 		complete: (system, prompt) => {
 			const target = BrowserWindow.getFocusedWindow() ?? windows.all()[0]?.window;
 			if (assistantService === null || target === undefined)

@@ -33,6 +33,26 @@ export async function activate(kalem) {
 		await kalem.ui.post({ type: "pushed", text: "from the host" });
 		return "posted";
 	});
+	let link = null;
+	await ui("pickLink", async () => {
+		link = await kalem.ui.pickLink({ purpose: "Tour test" });
+		return JSON.stringify(link);
+	});
+	await ui("openLink", async () => {
+		await kalem.ui.openLink(link);
+		return "opened";
+	});
+	await ui("reference", async (label) => {
+		await kalem.assistant.reference({ label, text: `All about ${label}: 42` });
+		return "referred";
+	});
+	await kalem.assistant.onReferences((query) =>
+		["Alpha suite", "Beta suite"]
+			.filter((label) =>
+				label.toLocaleLowerCase("en").includes(String(query).toLocaleLowerCase("en")),
+			)
+			.map((label) => ({ label, detail: "tests", text: `The text of ${label}` })),
+	);
 	const told = [];
 	kalem.workspace.onDidChange((workspace) => told.push(workspace.profile?.name ?? "-"));
 	await ui("workspace", async () => {

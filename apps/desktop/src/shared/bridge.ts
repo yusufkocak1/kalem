@@ -8,7 +8,7 @@ import type { ConfluenceSearchRequest, ConfluenceSearchResults } from "./conflue
 import type { CustomMode } from "./custom-modes.js";
 import type { TextFormat } from "./encoding.js";
 import type { Environment } from "./environments.js";
-import type { ExtensionWorkspace } from "./extension-api.js";
+import type { ExtensionReference, ExtensionWorkspace } from "./extension-api.js";
 import type { Registry, RegistryEntry } from "./extension-registry.js";
 import type { ExtensionManifest, ExtensionPermissions, SettingValue } from "./extensions.js";
 import type {
@@ -40,6 +40,7 @@ import type {
 import type { IssueLayout } from "./jira-layout.js";
 import { DEFAULT_ISSUE_LAYOUT } from "./jira-layout.js";
 import type { WorklogContext, WorklogEntry } from "./jira-worklog.js";
+import type { LinkedItem } from "./linked-item.js";
 import type { LocalNote } from "./local-notes.js";
 import { defaultServers } from "./mcp-presets.js";
 import type { McpServer, McpToolList } from "./mcp-servers.js";
@@ -166,6 +167,9 @@ export interface Settings extends Typography {
 	readonly confluenceFavorites: readonly ConfluenceFavorite[];
 	/** Saving a Confluence page shows what changed in it first, to check before it is written. */
 	readonly confluenceReviewBeforeSave: boolean;
+	/** The open Confluence pages are looked at every `confluenceFetchMinutes` for a newer version. */
+	readonly confluenceFetch: boolean;
+	readonly confluenceFetchMinutes: number;
 	/**
 	 * Closing the app keeps the open tabs, unsaved text included, and opening
 	 * it brings them back as they were, as Notepad++ does; nothing is asked.
@@ -356,6 +360,8 @@ export const DEFAULT_SETTINGS: Settings = {
 	confluenceSpace: "",
 	confluenceFavorites: [],
 	confluenceReviewBeforeSave: true,
+	confluenceFetch: true,
+	confluenceFetchMinutes: 10,
 	restoreSession: true,
 	confirmClose: true,
 	localNotes: true,
@@ -1061,6 +1067,13 @@ export interface ExtensionStatusItem {
 	readonly command: string | null;
 }
 
+/** A reference with the extension it is from. */
+export interface ExtensionReferenceItem extends ExtensionReference {
+	/** The extension's name. */
+	readonly name: string;
+	readonly extension?: string;
+}
+
 /** A tab in the documents' place showing one of an extension's editors. */
 export interface ExtensionEditorTab {
 	readonly extension: string;
@@ -1589,6 +1602,14 @@ export interface KalemBridge {
 	onUpdateState(handler: (state: UpdateState | null) => void): () => void;
 	/** Says where the update is; one that is ready offers the restart. */
 	showUpdate(): void;
+	/** What the extensions offer the assistant's "@" for these words. */
+	extensionReferences(query: string): Promise<readonly ExtensionReferenceItem[]>;
+	/** An extension points the assistant to something of its own. */
+	onExtensionReference(handler: (reference: ExtensionReferenceItem) => void): () => void;
+	/** An extension asks for a Jira issue or a Confluence page: `extensionLinkPicked` answers with `id`. */
+	onExtensionPickLink(handler: (id: string, purpose: string) => void): () => void;
+	extensionLinkPicked(id: string, item: LinkedItem | null): void;
+	onExtensionOpenLink(handler: (item: LinkedItem) => void): () => void;
 	extensionStatusItems(): Promise<readonly ExtensionStatusItem[]>;
 	onExtensionStatusItems(handler: (items: readonly ExtensionStatusItem[]) => void): () => void;
 	extensionRunCommand(id: string, command: string): void;
@@ -1820,6 +1841,11 @@ export const CHANNEL = {
 	extensionWorkspaceChanged: "kalem:extension-workspace-changed",
 	updateState: "kalem:update-state",
 	showUpdate: "kalem:show-update",
+	extensionReferences: "kalem:extension-references",
+	extensionReference: "kalem:extension-reference",
+	extensionPickLink: "kalem:extension-pick-link",
+	extensionLinkPicked: "kalem:extension-link-picked",
+	extensionOpenLink: "kalem:extension-open-link",
 	extensionStatusItems: "kalem:extension-status-items",
 	extensionRunCommand: "kalem:extension-run-command",
 	specStatus: "kalem:spec-status",

@@ -1645,6 +1645,13 @@ const en = {
 	mentionSelection: "the selected text",
 	mentionSection: "the section “{0}”",
 	mentionsTitle: "Add to the question",
+	mentionRemove: "Remove {0} from the question",
+	linkPickerTitle: "Link a Jira issue or Confluence page",
+	linkPickerPlaceholder: "Search, or paste an issue key or an address…",
+	linkPickerAsTyped: "As you typed it",
+	linkPickerNone: "Nothing found.",
+	linkPickerNotConnected:
+		"Neither Jira nor Confluence is connected (File → Confluence & Jira). You can still paste an issue key or an address.",
 	assistantMentioned: "with {0}",
 	approvalJiraCreate: "Create {0} issue(s) in {1} ({2})",
 	approvalJiraComment: "Comment on {0}",
@@ -1701,6 +1708,14 @@ const en = {
 	changesSave: "Save to Confluence",
 	changesReviewBeforeSave: "Always show the changes before saving to Confluence",
 	confluenceReviewBeforeSave: "Show changes before saving to Confluence",
+	confluenceFetch: "Fetch open pages automatically",
+	confluenceFetchNote:
+		"A page you have not edited is updated; one with your edits is marked, in red when both changed the same part.",
+	confluenceFetchMinutes: "Fetch every (minutes)",
+	confluenceFetchChanged:
+		"Version {0} is on Confluence. It does not touch the parts you changed: merge to get it.",
+	confluenceFetchConflict:
+		"Version {0} on Confluence changes the same parts as you: choose what stays.",
 	changesUnified: "Unified",
 	changesSplit: "Side by side",
 	changesReadOnly: "The document is read only: changes cannot be undone here.",
@@ -4339,6 +4354,13 @@ const tr: Strings = {
 	mentionSelection: "seçili metin",
 	mentionSection: "“{0}” bölümü",
 	mentionsTitle: "Soruya ekle",
+	mentionRemove: "{0} sorudan çıkarılsın",
+	linkPickerTitle: "Jira kaydı veya Confluence sayfası bağla",
+	linkPickerPlaceholder: "Arayın ya da kayıt anahtarı veya adres yapıştırın…",
+	linkPickerAsTyped: "Yazdığınız gibi",
+	linkPickerNone: "Bir şey bulunamadı.",
+	linkPickerNotConnected:
+		"Jira da Confluence da bağlı değil (Dosya → Confluence ve Jira). Yine de bir kayıt anahtarı veya adres yapıştırabilirsiniz.",
 	assistantMentioned: "{0} ile",
 	approvalJiraCreate: "{1} projesinde {0} kayıt oluştur ({2})",
 	approvalJiraComment: "{0} kaydına yorum ekle",
@@ -4395,6 +4417,14 @@ const tr: Strings = {
 	changesSave: "Confluence'a Kaydet",
 	changesReviewBeforeSave: "Confluence'a kaydetmeden önce değişiklikleri her zaman göster",
 	confluenceReviewBeforeSave: "Confluence'a kaydetmeden önce değişiklikleri göster",
+	confluenceFetch: "Açık sayfaları otomatik fetch et",
+	confluenceFetchNote:
+		"Değişikliğiniz olmayan sayfa güncellenir; değişikliğiniz olan işaretlenir, aynı yer değiştiyse kırmızı.",
+	confluenceFetchMinutes: "Fetch aralığı (dakika)",
+	confluenceFetchChanged:
+		"Confluence'ta sürüm {0} var. Değiştirdiğiniz yerlere dokunmuyor: almak için birleştirin.",
+	confluenceFetchConflict:
+		"Confluence'taki sürüm {0} sizinle aynı yerleri değiştiriyor: hangisinin kalacağını seçin.",
 	changesUnified: "Birleşik",
 	changesSplit: "Yan yana",
 	changesReadOnly: "Belge salt okunur: değişiklikler burada geri alınamaz.",

@@ -7,6 +7,7 @@ import type {
 	AssistantPlace,
 	AssistantStatus,
 	Command,
+	ExtensionReferenceItem,
 	KalemBridge,
 	Settings,
 } from "../shared/bridge.js";
@@ -216,6 +217,8 @@ export interface AssistantPane {
 	/** A question from elsewhere (the command box): sent when the service is ready, else left in the box. */
 	/** Asks a question; `document` adds the active document to the chat first (a question about it). */
 	ask(question: string, options?: { readonly document?: boolean }): void;
+	/** An extension's thing added to the next question, which the user goes on to write. */
+	refer(reference: ExtensionReferenceItem): void;
 }
 
 interface Message {
@@ -596,6 +599,8 @@ export function createAssistantPane(host: AssistantHost): AssistantPane {
 
 	/** The headings of the sections added to the next question. */
 	let mentions: string[] = [];
+	/** What the extensions pointed to, added to the next question. */
+	let references: ExtensionReferenceItem[] = [];
 	const mentionList = el("div", {
 		class: "assistant-sources assistant-mentions",
 		attrs: { hidden: "" },
@@ -604,28 +609,54 @@ export function createAssistantPane(host: AssistantHost): AssistantPane {
 		class: "assistant-mention-menu",
 		attrs: { role: "listbox", hidden: "", "aria-label": t.mentionsTitle },
 	});
-	let mentionItems: { label: string; run: () => void }[] = [];
+	let mentionItems: { label: string; detail?: string; run: () => void }[] = [];
+	let mentionTimer: ReturnType<typeof setTimeout> | undefined;
+	/** Grows with each change of the "@" word: an answer to an older one is dropped. */
+	let mentionAsk = 0;
 	let mentionIndex = 0;
 
 	function renderMentions(): void {
-		mentionList.hidden = mentions.length === 0;
+		mentionList.hidden = mentions.length === 0 && references.length === 0;
+		const chip = (text: string, label: string, title: string, drop: () => void): HTMLElement => {
+			const remove = el("button", {
+				class: "assistant-chip-close",
+				attrs: { type: "button", "aria-label": label },
+				children: [icon("close")],
+			});
+			remove.addEventListener("click", () => {
+				drop();
+				renderMentions();
+			});
+			return el("span", {
+				class: "assistant-chip assistant-mention",
+				attrs: { title },
+				children: [el("span", { class: "assistant-chip-text", text }), remove],
+			});
+		};
 		mentionList.replaceChildren(
-			...mentions.map((heading) => {
-				const remove = el("button", {
-					class: "assistant-chip-close",
-					attrs: { type: "button", "aria-label": format(t.mentionSection, heading) },
-					children: [icon("close")],
-				});
-				remove.addEventListener("click", () => {
+			...mentions.map((heading) =>
+				chip(`§ ${heading}`, format(t.mentionSection, heading), heading, () => {
 					mentions = mentions.filter((kept) => kept !== heading);
-					renderMentions();
-				});
-				return el("span", {
-					class: "assistant-chip assistant-mention",
-					children: [el("span", { class: "assistant-chip-text", text: `§ ${heading}` }), remove],
-				});
-			}),
+				}),
+			),
+			...references.map((reference) =>
+				chip(
+					`@ ${reference.label}`,
+					format(t.mentionRemove, reference.label),
+					[reference.name, reference.label, reference.detail].filter(Boolean).join(" · "),
+					() => {
+						references = references.filter((kept) => kept !== reference);
+					},
+				),
+			),
 		);
+	}
+
+	function addReference(reference: ExtensionReferenceItem): void {
+		const same = (kept: ExtensionReferenceItem): boolean =>
+			kept.name === reference.name && kept.label === reference.label;
+		references = [...references.filter((kept) => !same(kept)), reference];
+		renderMentions();
 	}
 
 	/** The "@" word being typed before the caret; `null` when there is none. */
@@ -638,6 +669,8 @@ export function createAssistantPane(host: AssistantHost): AssistantPane {
 	}
 
 	function hideMentions(): void {
+		mentionAsk++;
+		clearTimeout(mentionTimer);
 		mentionMenu.hidden = true;
 		mentionItems = [];
 	}
@@ -648,7 +681,12 @@ export function createAssistantPane(host: AssistantHost): AssistantPane {
 				const row = el("li", {
 					class: `assistant-command${index === mentionIndex ? " active" : ""}`,
 					attrs: { role: "option", "aria-selected": String(index === mentionIndex) },
-					children: [el("span", { class: "assistant-command-label", text: item.label })],
+					children: [
+						el("span", { class: "assistant-command-label", text: item.label }),
+						...(item.detail === undefined
+							? []
+							: [el("span", { class: "assistant-mention-detail", text: item.detail })]),
+					],
 				});
 				row.addEventListener("mousedown", (event) => {
 					event.preventDefault();
@@ -661,6 +699,8 @@ export function createAssistantPane(host: AssistantHost): AssistantPane {
 
 	async function updateMentions(): Promise<void> {
 		const typed = mentionQuery();
+		const asked = ++mentionAsk;
+		clearTimeout(mentionTimer);
 		if (typed === null) {
 			hideMentions();
 			return;
@@ -677,6 +717,7 @@ export function createAssistantPane(host: AssistantHost): AssistantPane {
 		} catch {
 			// No document: only the document's own choice.
 		}
+		if (asked !== mentionAsk) return;
 		const wanted = typed.query.toLocaleLowerCase(host.lang);
 		const fits = (label: string): boolean =>
 			wanted === "" || label.toLocaleLowerCase(host.lang).includes(wanted);
@@ -707,6 +748,23 @@ export function createAssistantPane(host: AssistantHost): AssistantPane {
 		mentionIndex = 0;
 		mentionMenu.hidden = mentionItems.length === 0;
 		renderMentionMenu();
+		mentionTimer = setTimeout(async () => {
+			const found = await bridge.extensionReferences(typed.query).catch(() => []);
+			if (asked !== mentionAsk || found.length === 0) return;
+			mentionItems = [
+				...mentionItems,
+				...found.map((reference) => ({
+					label: `@ ${reference.label}`,
+					detail: [reference.name, reference.detail].filter(Boolean).join(" · "),
+					run: () => {
+						take();
+						addReference(reference);
+					},
+				})),
+			];
+			mentionMenu.hidden = false;
+			renderMentionMenu();
+		}, 120);
 	}
 
 	function menuItem(label: string, name: Parameters<typeof icon>[0], run: () => void): HTMLElement {
@@ -4684,6 +4742,18 @@ export function createAssistantPane(host: AssistantHost): AssistantPane {
 		let images: DocumentImage[] = [];
 		let fullPrompt: string | undefined;
 		let reviewPrompt: string | undefined;
+		if (queued === undefined && references.length > 0) {
+			const parts = references.map(
+				({ name, label, text }) =>
+					`<reference from="${name.replace(/"/g, "&quot;")}" name="${label.replace(/"/g, "&quot;")}">\n${text}\n</reference>`,
+			);
+			withSections = `${parts.join("\n\n")}\n\n${question}`;
+			notes.push(
+				format(t.assistantMentioned, references.map(({ label }) => `@ ${label}`).join(", ")),
+			);
+			references = [];
+			renderMentions();
+		}
 		let documentSnapshot:
 			| { tabId: string; name: string; text: string; selection: string }
 			| undefined;
@@ -4699,7 +4769,7 @@ export function createAssistantPane(host: AssistantHost): AssistantPane {
 					return [`<section heading="${heading.replace(/"/g, "&quot;")}">\n${body}\n</section>`];
 				});
 				if (sections.length > 0) {
-					withSections = `${sections.join("\n\n")}\n\n${question}`;
+					withSections = `${sections.join("\n\n")}\n\n${withSections}`;
 					notes.push(
 						format(t.assistantMentioned, mentions.map((heading) => `§ ${heading}`).join(", ")),
 					);
@@ -4988,6 +5058,10 @@ export function createAssistantPane(host: AssistantHost): AssistantPane {
 		},
 		documentChanged() {
 			if (active.messages.length === 0) renderEmpty();
+		},
+		refer(reference) {
+			addReference(reference);
+			this.focus();
 		},
 		ask(question, options) {
 			if (view !== "chat") void setView("chat");

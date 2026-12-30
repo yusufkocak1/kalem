@@ -10,10 +10,15 @@ import { readFile, stat } from "node:fs/promises";
 import { join } from "node:path";
 import type { IpcMainInvokeEvent, Session, WebContents } from "electron";
 import { BrowserWindow, dialog, ipcMain, session, shell, WebContentsView } from "electron";
-import type { ExtensionEditorTab, ExtensionStatusItem } from "../shared/bridge.js";
+import type {
+	ExtensionEditorTab,
+	ExtensionReferenceItem,
+	ExtensionStatusItem,
+} from "../shared/bridge.js";
 import type {
 	ExtensionCall,
 	ExtensionHttpResponse,
+	ExtensionReference,
 	ExtensionToolSpec,
 	ExtensionWorkspace,
 	ExtensionWorkspaceProfile,
@@ -27,12 +32,16 @@ import {
 	MAX_HTTP_RESPONSE,
 	MAX_REDIRECTS,
 	parseHttpRequest,
+	parseReference,
+	parseReferences,
 	UI_SCRIPT,
 } from "../shared/extension-api.js";
 import type { ExtensionManifest, ExtensionPermissions } from "../shared/extensions.js";
 import { hostOfSetting, isAllowedUrl, isToolName, safeEntryPath } from "../shared/extensions.js";
 import type { Strings } from "../shared/i18n.js";
 import { format } from "../shared/i18n.js";
+import type { LinkedItem } from "../shared/linked-item.js";
+import { linkedItemOf } from "../shared/linked-item.js";
 import type { KalemTool } from "./assistant-tools.js";
 import { registerTools, toolNamed, unregisterTools } from "./assistant-tools.js";
 import { fileCall } from "./extension-files.js";
@@ -62,6 +71,7 @@ interface Running {
 	readonly specs: Map<string, ExtensionToolSpec>;
 	readonly commands: Set<string>;
 	readonly uiHandlers: Set<string>;
+	references: boolean;
 }
 
 interface Waiting {
@@ -90,6 +100,12 @@ export interface ExtensionHostOptions {
 	addFolder(folder: string): void;
 	/** Asks the assistant the user set up, without tools; resolves to its reply. */
 	complete(system: string, prompt: string): Promise<string>;
+	/** Adds a reference to the question being written to the assistant, and shows it. */
+	reference(name: string, reference: ExtensionReference): void;
+	/** Lets the user pick a Jira issue or a Confluence page; `null` when they pick none. */
+	pickLink(purpose: string): Promise<LinkedItem | null>;
+	/** Opens an issue or a page in Kalem when it is on the connected site, else in the browser. */
+	openLink(item: LinkedItem): void;
 	/** The app's language (`tr`, `en`). */
 	language(): string;
 	/** The open folders, the first one first. */
@@ -103,6 +119,7 @@ export interface ExtensionHostOptions {
 const MAX_LOG_LINES = 200;
 const TOOL_TIMEOUT = 5 * 60_000;
 const START_TIMEOUT = 30_000;
+const REFERENCES_TIMEOUT = 10_000;
 
 const fetchTraced = networkLog.trace("extensions", (url: string, init?: RequestInit) =>
 	fetchWithoutRedirects(url, init),
@@ -291,6 +308,7 @@ export class ExtensionHost {
 			specs: new Map(),
 			commands: new Set(),
 			uiHandlers: new Set(),
+			references: false,
 		};
 		this.#running.set(id, running);
 		const contentsId = contents.id;
@@ -578,6 +596,32 @@ export class ExtensionHost {
 		return this.#call(running, { kind: "ui", name, input }, TOOL_TIMEOUT);
 	}
 
+	/** What the extensions offer to point the assistant to for the words after "@"; one that fails offers nothing. */
+	async references(query: string): Promise<ExtensionReferenceItem[]> {
+		const providers = new Map(
+			[...this.#running.values(), ...this.#idle.values()]
+				.filter(({ manifest }) => manifest.references)
+				.map(({ manifest }) => [manifest.id, manifest] as const),
+		);
+		const found = await Promise.all(
+			[...providers].map(async ([id, manifest]) => {
+				try {
+					await this.activate(id);
+					const running = this.#running.get(id);
+					if (running?.status !== "running" || !running.references) return [];
+					const call = { kind: "references", name: "", input: query } as const;
+					return parseReferences(await this.#call(running, call, REFERENCES_TIMEOUT)).map(
+						(reference) => ({ ...reference, extension: id, name: manifest.name }),
+					);
+				} catch (error) {
+					this.#append(id, `References: ${error instanceof Error ? error.message : String(error)}`);
+					return [];
+				}
+			}),
+		);
+		return found.flat();
+	}
+
 	async #request(event: IpcMainInvokeEvent, method: unknown, args: unknown[]): Promise<unknown> {
 		const id = this.#byContents.get(event.sender.id);
 		const running = id === undefined ? undefined : this.#running.get(id);
@@ -664,6 +708,19 @@ export class ExtensionHost {
 				await shell.openExternal(url);
 				return null;
 			}
+			case "ui.pickLink": {
+				const purpose = (first as { purpose?: unknown } | null | undefined)?.purpose;
+				const detail = typeof purpose === "string" ? purpose.trim().slice(0, 200) : "";
+				return this.#options.pickLink(
+					[running.manifest.name, detail].filter((part) => part !== "").join(" · "),
+				);
+			}
+			case "ui.openLink": {
+				const item = linkedItemOf(first);
+				if (item === null) throw new Error("Give a Jira issue or a Confluence page.");
+				this.#options.openLink(item);
+				return null;
+			}
 			case "ui.setStatusItem":
 				this.#setStatusItem(id, running, first, second);
 				return null;
@@ -747,6 +804,25 @@ export class ExtensionHost {
 				this.#append(id, "Asked the assistant");
 				return this.#options.complete(system, prompt);
 			}
+			case "assistant.reference": {
+				if (!running.granted.assistantTools) {
+					throw new Error(
+						`The extension may not refer the assistant to anything: add "assistantTools": true to its permissions.`,
+					);
+				}
+				const reference = parseReference(first);
+				if (reference === null) throw new Error("A reference needs a label and a text.");
+				this.#options.reference(running.manifest.name, reference);
+				return null;
+			}
+			case "assistant.onReferences":
+				if (!running.granted.assistantTools || !running.manifest.references) {
+					throw new Error(
+						`To offer references, add "references": true to "contributes" and "assistantTools": true to the permissions.`,
+					);
+				}
+				running.references = true;
+				return null;
 			case "ui.post":
 				this.#options.postToUi(id, first ?? null);
 				return null;

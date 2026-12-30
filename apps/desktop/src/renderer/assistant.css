@@ -2849,6 +2849,17 @@
 	white-space: nowrap;
 }
 
+.assistant-mention-detail {
+	flex: 0 1 auto;
+	min-width: 0;
+	margin-left: auto;
+	overflow: hidden;
+	color: var(--app-muted);
+	font-size: var(--app-font-xs);
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+
 .assistant-command-choice .assistant-command-name {
 	font-family: inherit;
 }

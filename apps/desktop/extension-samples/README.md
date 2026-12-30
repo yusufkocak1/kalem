@@ -52,7 +52,8 @@ ui.html         optional: the page of its panes
 		"editors": [{ "id": "detail", "title": "Message" }],
 		"commands": [{ "id": "open", "title": "Open Graylog" }],
 		"settings": [{ "key": "url", "type": "string", "title": "Address" }],
-		"secrets": [{ "key": "token", "title": "Access token" }]
+		"secrets": [{ "key": "token", "title": "Access token" }],
+		"references": true
 	}
 }
 ```
@@ -78,6 +79,8 @@ ui.html         optional: the page of its panes
 - A pane's `titles`: its title in other languages, such as `{ "tr": "Veritabanı" }`.
 - `editors`: pages of `ui.html` that open as tabs in the documents' place
   (a diff, a record's detail), as many as the host code opens.
+- `references`: `true` when it has things to point the assistant to with "@"
+  (`kalem.assistant.onReferences`): saved requests, tests, tables.
 - `activation`: when the host code starts. Left out, it starts the first time
   one of its panes, editors, commands or assistant tools is used: Kalem
   remembers the tools a version registered and offers them before it runs
@@ -107,6 +110,8 @@ ui.html         optional: the page of its panes
 | `kalem.ui.closeEditor(key)` | closes the editor tab it opened with `key` |
 | `kalem.workspace.addFolder(path)` | `permissions.files`; adds a folder to the open folders |
 | `kalem.assistant.complete(system, prompt)` → text | `permissions.assistantTools`; asks the assistant the user set up, without tools |
+| `kalem.assistant.reference({ label, text, detail })` | `permissions.assistantTools`; adds it to the question being written, as a chip the user can take off, and shows the assistant; `text` is what the model reads |
+| `kalem.assistant.onReferences(find)` | `permissions.assistantTools`, `contributes.references`; `find(query)` gives up to 20 `{ label, text, detail }` for what is typed after "@" in the assistant |
 | `kalem.process.spawn({ command, args, cwd, env, shell, encoding }, onEvent)` → id; `kill(id)`, `write(id, text)` | `permissions.process`; events: `output` (`stdout`/`stderr`), `exit`, `error`; `kill` stops what it started too |
 | `kalem.fs.readText/writeText/exists/stat/list/mkdir/copy/resolve(path…)`, `kalem.fs.readRange(path, { start, length } \| { tail })` (whole lines, for following a log) | `permissions.files`; a relative path is in the first open folder |
 | `kalem.workspace.folders()` | `permissions.files` |
@@ -114,6 +119,8 @@ ui.html         optional: the page of its panes
 | `kalem.workspace.profiles()` → `[{ id, name, color, folders, active }]` | `permissions.files`; to offer the other profiles' folders |
 | `kalem.workspace.onDidChange(listener)` → stop | — (`{ folders, profile }` when another profile is chosen or a folder is opened or closed; `folders` is empty without `permissions.files`) |
 | `kalem.ui.pickPath({ folder, title })` | — (the user picks it) |
+| `kalem.ui.pickLink({ purpose })` → `{ kind: "jira", key, title, url }`, `{ kind: "confluence", id, title, url }` or `null` | — (the user searches the Jira and Confluence they are signed in to; the extension learns only what they pick) |
+| `kalem.ui.openLink(link)` | — (such an issue or page, in Kalem when it is on the connected site, else in the browser) |
 | `kalem.ui.openExternal(url)` | — (http and https only) |
 | `kalem.ui.setStatusItem(key, { text, tooltip, command })` | `null` removes it; at most 3 |
 | `kalem.storage.get(key)`, `set(key, value)`, `remove(key)`, `keys()` | — (its own data, kept with Kalem's, at most 5 MB) |

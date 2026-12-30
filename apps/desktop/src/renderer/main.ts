@@ -25,6 +25,8 @@ import { DIAGRAM_SUFFIX, serializeDiagram } from "../shared/diagram.js";
 import { keptProposals, placeProposals } from "../shared/edit-review.js";
 import type { FindMatch } from "../shared/find.js";
 import { format, stringsFor } from "../shared/i18n.js";
+import type { LinkedItem } from "../shared/linked-item.js";
+import { isOnSite } from "../shared/linked-item.js";
 import { noteKey } from "../shared/local-notes.js";
 import { paletteCss, systemAccentCss } from "../shared/palette.js";
 import type { BuiltinPane, ToolPane } from "../shared/panes.js";
@@ -94,6 +96,7 @@ import { createJiraPane } from "./jira-pane.js";
 import type { LineNumbers } from "./line-numbers.js";
 import { createLineNumbers } from "./line-numbers.js";
 import { createLinkCard } from "./link-card.js";
+import { createLinkPicker } from "./link-picker.js";
 import type { NotesTarget } from "./local-notes.js";
 import { createLocalNotes } from "./local-notes.js";
 import { createMergeDialog } from "./merge-dialog.js";
@@ -107,7 +110,7 @@ import { allFiles, createQuickOpen } from "./quick-open.js";
 import { createAppRibbon } from "./ribbon-layout.js";
 import { createRolePicker } from "./role-picker.js";
 import { createSelectionAssistant } from "./selection-assistant.js";
-import type { ConfluenceMergePlan } from "./session.js";
+import type { ConfluenceMergePlan, RemoteChange } from "./session.js";
 import { ipcErrorMessage, Session } from "./session.js";
 import { createSettingsDialog } from "./settings-dialog.js";
 import type { SlashActions } from "./slash-items.js";
@@ -117,6 +120,7 @@ import type { StartAction } from "./start-page.js";
 import { createStartPage } from "./start-page.js";
 import { createSymbolList } from "./symbol-list.js";
 import { enableColumnResize } from "./table-styles.js";
+import type { TabInfo } from "./tabs.js";
 import { createTabStrip } from "./tabs.js";
 import { createTemplatePicker } from "./template-picker.js";
 import { measureDiagramText } from "./text-measure.js";
@@ -1000,6 +1004,34 @@ bridge.onExtensionShowPane((extension, pane) => {
 	const id = extensionPaneId(extension, pane);
 	if (!isPaneShown(settings, id, paneAvailable)) updateSettings(revealPane(settings, id));
 });
+const linkPicker = createLinkPicker({ t, bridge, errorText: ipcErrorMessage });
+bridge.onExtensionPickLink((id, purpose) => {
+	void linkPicker.pick(purpose).then((item) => bridge.extensionLinkPicked(id, item));
+});
+/** In Kalem when it is on the site signed in to, else in the browser. */
+async function openLinkedItem(item: LinkedItem): Promise<void> {
+	if (item.kind === "jira") {
+		const site = (await bridge.jiraAccount().catch(() => null))?.site ?? null;
+		if (item.url !== "" && (site === null || !isOnSite(item, site))) bridge.openLink(item.url);
+		else await jiraDialog.showIssue(item.key, item.url || null);
+		return;
+	}
+	const site = (await bridge.confluenceAccount().catch(() => null))?.site ?? null;
+	try {
+		if (site === null || !isOnSite(item, site)) throw new Error("Not on the connected site");
+		const id = item.id || (await bridge.confluenceSearch(item.url, null))[0]?.id;
+		if (id === undefined) throw new Error("Not on the connected site");
+		await bridge.confluenceOpenPage(id);
+	} catch {
+		if (item.url !== "") bridge.openLink(item.url);
+		else await confluenceDialog.show();
+	}
+}
+bridge.onExtensionOpenLink((item) => void openLinkedItem(item));
+bridge.onExtensionReference((reference) => {
+	if (!settings.assistant) updateSettings({ assistant: true });
+	assistant.refer(reference);
+});
 bridge.onExtensionOpenSettings((extension) => {
 	showSettingsTab();
 	void settingsDialog.showExtension(extension);
@@ -1672,6 +1704,44 @@ async function showConfluenceMerge(tab: Session): Promise<void> {
 	});
 }
 
+const REMOTE_TEXTS = {
+	updated: t.confluencePulled,
+	changed: t.confluenceFetchChanged,
+	conflict: t.confluenceFetchConflict,
+};
+function remoteMark(change: RemoteChange | null): TabInfo["remote"] {
+	return change === null
+		? null
+		: { kind: change.kind, text: format(REMOTE_TEXTS[change.kind], change.version) };
+}
+
+let fetchTimer: ReturnType<typeof setInterval> | undefined;
+/** Minutes between two looks at the open pages; 0 when it is turned off. */
+let fetchEvery = 0;
+let fetchingPages = false;
+
+/** Looks for newer versions of the open Confluence pages, one after another. */
+async function fetchOpenPages(): Promise<void> {
+	if (fetchingPages) return;
+	fetchingPages = true;
+	try {
+		for (const tab of [...tabs.values()]) await tab.session.fetchRemote();
+	} finally {
+		fetchingPages = false;
+	}
+}
+
+/** Follows the settings: turned on or set to another time, it looks at once and then every so often. */
+function scheduleFetch(): void {
+	const every = settings.confluenceFetch ? settings.confluenceFetchMinutes : 0;
+	if (every === fetchEvery) return;
+	fetchEvery = every;
+	clearInterval(fetchTimer);
+	if (every === 0) return;
+	fetchTimer = setInterval(() => void fetchOpenPages(), every * 60_000);
+	void fetchOpenPages();
+}
+
 /** Brings the active page up to date with Confluence: as it is there, or merged with the tab's edits. */
 async function pullConfluencePage(): Promise<void> {
 	const tab = session;
@@ -2049,6 +2119,7 @@ function createTab(id: string): Tab {
 				title: tabSession.name,
 				dirty: tabSession.dirty,
 				path: tabSession.path,
+				remote: remoteMark(tabSession.remoteChange),
 			});
 			splitView.refresh();
 			if (session === tabSession) {
@@ -2261,6 +2332,7 @@ const splitView = createSplitView({
 					title: tab.session.name,
 					path: tab.session.path,
 					dirty: tab.session.dirty,
+					remote: tab.session.remoteChange?.kind ?? null,
 				};
 	},
 	activate: (id, focus) => {
@@ -2374,6 +2446,8 @@ function openDocument({ tabId, payload, view }: TabDocument): void {
 	const tab = tabs.get(tabId) ?? createTab(tabId);
 	// Load before activating: the ribbon reads editor state as soon as a tab is active.
 	tab.session.load(payload);
+	// Unsaved text kept since the last run: the page may have moved on.
+	if (payload.kind === "draft" && settings.confluenceFetch) void tab.session.fetchRemote();
 	if (view !== undefined && view.scroll > 0) tab.pendingScroll = view.scroll;
 	tab.showStart();
 	if (opensBeside) {
@@ -2590,6 +2664,7 @@ function applySettings(): void {
 	assistantToggle.setAttribute("aria-expanded", String(settings.assistant));
 	if (settings.assistant) assistant.show();
 	assistant.settingsChanged();
+	scheduleFetch();
 	drawEnvironmentChip();
 	docks.apply();
 	zoomSlider.value = String(settings.zoom);

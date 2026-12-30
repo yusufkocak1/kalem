@@ -26,7 +26,7 @@ export interface ExtensionWorkspace {
 
 export interface ExtensionCall {
 	readonly id: string;
-	readonly kind: "command" | "tool" | "ui";
+	readonly kind: "command" | "tool" | "ui" | "references";
 	readonly name: string;
 	readonly input: unknown;
 }
@@ -38,6 +38,33 @@ export interface ExtensionToolSpec {
 	/** It changes something outside Kalem: the user is asked before each call. */
 	readonly writes?: boolean;
 }
+
+/** Something of an extension's the user points the assistant to: its name and what the model reads. */
+export interface ExtensionReference {
+	readonly label: string;
+	/** A few words beside it in the "@" list. */
+	readonly detail: string;
+	readonly text: string;
+}
+
+const MAX_REFERENCES = 20;
+const MAX_REFERENCE_TEXT = 40_000;
+
+export function parseReference(raw: unknown): ExtensionReference | null {
+	const source = (typeof raw === "object" && raw !== null ? raw : {}) as Record<string, unknown>;
+	const text = (value: unknown, max: number): string =>
+		typeof value === "string" ? value.trim().slice(0, max) : "";
+	const label = text(source.label, 200);
+	const body = text(source.text, MAX_REFERENCE_TEXT);
+	return label === "" || body === ""
+		? null
+		: { label, detail: text(source.detail, 200), text: body };
+}
+
+export const parseReferences = (raw: unknown): ExtensionReference[] =>
+	(Array.isArray(raw) ? raw.slice(0, MAX_REFERENCES) : []).flatMap(
+		(item) => parseReference(item) ?? [],
+	);
 
 export interface ExtensionHttpRequest {
 	readonly method: string;

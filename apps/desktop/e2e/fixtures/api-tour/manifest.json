@@ -16,6 +16,7 @@
   "contributes": {
     "panes": [{ "id": "tour", "title": "Tour", "dock": "bottom" }],
     "commands": [{ "id": "open", "title": "Open the Tour" }],
-    "settings": [{ "key": "greeting", "type": "string", "title": "Greeting", "default": "hello" }]
+    "settings": [{ "key": "greeting", "type": "string", "title": "Greeting", "default": "hello" }],
+    "references": true
   }
 }
